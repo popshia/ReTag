@@ -321,6 +321,14 @@ struct OverviewView: View {
             .scrollBounceBehavior(.basedOnSize)  // only scrolls when the window is too short
         }
         .navigationTitle("Deck")
+        .toolbar {
+            // an icon-only toolbar item, which macOS 26 draws as a round glass button
+            ToolbarItem(placement: .primaryAction) {
+                Button { openSettings() } label: { Label("Settings", systemImage: "gearshape") }
+                    .labelStyle(.iconOnly)
+                    .help("Settings (⌘,)")
+            }
+        }
     }
 
     func hero(_ disc: CGFloat) -> some View {

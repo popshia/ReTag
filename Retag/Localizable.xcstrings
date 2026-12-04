@@ -2461,6 +2461,26 @@
         }
       }
     },
+    "Settings": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定"
+          }
+        }
+      }
+    },
+    "Settings (⌘,)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 (⌘,)"
+          }
+        }
+      }
+    },
     "Settings or ReTag changed: the next run checks every song again": {
       "localizations": {
         "zh-Hant": {
