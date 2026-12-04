@@ -4,6 +4,10 @@ import UniformTypeIdentifiers
 
 enum Pane: String, Hashable { case overview, albums, splits, history }
 
+/// Inflected text ("1 track", "2 tracks") as a plain string. Dialog titles and buttons, menu items and alerts
+/// show `^[…](inflect: true)` as typed, so they get this instead of the localized key.
+func plain(_ text: AttributedString) -> String { String(text.characters) }
+
 /// The Albums page's filters. The Deck's stat chips count with the same rules, so each number matches its list.
 enum AlbumFilter: String, CaseIterable {
     case review, jp, tw, written, fine, notFound, kept, all
@@ -587,7 +591,7 @@ struct AlbumListView: View {
                     .help(engine.busy ? "Wait for the current run or write to finish" : "Write the selected albums to Music (⌘↩)")
             }
         }
-        .confirmationDialog("Write new names to ^[\(trackCount) track](inflect: true) in ^[\(writable.count) album](inflect: true)?", isPresented: $confirm) {
+        .confirmationDialog(plain(AttributedString(localized: "Write new names to ^[\(trackCount) track](inflect: true) in ^[\(writable.count) album](inflect: true)?")), isPresented: $confirm) {
             Button("Write") { let w = writable; selection = []; Task { await engine.write(w) } }
         } message: {
             Text("A backup is saved first. You can restore it from History.")
@@ -835,10 +839,10 @@ struct SplitGroupCard: View {
         .card()
         .confirmationDialog("Which copies should Retag delete?", isPresented: $confirmDelete) {
             if let dup {
-                Button("Delete ^[\(dup.own.count) song](inflect: true) from your own files", role: .destructive) {
+                Button(plain(AttributedString(localized: "Delete ^[\(dup.own.count) song](inflect: true) from your own files")), role: .destructive) {
                     Task { await engine.deleteCopies(dup.own) }
                 }
-                Button("Delete ^[\(dup.appleMusic.count) Apple Music copy](inflect: true)", role: .destructive) {
+                Button(plain(AttributedString(localized: "Delete ^[\(dup.appleMusic.count) Apple Music copy](inflect: true)")), role: .destructive) {
                     Task { await engine.deleteCopies(dup.appleMusic) }
                 }
             }
@@ -881,7 +885,7 @@ struct HistoryView: View {
         }
         .navigationTitle("History")
         .confirmationDialog("Put back the names saved before this change?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
-            Button("Restore ^[\(restoring?.before.count ?? 0) track](inflect: true)") { if let b = restoring { Task { await engine.restore(b) } } }
+            Button(plain(AttributedString(localized: "Restore ^[\(restoring?.before.count ?? 0) track](inflect: true)"))) { if let b = restoring { Task { await engine.restore(b) } } }
         }
     }
 }
