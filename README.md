@@ -14,7 +14,7 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 - Drag songs or albums from Music onto ReTag's window to check just their albums. The drag only carries Music's own IDs, so ReTag reads what's selected in Music, which is what you dragged.
 - Settings → Sources → Skip songs you added yourself leaves uploaded, matched and imported files alone (needs iCloud Music Library to tell them apart).
 - Settings → Advanced → Albums to show hides Japanese, Taiwanese, other-language or not-found albums from Albums and the Deck's counts. They are still checked.
-- Settings → General → Theme switches between Midnight (violet, the default), Lagoon (teal) and Classic (coral).
+- Settings → General → Theme switches between Classic (coral, the default), Midnight (violet) and Lagoon (teal).
 - Background checks run when the Music library changes or on a schedule, and only look at songs ReTag hasn't seen yet.
 
 ## Troubleshooting

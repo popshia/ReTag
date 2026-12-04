@@ -10,12 +10,13 @@ enum Theme {
     static let vinyl = Color(white: 0.07)
 }
 
-/// A color theme. The accent stays clear of the status colors (orange for Pending review, green for written,
-/// red for destructive buttons), and Japanese and Taiwanese stay apart from the accent and each other.
+/// A color theme, checked with scripts/palette.py: white text on the accent and on both badges has a contrast of
+/// at least 3.5:1, and Japanese and Taiwanese stay apart in normal vision and with red-green color blindness.
+/// Coral sits close to red, so destructive buttons aren't filled red next to the accent.
 enum AppTheme: String, CaseIterable, Identifiable {
-    case midnight, lagoon, classic
+    case classic, midnight, lagoon
     static let key = "theme"
-    static var current: AppTheme { AppTheme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .midnight }
+    static var current: AppTheme { AppTheme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .classic }
     var id: String { rawValue }
 
     var name: LocalizedStringKey {
@@ -28,23 +29,23 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
     var accent: Color {
         switch self {
-        case .midnight: Color(red: 0.49, green: 0.42, blue: 0.98)  // violet
-        case .lagoon: Color(red: 0.08, green: 0.64, blue: 0.58)    // teal
-        case .classic: Color(red: 0.95, green: 0.42, blue: 0.33)   // needle-tip coral
+        case .midnight: Color(red: 0.55, green: 0.36, blue: 0.95)  // violet
+        case .lagoon: Color(red: 0.04, green: 0.53, blue: 0.48)    // teal
+        case .classic: Color(red: 0.88, green: 0.37, blue: 0.27)   // needle-tip coral
         }
     }
     var jp: Color {
         switch self {
-        case .midnight: Color(red: 0.95, green: 0.36, blue: 0.48)
-        case .lagoon: Color(red: 1.0, green: 0.42, blue: 0.51)
-        case .classic: Color(red: 0.93, green: 0.32, blue: 0.47)
+        case .midnight: Color(red: 0.88, green: 0.27, blue: 0.44)
+        case .lagoon: Color(red: 0.88, green: 0.30, blue: 0.28)
+        case .classic: Color(red: 0.82, green: 0.22, blue: 0.50)
         }
     }
     var tw: Color {
         switch self {
-        case .midnight: Color(red: 0.22, green: 0.66, blue: 0.96)
-        case .lagoon: Color(red: 0.30, green: 0.49, blue: 1.0)
-        case .classic: Color(red: 0.25, green: 0.52, blue: 0.95)
+        case .midnight: Color(red: 0.05, green: 0.55, blue: 0.80)
+        case .lagoon: Color(red: 0.28, green: 0.44, blue: 0.94)
+        case .classic: Color(red: 0.20, green: 0.46, blue: 0.90)
         }
     }
     /// The top of the window background, under the artwork glow.

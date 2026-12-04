@@ -4,7 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     static let tabKey = "settingsTab"
     @AppStorage(tabKey) private var tab = "general"
-    @AppStorage(AppTheme.key) private var theme = AppTheme.midnight
+    @AppStorage(AppTheme.key) private var theme = AppTheme.classic
 
     var body: some View {
         TabView(selection: $tab) {
@@ -194,7 +194,7 @@ struct GeneralSettings: View {
     @EnvironmentObject var engine: Engine
     @AppStorage(Pref.hideDock) private var hideDock = false
     @AppStorage(Pref.keepAwake) private var keepAwake = true
-    @AppStorage(AppTheme.key) private var theme = AppTheme.midnight
+    @AppStorage(AppTheme.key) private var theme = AppTheme.classic
     @State private var language = AppLanguage.chosen
 
     var body: some View {

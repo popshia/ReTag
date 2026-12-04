@@ -102,7 +102,7 @@ struct ContentView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var updater: Updater
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
-    @AppStorage(AppTheme.key) private var theme = AppTheme.midnight
+    @AppStorage(AppTheme.key) private var theme = AppTheme.classic
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
@@ -668,7 +668,7 @@ struct AlbumListView: View {
             Button { engine.dismissFromReview(writable); selection = [] } label: {
                 Label("Keep current names", systemImage: "xmark.circle")
             }
-            .glassButton(prominent: true).tint(.red)
+            .glassButton().foregroundStyle(.red)  // not a second filled button next to Write
             .disabled(!writable.contains { inReview.contains($0.key) })
             .help("Keep the current names for the selected albums and take them out of Pending review")
             Button { confirm = true } label: {
