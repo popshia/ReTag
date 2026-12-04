@@ -20,11 +20,6 @@ extension View {
         }
     }
 
-    /// Glass for menus. Kept apart from glassButton: its clear tint would hide a menu's label.
-    @ViewBuilder func glassMenu() -> some View {
-        if #available(macOS 26.0, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) }
-    }
-
     /// A glass panel; tinted glass when a color is given.
     @ViewBuilder func glassPanel(cornerRadius: CGFloat = 16, tint: Color? = nil) -> some View {
         if #available(macOS 26.0, *) {

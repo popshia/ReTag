@@ -175,10 +175,10 @@ final class Engine: ObservableObject {
 
     var sources: [String] { Pref.sourceList }
 
-    func start(_ mode: Mode, autoWrite: Bool? = nil, limit: Int? = nil, background: Bool = false, reason: String? = nil) {
+    func start(_ mode: Mode, autoWrite: Bool? = nil, background: Bool = false, reason: String? = nil) {
         guard !running else { return }
         let autoWrite = autoWrite ?? defaults.bool(forKey: Pref.autoWrite)
-        task = Task { await run(mode, autoWrite: autoWrite, limit: limit, background: background, reason: reason) }
+        task = Task { await run(mode, autoWrite: autoWrite, background: background, reason: reason) }
     }
 
     func stop() {
@@ -186,7 +186,7 @@ final class Engine: ObservableObject {
         task?.cancel()
     }
 
-    private func run(_ mode: Mode, autoWrite: Bool, limit: Int?, background: Bool, reason: String?) async {
+    private func run(_ mode: Mode, autoWrite: Bool, background: Bool, reason: String?) async {
         running = true; stopping = false; error = nil; done = 0; total = 0; current = nil
         startedAt = Date()
         if mode == .full || !background { results = [] }
@@ -204,8 +204,7 @@ final class Engine: ObservableObject {
             let source = wholeLibrary ? library : try await MusicBridge.tracks(sources)
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
-            var groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
-            if let limit { groups = Array(groups.prefix(limit)) }
+            let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
             total = groups.count
             var regions = Set<Region>()
             if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
@@ -235,7 +234,7 @@ final class Engine: ObservableObject {
                 save(seen, "seen.json")
                 save(results, "results.json")
             }
-            if limit == nil { seen.formUnion(source.map(\.persistentID)) }  // songs without an album are not revisited either
+            seen.formUnion(source.map(\.persistentID))  // songs without an album are not revisited either
             finish(toWrite: toWrite, background: background, reason: reason)
         } catch is CancellationError {
             phase = "Stopped"

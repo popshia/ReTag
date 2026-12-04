@@ -57,7 +57,6 @@ struct OverviewView: View {
     @AppStorage(Pref.sources) private var sourcesJSON = "[]"  // redraws when the sources change
     @AppStorage(SettingsView.tabKey) private var settingsTab = "automation"
     @Environment(\.openSettings) private var openSettings
-    @State private var limit = 0  // 0 = all albums
     @State private var showSources = false
 
     var shown: AlbumRecord? { engine.current ?? engine.results.last(where: { $0.artwork != nil }) }
@@ -163,30 +162,17 @@ struct OverviewView: View {
                 .glassButton().controlSize(.extraLarge).disabled(engine.stopping)
                 .keyboardShortcut(".", modifiers: .command)
             } else {
-                Button { engine.start(.newOnly, limit: limit == 0 ? nil : limit) } label: {
+                Button { engine.start(.newOnly) } label: {
                     Label("Check new songs", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
                 }
                 .glassButton(prominent: true).controlSize(.extraLarge)
                 .keyboardShortcut("r", modifiers: .command)
                 .help("Only albums with songs Retag has not looked at yet (⌘R)")
-                HStack(spacing: 10) {
-                    Button { engine.start(.full, limit: limit == 0 ? nil : limit) } label: {
-                        Label("Full run", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
-                    }
-                    .glassButton().controlSize(.large)
-                    .help("Look at every album in your sources again")
-                    Menu {
-                        Picker("Albums per run", selection: $limit) {
-                            Text("All albums").tag(0)
-                            ForEach([10, 50, 100, 500], id: \.self) { Text("First \($0) albums").tag($0) }
-                        }
-                        .pickerStyle(.inline)
-                    } label: {
-                        Label(limit == 0 ? "All albums" : "\(limit) albums", systemImage: "square.stack")
-                    }
-                    .glassMenu().controlSize(.large).fixedSize()
-                    .help("How many albums the next run checks. Smaller runs are handy for trying things out.")
+                Button { engine.start(.full) } label: {
+                    Label("Full run", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
                 }
+                .glassButton().controlSize(.large)
+                .help("Look at every album in your sources again")
             }
         }
     }
