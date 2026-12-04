@@ -229,16 +229,6 @@
         }
       }
     },
-    "A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "資料夾包含其中所有的播放列表。專輯在資料庫中的副本一律會和播放列表中的副本一起更新。"
-          }
-        }
-      }
-    },
     "A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed, and songs not added to your library are skipped: Music doesn't let apps change them.": {
       "localizations": {
         "zh-Hant": {
@@ -249,12 +239,12 @@
         }
       }
     },
-    "A text file with Retag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.": {
+    "A text file with ReTag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "一份文字檔，包含 Retag 的版本、設定、分散的專輯和最近的活動，可傳給協助你的人。檔案中會有專輯和歌曲名稱。"
+            "value": "一份文字檔，包含 ReTag 的版本、設定、分散的專輯和最近的活動，可傳給協助你的人。檔案中會有專輯和歌曲名稱。"
           }
         }
       }
@@ -349,12 +339,12 @@
         }
       }
     },
-    "Albums Retag couldn't find in the Apple Music catalog": {
+    "Albums ReTag couldn't find in the Apple Music catalog": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag 在 Apple Music 目錄中找不到的專輯"
+            "value": "ReTag 在 Apple Music 目錄中找不到的專輯"
           }
         }
       }
@@ -449,12 +439,12 @@
         }
       }
     },
-    "Allow Retag to use Music": {
+    "Allow ReTag to use Music": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許 Retag 使用「音樂」"
+            "value": "允許 ReTag 使用「音樂」"
           }
         }
       }
@@ -599,22 +589,22 @@
         }
       }
     },
-    "Background checks only look at songs Retag has not seen before. Uncertain changes always wait in Albums → To review.": {
+    "Background checks only look at songs ReTag has not seen before. Uncertain changes always wait in Albums → To review.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景檢查只會查看 Retag 還沒看過的歌曲。不確定的變更一律留在「專輯」→「待確認」。"
+            "value": "背景檢查只會查看 ReTag 還沒看過的歌曲。不確定的變更一律留在「專輯」→「待確認」。"
           }
         }
       }
     },
-    "Background checks only look at songs Retag hasn't seen before.": {
+    "Background checks only look at songs ReTag hasn't seen before.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景檢查只會查看 Retag 尚未看過的歌曲。"
+            "value": "背景檢查只會查看 ReTag 尚未看過的歌曲。"
           }
         }
       }
@@ -739,12 +729,12 @@
         }
       }
     },
-    "Check songs in your sources that Retag hasn't seen yet (⌘R)": {
+    "Check songs in your sources that ReTag hasn't seen yet (⌘R)": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查來源中 Retag 還沒看過的歌曲（⌘R）"
+            "value": "檢查來源中 ReTag 還沒看過的歌曲（⌘R）"
           }
         }
       }
@@ -789,12 +779,12 @@
         }
       }
     },
-    "Choose how changes are written and whether Retag checks new songs by itself.": {
+    "Choose how changes are written and whether ReTag checks new songs by itself.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇變更的寫入方式，以及 Retag 是否自動檢查新歌曲。"
+            "value": "選擇變更的寫入方式，以及 ReTag 是否自動檢查新歌曲。"
           }
         }
       }
@@ -839,12 +829,12 @@
         }
       }
     },
-    "Click Allow, then OK when macOS asks whether Retag may control Music.": {
+    "Click Allow, then OK when macOS asks whether ReTag may control Music.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按一下「允許」，macOS 詢問是否允許 Retag 控制「音樂」時，按一下「好」。"
+            "value": "按一下「允許」，macOS 詢問是否允許 ReTag 控制「音樂」時，按一下「好」。"
           }
         }
       }
@@ -949,12 +939,12 @@
         }
       }
     },
-    "Downloading Retag %@…": {
+    "Downloading ReTag %@…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在下載 Retag %@⋯"
+            "value": "正在下載 ReTag %@⋯"
           }
         }
       }
@@ -1325,12 +1315,12 @@
         }
       }
     },
-    "Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Retag are checked anyway.": {
+    "Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "不處理你上傳、配對或匯入的檔案，只檢查 Apple Music 和 iTunes Store 的歌曲。需要開啟 iCloud 音樂資料庫（同步資料庫）才能分辨。拖到 Retag 的歌曲仍會檢查。"
+            "value": "不處理你上傳、配對或匯入的檔案，只檢查 Apple Music 和 iTunes Store 的歌曲。需要開啟 iCloud 音樂資料庫（同步資料庫）才能分辨。拖到 ReTag 的歌曲仍會檢查。"
           }
         }
       }
@@ -1405,12 +1395,12 @@
         }
       }
     },
-    "Music opens in the background if it isn't running. Retag only changes song, artist and album names, and saves a backup before every write.": {
+    "Music opens in the background if it isn't running. ReTag only changes song, artist and album names, and saves a backup before every write.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果「音樂」沒有開啟，會在背景開啟。Retag 只會更改歌曲、藝人和專輯名稱，且每次寫入前都會先備份。"
+            "value": "如果「音樂」沒有開啟，會在背景開啟。ReTag 只會更改歌曲、藝人和專輯名稱，且每次寫入前都會先備份。"
           }
         }
       }
@@ -1645,12 +1635,12 @@
         }
       }
     },
-    "Open Retag": {
+    "Open ReTag": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開 Retag"
+            "value": "打開 ReTag"
           }
         }
       }
@@ -1735,12 +1725,12 @@
         }
       }
     },
-    "Quit Retag": {
+    "Quit ReTag": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "結束 Retag"
+            "value": "結束 ReTag"
           }
         }
       }
@@ -1751,6 +1741,156 @@
           "stringUnit": {
             "state": "translated",
             "value": "就緒"
+          }
+        }
+      }
+    },
+    "ReTag": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag"
+          }
+        }
+      }
+    },
+    "ReTag %@ is available": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag %@ 已推出"
+          }
+        }
+      }
+    },
+    "ReTag %@ is available.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag %@ 已推出。"
+          }
+        }
+      }
+    },
+    "ReTag %@ is the latest version.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag %@ 已是最新版本。"
+          }
+        }
+      }
+    },
+    "ReTag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 會詢問「音樂」的取用權限、要檢查的歌曲，以及變更的寫入方式。在你同意之前，不會寫入任何內容。"
+          }
+        }
+      }
+    },
+    "ReTag can use Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 可以使用「音樂」"
+          }
+        }
+      }
+    },
+    "ReTag can't reach Apple's store. Check the internet connection and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 無法連上 Apple 商店。請檢查網路連線後再試。"
+          }
+        }
+      }
+    },
+    "ReTag checks the album each song is on, using your Mode and Sources language settings.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 會檢查每首歌所在的專輯，並依照「模式」與「來源」中的語言設定處理。"
+          }
+        }
+      }
+    },
+    "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 無法判斷你拖移了哪些歌曲。請在「音樂」中選取它們，再拖到這裡一次。"
+          }
+        }
+      }
+    },
+    "ReTag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 讓 Apple Music 中的日文和中文歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
+          }
+        }
+      }
+    },
+    "ReTag is checking songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 正在檢查歌曲"
+          }
+        }
+      }
+    },
+    "ReTag is writing to Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 正在寫入「音樂」"
+          }
+        }
+      }
+    },
+    "ReTag isn't allowed to control Music. Turn on Music under ReTag in System Settings → Privacy & Security → Automation.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 未獲准控制「音樂」。請到「系統設定」→「隱私權與安全性」→「自動化」，在 ReTag 下方開啟「音樂」。"
+          }
+        }
+      }
+    },
+    "ReTag reads your playlists and writes names through the Music app. macOS asks you once.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 透過「音樂」App 讀取播放列表並寫入名稱。macOS 只會詢問你一次。"
+          }
+        }
+      }
+    },
+    "ReTag reopens in the new language and continues setup.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 會以新語言重新開啟並繼續設定。"
           }
         }
       }
@@ -1875,156 +2015,6 @@
         }
       }
     },
-    "Retag": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag"
-          }
-        }
-      }
-    },
-    "Retag %@ is available": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag %@ 已推出"
-          }
-        }
-      }
-    },
-    "Retag %@ is available.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag %@ 已推出。"
-          }
-        }
-      }
-    },
-    "Retag %@ is the latest version.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag %@ 已是最新版本。"
-          }
-        }
-      }
-    },
-    "Retag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 會詢問「音樂」的取用權限、要檢查的歌曲，以及變更的寫入方式。在你同意之前，不會寫入任何內容。"
-          }
-        }
-      }
-    },
-    "Retag can use Music": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 可以使用「音樂」"
-          }
-        }
-      }
-    },
-    "Retag can't reach Apple's store. Check the internet connection and try again.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 無法連上 Apple 商店。請檢查網路連線後再試。"
-          }
-        }
-      }
-    },
-    "Retag checks the album each song is on, using your Mode and Sources language settings.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 會檢查每首歌所在的專輯，並依照「模式」與「來源」中的語言設定處理。"
-          }
-        }
-      }
-    },
-    "Retag couldn't tell which songs you dragged. Select them in Music, then drag them here again.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 無法判斷你拖移了哪些歌曲。請在「音樂」中選取它們，再拖到這裡一次。"
-          }
-        }
-      }
-    },
-    "Retag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 讓 Apple Music 中的日文和中文歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
-          }
-        }
-      }
-    },
-    "Retag is checking songs": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 正在檢查歌曲"
-          }
-        }
-      }
-    },
-    "Retag is writing to Music": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 正在寫入「音樂」"
-          }
-        }
-      }
-    },
-    "Retag isn't allowed to control Music. Turn on Music under Retag in System Settings → Privacy & Security → Automation.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 未獲准控制「音樂」。請到「系統設定」→「隱私權與安全性」→「自動化」，在 Retag 下方開啟「音樂」。"
-          }
-        }
-      }
-    },
-    "Retag reads your playlists and writes names through the Music app. macOS asks you once.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 透過「音樂」App 讀取播放列表並寫入名稱。macOS 只會詢問你一次。"
-          }
-        }
-      }
-    },
-    "Retag reopens in the new language and continues setup.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 會以新語言重新開啟並繼續設定。"
-          }
-        }
-      }
-    },
     "Review first": {
       "localizations": {
         "zh-Hant": {
@@ -2055,12 +2045,12 @@
         }
       }
     },
-    "Run checks every song in your sources again, not only songs Retag hasn't seen": {
+    "Run checks every song in your sources again, not only songs ReTag hasn't seen": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「執行」會重新檢查來源中的每一首歌，而不只是 Retag 還沒看過的歌曲"
+            "value": "「執行」會重新檢查來源中的每一首歌，而不只是 ReTag 還沒看過的歌曲"
           }
         }
       }
@@ -2155,22 +2145,22 @@
         }
       }
     },
-    "Set Up Retag Again…": {
+    "Set Up ReTag Again…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新設定 Retag⋯"
+            "value": "重新設定 ReTag⋯"
           }
         }
       }
     },
-    "Settings or Retag changed: the next run checks every song again": {
+    "Settings or ReTag changed: the next run checks every song again": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定或 Retag 已更新：下次執行會重新檢查所有歌曲"
+            "value": "設定或 ReTag 已更新：下次執行會重新檢查所有歌曲"
           }
         }
       }
@@ -2457,12 +2447,12 @@
         }
       }
     },
-    "Takes effect when Retag reopens.": {
+    "Takes effect when ReTag reopens.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag 重新開啟後生效。"
+            "value": "ReTag 重新開啟後生效。"
           }
         }
       }
@@ -2513,12 +2503,12 @@
         }
       }
     },
-    "The language of Retag's own windows and menus. Song names are covered next.": {
+    "The language of ReTag's own windows and menus. Song names are covered next.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag 視窗和選單的語言。歌曲名稱稍後設定。"
+            "value": "ReTag 視窗和選單的語言。歌曲名稱稍後設定。"
           }
         }
       }
@@ -2583,22 +2573,22 @@
         }
       }
     },
-    "Turn on Music under Retag in System Settings → Privacy & Security → Automation, then come back.": {
+    "Turn on Music under ReTag in System Settings → Privacy & Security → Automation, then come back.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請到「系統設定」→「隱私權與安全性」→「自動化」，在 Retag 下方開啟「音樂」，然後回到這裡。"
+            "value": "請到「系統設定」→「隱私權與安全性」→「自動化」，在 ReTag 下方開啟「音樂」，然後回到這裡。"
           }
         }
       }
     },
-    "Turn on at least one, or Retag has nothing to do.": {
+    "Turn on at least one, or ReTag has nothing to do.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請至少開啟一項，否則 Retag 沒有事可做。"
+            "value": "請至少開啟一項，否則 ReTag 沒有事可做。"
           }
         }
       }
@@ -2709,12 +2699,12 @@
         }
       }
     },
-    "Welcome to Retag": {
+    "Welcome to ReTag": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歡迎使用 Retag"
+            "value": "歡迎使用 ReTag"
           }
         }
       }
@@ -2739,22 +2729,22 @@
         }
       }
     },
-    "When you run Retag": {
+    "When you run ReTag": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "執行 Retag 時"
+            "value": "執行 ReTag 時"
           }
         }
       }
     },
-    "Which copies should Retag delete?": {
+    "Which copies should ReTag delete?": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要讓 Retag 刪除哪一份？"
+            "value": "要讓 ReTag 刪除哪一份？"
           }
         }
       }

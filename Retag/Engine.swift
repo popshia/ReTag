@@ -255,7 +255,7 @@ final class Engine: ObservableObject {
             do {
                 let ids = Set(try await MusicBridge.selection())
                 guard !ids.isEmpty else {
-                    error = String(localized: "Retag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
+                    error = String(localized: "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
                     return
                 }
                 start(.songs(ids))
@@ -286,7 +286,7 @@ final class Engine: ObservableObject {
     private func report(_ error: Error) {
         self.error = switch (error as? URLError)?.code {
         case nil: error.localizedDescription
-        case .notConnectedToInternet?, .networkConnectionLost?: String(localized: "Retag can't reach Apple's store. Check the internet connection and try again.")
+        case .notConnectedToInternet?, .networkConnectionLost?: String(localized: "ReTag can't reach Apple's store. Check the internet connection and try again.")
         default: String(localized: "Apple's store didn't answer. It limits how often apps can search, so try again in a few minutes.")
         }
         accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
@@ -305,7 +305,7 @@ final class Engine: ObservableObject {
         defaults.set(false, forKey: "lastStopped")
         var toWrite: [AlbumRecord] = []  // confident albums, written at the end; kept for review if the run doesn't get there
         let activity = defaults.bool(forKey: Pref.keepAwake)
-            ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Retag run") : nil
+            ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "ReTag run") : nil
         defer {
             if let activity { ProcessInfo.processInfo.endActivity(activity) }
             running = false; stopping = false; current = nil
@@ -420,7 +420,7 @@ final class Engine: ObservableObject {
             log("finished: \(results.count) albums checked, \(changes) with changes, \(written) songs written")
             defaults.set(lastRun, forKey: "lastRun")
             defaults.set(lastCounts, forKey: "lastCounts")
-            if background && (written > 0 || changes > 0) { notify(title: reason ?? "Retag", body: lastSummary) }
+            if background && (written > 0 || changes > 0) { notify(title: reason ?? "ReTag", body: lastSummary) }
         }
     }
 
@@ -591,7 +591,7 @@ final class Engine: ObservableObject {
     /// A text report for whoever helps debug Retag: versions, settings, what's saved, split albums with every
     /// character of their names spelled out, and the recent log.
     func debugReport() async -> String {
-        var out = ["Retag \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
+        var out = ["ReTag \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
         out.append("Music " + ((try? await MusicBridge.musicVersion()) ?? "unknown"))
         out += ["", "== settings =="]
         for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.skipOwn,

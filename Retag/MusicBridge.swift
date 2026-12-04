@@ -18,7 +18,7 @@ enum MusicBridge {
         var errorDescription: String? {
             switch self {
             case .script(let s): "Music.app: \(s)"
-            case .notAuthorized: String(localized: "Retag isn't allowed to control Music. Turn on Music under Retag in System Settings → Privacy & Security → Automation.")
+            case .notAuthorized: String(localized: "ReTag isn't allowed to control Music. Turn on Music under ReTag in System Settings → Privacy & Security → Automation.")
             }
         }
     }

@@ -5,7 +5,7 @@ import SwiftUI
 /// Reads the public releases Atom feed rather than the REST API, which allows only 60 anonymous calls an hour per IP.
 @MainActor
 final class Updater: ObservableObject {
-    nonisolated static let repo = "popshia/Retag"
+    nonisolated static let repo = "popshia/ReTag"
     static let skipKey = "skippedVersion"
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
@@ -15,7 +15,7 @@ final class Updater: ObservableObject {
         var notes: AttributedString
         var id: String { version }
         var page: URL { URL(string: "https://github.com/\(Updater.repo)/releases/tag/v\(version)")! }
-        var dmg: URL { URL(string: "https://github.com/\(Updater.repo)/releases/download/v\(version)/Retag-\(version).dmg")! }
+        var dmg: URL { URL(string: "https://github.com/\(Updater.repo)/releases/download/v\(version)/ReTag-\(version).dmg")! }
     }
 
     @Published var available: Release?  // presents the update sheet
@@ -41,9 +41,9 @@ final class Updater: ObservableObject {
             guard let latest = LatestEntry.parse(data) else { status = String(localized: "No releases found."); return }
             let newer = Self.current.compare(latest.version, options: .numeric) == .orderedAscending
             if !newer {
-                status = String(localized: "Retag \(Self.current) is the latest version.")
+                status = String(localized: "ReTag \(Self.current) is the latest version.")
             } else if userInitiated || UserDefaults.standard.string(forKey: Self.skipKey) != latest.version {
-                status = String(localized: "Retag \(latest.version) is available.")
+                status = String(localized: "ReTag \(latest.version) is available.")
                 available = Release(version: latest.version, notes: Self.render(latest.html))
             }
         } catch {
@@ -64,16 +64,16 @@ final class Updater: ObservableObject {
             return
         }
         do {
-            installing = String(localized: "Downloading Retag \(r.version)…")
+            installing = String(localized: "Downloading ReTag \(r.version)…")
             let (file, response) = try await URLSession.shared.download(from: r.dmg)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError(String(localized: "The download for \(r.version) isn't there.")) }
             installing = String(localized: "Installing…")
             let work = FileManager.default.temporaryDirectory.appendingPathComponent("RetagUpdate-\(UUID().uuidString)")
-            let mount = work.appendingPathComponent("mount"), staged = work.appendingPathComponent("Retag.app")
+            let mount = work.appendingPathComponent("mount"), staged = work.appendingPathComponent("ReTag.app")
             try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
             try await run("/usr/bin/hdiutil", "attach", file.path, "-nobrowse", "-readonly", "-mountpoint", mount.path)
             defer { Task { try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet") } }
-            try await run("/usr/bin/ditto", mount.appendingPathComponent("Retag.app").path, staged.path)
+            try await run("/usr/bin/ditto", mount.appendingPathComponent("ReTag.app").path, staged.path)
             let version = Bundle(url: staged)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             guard version == r.version else { throw UpdateError(String(localized: "The downloaded app is version \(version ?? "?"), not \(r.version).")) }
             try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet")
@@ -81,8 +81,10 @@ final class Updater: ObservableObject {
             // waits for this process to quit, swaps the bundle, reopens it
             let swap = Process()
             swap.executableURL = URL(fileURLWithPath: "/bin/sh")
-            swap.arguments = ["-c", #"while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; rm -rf "$1" && mv "$2" "$1" && open "$1""#,
-                              "\(ProcessInfo.processInfo.processIdentifier)", app.path, staged.path]
+            // installed under the new name, so an older Retag.app becomes ReTag.app
+            let target = app.deletingLastPathComponent().appendingPathComponent("ReTag.app")
+            swap.arguments = ["-c", #"while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; rm -rf "$1" && mv "$2" "$3" && open "$3""#,
+                              "\(ProcessInfo.processInfo.processIdentifier)", app.path, staged.path, target.path]
             try swap.run()
             available = nil  // AppKit won't quit while the sheet is up
             try? await Task.sleep(for: .milliseconds(400))
@@ -162,7 +164,7 @@ struct UpdateSheet: View {
             HStack(spacing: 12) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Retag \(release.version) is available").font(.title3.bold())
+                    Text("ReTag \(release.version) is available").font(.title3.bold())
                     Text("You have \(Updater.current). Your settings and review list are kept.").foregroundStyle(.secondary)
                 }
             }

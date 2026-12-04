@@ -28,12 +28,12 @@ targets:
     info:
       path: Retag/Info.plist
       properties:
-        CFBundleDisplayName: Retag
+        CFBundleDisplayName: ReTag
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.music
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
-        NSAppleEventsUsageDescription: Retag reads your Music playlists and writes original-language song, artist and album names.
+        NSAppleEventsUsageDescription: ReTag reads your Music playlists and writes original-language song, artist and album names.
         NSHighResolutionCapable: true
         UTImportedTypeDeclarations:          # songs and albums dragged from Music
           - UTTypeIdentifier: com.apple.Music.Oidl
@@ -41,7 +41,7 @@ targets:
             UTTypeDescription: Music items
     settings:
       base:
-        PRODUCT_NAME: Retag
+        PRODUCT_NAME: ReTag
         PRODUCT_BUNDLE_IDENTIFIER: local.retag.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Signed to run locally; no sandbox so it can script Music.

@@ -161,8 +161,8 @@ enum SetupStep: Int, CaseIterable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .welcome: "Welcome to Retag"
-        case .access: "Allow Retag to use Music"
+        case .welcome: "Welcome to ReTag"
+        case .access: "Allow ReTag to use Music"
         case .sources: "Choose what to check"
         case .names: "Song names"
         case .automation: "Writing and automation"
@@ -172,11 +172,11 @@ enum SetupStep: Int, CaseIterable {
 
     var subtitle: LocalizedStringKey {
         switch self {
-        case .welcome: "Retag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first."
-        case .access: "Retag reads your playlists and writes names through the Music app. macOS asks you once."
+        case .welcome: "ReTag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first."
+        case .access: "ReTag reads your playlists and writes names through the Music app. macOS asks you once."
         case .sources: "Pick the playlists and folders with your Japanese and Taiwanese songs, or check the whole library."
         case .names: "Choose which songs to fix and which Apple Music store their original names come from."
-        case .automation: "Choose how changes are written and whether Retag checks new songs by itself."
+        case .automation: "Choose how changes are written and whether ReTag checks new songs by itself."
         case .done: "You can change any of this later on the Deck and in Settings."
         }
     }
@@ -310,7 +310,7 @@ private struct WelcomeStep: View {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Setup takes about a minute.").font(.headline)
-                        Text("Retag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.")
+                        Text("ReTag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -321,7 +321,7 @@ private struct WelcomeStep: View {
                     ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
                 }
             } footer: {
-                Text(language.needsRelaunch ? "Retag reopens in the new language and continues setup." : "The language of Retag's own windows and menus. Song names are covered next.")
+                Text(language.needsRelaunch ? "ReTag reopens in the new language and continues setup." : "The language of ReTag's own windows and menus. Song names are covered next.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -347,7 +347,7 @@ private struct AccessStep: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("Music opens in the background if it isn't running. Retag only changes song, artist and album names, and saves a backup before every write.")
+                Text("Music opens in the background if it isn't running. ReTag only changes song, artist and album names, and saves a backup before every write.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -365,7 +365,7 @@ private struct AccessStep: View {
 
     var statusTitle: LocalizedStringKey {
         switch access {
-        case .granted: "Retag can use Music"
+        case .granted: "ReTag can use Music"
         case .denied: "Access to Music is turned off"
         default: "Not allowed yet"
         }
@@ -374,8 +374,8 @@ private struct AccessStep: View {
     var statusDetail: LocalizedStringKey {
         switch access {
         case .granted: "You're ready to choose what to check."
-        case .denied: "Turn on Music under Retag in System Settings → Privacy & Security → Automation, then come back."
-        default: "Click Allow, then OK when macOS asks whether Retag may control Music."
+        case .denied: "Turn on Music under ReTag in System Settings → Privacy & Security → Automation, then come back."
+        default: "Click Allow, then OK when macOS asks whether ReTag may control Music."
         }
     }
 
@@ -409,7 +409,7 @@ private struct NamesStep: View {
             } header: {
                 Text("Songs to fix")
             } footer: {
-                if !jp && !tw { Text("Turn on at least one, or Retag has nothing to do.").foregroundStyle(.orange) }
+                if !jp && !tw { Text("Turn on at least one, or ReTag has nothing to do.").foregroundStyle(.orange) }
             }
             Section {
                 NamesPicker(radio: true)
@@ -452,7 +452,7 @@ private struct AutomationStep: View {
     var body: some View {
         Form {
             Section {
-                Picker("When you run Retag", selection: $autoWrite) {
+                Picker("When you run ReTag", selection: $autoWrite) {
                     Text("Show changes for review first").tag(false)
                     Text("Write confident changes automatically").tag(true)
                 }
@@ -476,7 +476,7 @@ private struct AutomationStep: View {
             } header: {
                 Text("Auto run")
             } footer: {
-                Text("Background checks only look at songs Retag hasn't seen before.").foregroundStyle(.secondary)
+                Text("Background checks only look at songs ReTag hasn't seen before.").foregroundStyle(.secondary)
             }
             Section("App") {
                 Toggle("Start at login", isOn: Binding(get: { engine.startAtLogin }, set: { engine.startAtLogin = $0 }))

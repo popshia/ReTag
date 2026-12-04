@@ -9,13 +9,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag reads your Music playlists and writes original-language song, artist and album names."
+            "value": "ReTag reads your Music playlists and writes original-language song, artist and album names."
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag 會讀取你的「音樂」播放列表，並寫回原文的歌曲、藝人與專輯名稱。"
+            "value": "ReTag 會讀取你的「音樂」播放列表，並寫回原文的歌曲、藝人與專輯名稱。"
           }
         }
       }
@@ -26,13 +26,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag"
+            "value": "ReTag"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retag"
+            "value": "ReTag"
           }
         }
       }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Retag (Release) into a .dmg, tags the commit v<version> and publishes a GitHub release with the dmg.
+# Builds ReTag (Release) into a .dmg, tags the commit v<version> and publishes a GitHub release with the dmg.
 # Usage: scripts/release.sh            (version = MARKETING_VERSION in project.yml)
 # Bump MARKETING_VERSION and CURRENT_PROJECT_VERSION in project.yml, run xcodegen and commit as
 # "build: release <version>" (left out of the notes, like chore: commits) before releasing a new version.
@@ -12,12 +12,12 @@ git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && { echo "$TAG already ex
 
 xcodebuild -project Retag.xcodeproj -scheme Retag -configuration Release -derivedDataPath build -quiet build
 STAGE=build/dmg
-DMG="build/Retag-$VERSION.dmg"
+DMG="build/ReTag-$VERSION.dmg"
 rm -rf "$STAGE" "$DMG"
 mkdir -p "$STAGE"
-ditto build/Build/Products/Release/Retag.app "$STAGE/Retag.app"
+ditto build/Build/Products/Release/ReTag.app "$STAGE/ReTag.app"
 ln -s /Applications "$STAGE/Applications"  # drag-to-install target
-hdiutil create -volname "Retag $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+hdiutil create -volname "ReTag $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 hdiutil verify "$DMG" >/dev/null
 
 # Release notes (also shown in the app's update prompt): every commit subject since the previous release.
@@ -31,7 +31,7 @@ NOTES=build/release-notes.md
     | sed -E 's/^[a-z]+(\([^)]*\))?!?: //' | awk '{ print "- " toupper(substr($0, 1, 1)) substr($0, 2) }'
 } > "$NOTES"  # changes only; installing is in the README
 
-git tag -a "$TAG" -m "Retag $VERSION"
+git tag -a "$TAG" -m "ReTag $VERSION"
 git push -q origin "$TAG"
-gh release create "$TAG" "$DMG" --title "Retag $VERSION" --notes-file "$NOTES"
+gh release create "$TAG" "$DMG" --title "ReTag $VERSION" --notes-file "$NOTES"
 echo "Released $TAG with $DMG"

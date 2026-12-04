@@ -103,7 +103,7 @@ struct SourcesPanel: View {
                     Toggle("Japanese songs", isOn: $jp)
                     Toggle("Taiwanese songs", isOn: $tw)
                     Toggle("Skip songs you added yourself", isOn: $skipOwn)
-                        .help("Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Retag are checked anyway.")
+                        .help("Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
                 }
             }
             Section {
@@ -188,7 +188,7 @@ struct AutomationSettings: View {
                 Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
                 Toggle("Notify me when a background check finds changes", isOn: $notify)
             } header: { Text("Background checks") } footer: {
-                Text("Background checks only look at songs Retag has not seen before. Uncertain changes always wait in Albums → To review.")
+                Text("Background checks only look at songs ReTag has not seen before. Uncertain changes always wait in Albums → To review.")
                     .foregroundStyle(.secondary)
             }
             Section("App") {
@@ -213,7 +213,7 @@ struct AboutSettings: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("Retag").font(.title2.bold())
+            Text("ReTag").font(.title2.bold())
             Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
             Button {
                 Task {
@@ -250,7 +250,7 @@ struct AdvancedSettings: View {
     func exportReport() async {
         let text = await engine.debugReport()
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Retag debug report \(Date().formatted(.iso8601.year().month().day())).txt"
+        panel.nameFieldStringValue = "ReTag debug report \(Date().formatted(.iso8601.year().month().day())).txt"
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.allowedContentTypes = [.plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -267,7 +267,7 @@ struct AdvancedSettings: View {
                 .onChange(of: language) { AppLanguage.chosen = language }
                 if language.needsRelaunch {
                     HStack {
-                        Text("Takes effect when Retag reopens.").foregroundStyle(.secondary)
+                        Text("Takes effect when ReTag reopens.").foregroundStyle(.secondary)
                         Spacer()
                         Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.busy)
                     }
@@ -294,7 +294,7 @@ struct AdvancedSettings: View {
                     Button("Export…") { Task { await exportReport() } }
                 } label: {
                     Text("Debug report")
-                    Text("A text file with Retag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.")
+                    Text("A text file with ReTag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.")
                 }
             } header: {
                 Text("Troubleshooting")
@@ -310,7 +310,7 @@ struct AdvancedSettings: View {
                 if let done { Text(done).foregroundStyle(.secondary) }
             }
             Section {
-                Button("Set Up Retag Again…") {
+                Button("Set Up ReTag Again…") {
                     onboardingStep = 0
                     onboarded = false
                     openWindow(id: "main")

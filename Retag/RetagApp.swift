@@ -8,7 +8,7 @@ struct RetagApp: App {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("Retag", id: "main") {
+        Window("ReTag", id: "main") {
             ContentView()
                 .environmentObject(engine)
                 .environmentObject(updater)
@@ -46,7 +46,7 @@ struct MenuContent: View {
             Button("Run") { engine.runNow() }.disabled(engine.writing)
         }
         Divider()
-        Button("Open Retag") {
+        Button("Open ReTag") {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
@@ -56,7 +56,7 @@ struct MenuContent: View {
         }
         .keyboardShortcut(",")
         Divider()
-        Button("Quit Retag") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("Quit ReTag") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 

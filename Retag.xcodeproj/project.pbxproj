@@ -263,7 +263,7 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = local.retag.app;
-				PRODUCT_NAME = Retag;
+				PRODUCT_NAME = ReTag;
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -284,7 +284,7 @@
 					"@executable_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = local.retag.app;
-				PRODUCT_NAME = Retag;
+				PRODUCT_NAME = ReTag;
 				SDKROOT = macosx;
 			};
 			name = Debug;

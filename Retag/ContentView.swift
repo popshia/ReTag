@@ -34,7 +34,7 @@ enum AlbumFilter: String, CaseIterable {
         case .tw: String(localized: "Taiwanese albums getting their original names back")
         case .written: String(localized: "Albums whose new names were written to Music")
         case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, not sold in the store the names come from, or in a language turned off in Sources")
-        case .notFound: String(localized: "Albums Retag couldn't find in the Apple Music catalog")
+        case .notFound: String(localized: "Albums ReTag couldn't find in the Apple Music catalog")
         case .kept: String(localized: "Albums you chose to keep the current names for. You can still write them.")
         case .all: String(localized: "Every album from the last run, plus albums from earlier runs still waiting for review or kept")
         }
@@ -189,8 +189,8 @@ struct DropOverlay: View {
             VStack(spacing: 10) {
                 Image(systemName: busy ? "hourglass" : "arrow.down.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(busy ? Color.secondary : Theme.accent)
-                Text(!busy ? "Drop to fix these songs" : writing ? "Retag is writing to Music" : "Retag is checking songs").font(.title2.bold())
-                Text(busy ? "Drop them again when it's done." : "Retag checks the album each song is on, using your Mode and Sources language settings.")
+                Text(!busy ? "Drop to fix these songs" : writing ? "ReTag is writing to Music" : "ReTag is checking songs").font(.title2.bold())
+                Text(busy ? "Drop them again when it's done." : "ReTag checks the album each song is on, using your Mode and Sources language settings.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding(28)
@@ -316,7 +316,7 @@ struct OverviewView: View {
     }
 
     var label: PaperLabel.Lines {
-        guard let r = shown else { return .init(title: "Retag", subtitle: String(localized: "Every song, in its own words"), top: "RETAG RECORDS", bottom: "33⅓ RPM") }
+        guard let r = shown else { return .init(title: "ReTag", subtitle: String(localized: "Every song, in its own words"), top: "RETAG RECORDS", bottom: "33⅓ RPM") }
         return .init(title: r.key.album, subtitle: r.displayArtist,
                      top: engine.running ? String(localized: "NOW CHECKING") : engine.progress != nil ? String(localized: "NOW WRITING") : String(localized: "LAST CHECKED"),
                      bottom: [r.region?.rawValue.uppercased(), "33⅓"].compactMap { $0 }.joined(separator: " · "))
@@ -391,9 +391,9 @@ struct OverviewView: View {
                 }
                 .glassButton(prominent: true).controlSize(.extraLarge).disabled(engine.writing)
                 .keyboardShortcut("r", modifiers: .command)
-                .help(ignoreCache || engine.recheck ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
+                .help(ignoreCache || engine.recheck ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that ReTag hasn't seen yet (⌘R)")
                 if engine.recheck && !ignoreCache {
-                    Label("Settings or Retag changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Settings or ReTag changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
                 Text("Or drag songs or albums from Music onto this window")
@@ -445,7 +445,7 @@ struct OverviewView: View {
             OptionRow(icon: "arrow.clockwise", title: "Ignore cache") {
                 Toggle("Ignore cache", isOn: $ignoreCache).toggleStyle(.switch).labelsHidden().controlSize(.small)
             }
-            .help("Run checks every song in your sources again, not only songs Retag hasn't seen")
+            .help("Run checks every song in your sources again, not only songs ReTag hasn't seen")
         }
         .glassPanel(cornerRadius: 14)
     }
@@ -876,7 +876,7 @@ struct SplitGroupCard: View {
         }
         .padding(16)
         .card()
-        .confirmationDialog("Which copies should Retag delete?", isPresented: $confirmDelete) {
+        .confirmationDialog("Which copies should ReTag delete?", isPresented: $confirmDelete) {
             if let dup {
                 Button(plain(AttributedString(localized: "Delete ^[\(dup.own.count) song](inflect: true) from your own files")), role: .destructive) {
                     Task { await engine.deleteCopies(dup.own) }
