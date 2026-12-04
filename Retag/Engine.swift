@@ -220,10 +220,15 @@ final class Engine: ObservableObject {
                 }
                 start(.songs(ids))
             } catch {
-                self.error = error.localizedDescription
-                accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
+                report(error)
             }
         }
+    }
+
+    /// Shows the error; missing Music access also gets the alert's Open System Settings button.
+    private func report(_ error: Error) {
+        self.error = error.localizedDescription
+        accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
     }
 
     func stop() {
@@ -280,6 +285,7 @@ final class Engine: ObservableObject {
                     }
                 }
                 for (g, rec) in zip(batch, recs) {
+                    results.removeAll { $0.key == rec.key }  // a background check revisits an album when it gains a song
                     results.append(rec)
                     if !rec.changes.isEmpty {
                         if autoWrite && rec.isConfident { toWrite.append(rec) } else { addToReview(rec) }
@@ -296,8 +302,7 @@ final class Engine: ObservableObject {
             phase = String(localized: "Stopped")
             finish(toWrite: [], background: background, reason: reason)
         } catch {
-            self.error = error.localizedDescription
-            accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
+            report(error)
             finish(toWrite: [], background: background, reason: reason)  // still records the run and saves what was checked
         }
     }
@@ -340,7 +345,7 @@ final class Engine: ObservableObject {
         }
         save(review, "review.json")
         save(results, "results.json")
-        if !failed.isEmpty { error = String(localized: "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split.") }
+        if !failed.isEmpty && error == nil { error = String(localized: "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split.") }
         return ok.count
     }
 
@@ -368,9 +373,10 @@ final class Engine: ObservableObject {
 
     /// Backup, write, read back. Returns IDs whose values stuck.
     private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String]) async -> Set<String> {
-        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970)).json", date: Date(), playlists: sources,
+        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: sources,
                             albums: albums, before: before, after: after)
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
+        defer { loadHistory(); phase = String(localized: "Ready") }
         do {
             try enc.encode(backup).write(to: historyDir.appendingPathComponent(backup.file), options: .atomic)  // before any write
             phase = String(localized: "Writing \(after.count) tracks…")
@@ -378,27 +384,25 @@ final class Engine: ObservableObject {
             let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)).map { ($0.persistentID, $0) },
                                  uniquingKeysWith: { a, _ in a })
             for (pid, t) in now { tracksByID[pid] = t }
-            loadHistory()
-            phase = String(localized: "Ready")
             return Set(after.filter { pid, w in now[pid].map { t in w.allSatisfy { t.value($0.key) == $0.value } } ?? false }.keys)
         } catch {
-            self.error = error.localizedDescription
-            loadHistory()
+            report(error)
             return []
         }
     }
 
     func restore(_ backup: Backup) async {
+        defer { phase = String(localized: "Ready") }
         do {
             phase = String(localized: "Restoring \(backup.before.count) tracks…")
             let res = try await MusicBridge.write(backup.before, playlists: backup.playlists)
             let bad = res.values.filter { $0 != "ok" }.count
-            phase = String(localized: "Ready")
             if bad > 0 { error = String(localized: "\(bad) tracks could not be restored") }
             let restoredAlbums = Set(backup.albums)
             for i in results.indices where restoredAlbums.contains(results[i].key.album) { results[i].written = false }
+            save(results, "results.json")  // or the albums show as Written again after a relaunch
         } catch {
-            self.error = error.localizedDescription
+            report(error)
         }
     }
 

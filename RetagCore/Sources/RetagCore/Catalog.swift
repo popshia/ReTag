@@ -35,7 +35,8 @@ public actor Catalog {
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 guard code == 200 else { throw URLError(.badServerResponse) }  // 403/429 = throttled
                 let r = try JSONDecoder().decode(Response.self, from: data)
-                try? data.write(to: file, options: .atomic)
+                // an empty search isn't kept: the song may reach that store later
+                if endpoint != "search" || !r.results.isEmpty { try? data.write(to: file, options: .atomic) }
                 return r.results
             } catch is CancellationError {
                 throw CancellationError()
