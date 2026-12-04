@@ -257,7 +257,7 @@ final class Engine: ObservableObject {
             if !toWrite.isEmpty { written = await write(toWrite) }
             let changes = results.filter { !$0.changes.isEmpty }.count
             lastRun = Date()
-            lastSummary = "\(results.count) albums checked · \(changes) with changes · \(written) written · \(review.count) to review"
+            lastSummary = "\(results.count) albums checked · \(changes) with changes · \(written) songs written"  // Review's count is live on the Deck
             defaults.set(lastRun, forKey: "lastRun")
             defaults.set(lastSummary, forKey: "lastSummary")
             if background && (written > 0 || changes > 0) { notify(title: reason ?? "Retag", body: lastSummary) }

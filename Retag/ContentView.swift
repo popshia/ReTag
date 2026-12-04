@@ -59,6 +59,8 @@ struct OverviewView: View {
     @AppStorage(SettingsView.tabKey) private var settingsTab = "automation"
     @Environment(\.openSettings) private var openSettings
     @State private var showSources = false
+    @AppStorage(AlbumListView.reviewFilterKey) private var reviewFilter = "default"
+    @AppStorage(AlbumListView.lastRunFilterKey) private var lastRunFilter = "default"
 
     var shown: AlbumRecord? { engine.current ?? engine.results.last(where: { $0.artwork != nil }) }
 
@@ -231,13 +233,19 @@ struct OverviewView: View {
         }
     }
 
+    /// Opens a list on the filter a stat chip counts, so the numbers match.
+    func open(_ target: Pane, _ filter: String) {
+        if target == .review { reviewFilter = filter } else { lastRunFilter = filter }
+        pane = target
+    }
+
     var stats: some View {
         HStack(spacing: 0) {
-            StatChip(value: engine.results.count, label: "Checked") { pane = .results }
-            StatChip(value: engine.results.filter { $0.region == .jp && !$0.changes.isEmpty }.count, label: "Japanese", tint: Theme.jp) { pane = .results }
-            StatChip(value: engine.results.filter { $0.region == .tw && !$0.changes.isEmpty }.count, label: "Taiwanese", tint: Theme.tw) { pane = .results }
-            StatChip(value: engine.results.filter(\.written).count, label: "Written", tint: .green) { pane = .history }
-            StatChip(value: engine.review.count, label: "In Review", tint: .orange) { pane = .review }
+            StatChip(value: engine.results.count, label: "Checked") { open(.results, "all") }
+            StatChip(value: engine.results.filter { $0.region == .jp && !$0.changes.isEmpty }.count, label: "Japanese", tint: Theme.jp) { open(.results, "jp") }
+            StatChip(value: engine.results.filter { $0.region == .tw && !$0.changes.isEmpty }.count, label: "Taiwanese", tint: Theme.tw) { open(.results, "tw") }
+            StatChip(value: engine.results.filter(\.written).count, label: "Written", tint: .green) { open(.results, "written") }
+            StatChip(value: engine.review.count, label: "In Review", tint: .orange) { open(.review, "default") }
         }
         .padding(4)
         .glassPanel(cornerRadius: 14)
@@ -295,22 +303,30 @@ struct AlbumListView: View {
     var records: [AlbumRecord]
     var reviewMode: Bool
     @State private var selection = Set<AlbumKey>()
-    @State private var filter = "default"
+    @AppStorage private var filter: String  // set by the Deck's stat chips, so a chip opens the list its number counts
     @State private var query = ""
     @State private var confirm = false
 
+    static let reviewFilterKey = "reviewFilter", lastRunFilterKey = "lastRunFilter"
+
+    init(title: String, records: [AlbumRecord], reviewMode: Bool) {
+        self.title = title; self.records = records; self.reviewMode = reviewMode
+        _filter = AppStorage(wrappedValue: "default", reviewMode ? Self.reviewFilterKey : Self.lastRunFilterKey)
+    }
+
     var filters: [(tag: String, label: String)] {
         reviewMode ? [("default", "All"), ("jp", "Japanese"), ("tw", "Taiwanese"), ("check", "Needs a look")]
-                   : [("default", "Changes"), ("partial", "Partial"), ("fine", "Already fine"), ("notfound", "Not found"), ("all", "All")]
+                   : [("default", "Changes"), ("jp", "Japanese"), ("tw", "Taiwanese"), ("written", "Written"),
+                      ("fine", "Already fine"), ("notfound", "Not found"), ("all", "All")]
     }
 
     var shown: [AlbumRecord] {
         let byFilter: [AlbumRecord] = switch filter {
         case "default": reviewMode ? records : records.filter { !$0.changes.isEmpty }
-        case "jp": records.filter { $0.region == .jp }
-        case "tw": records.filter { $0.region == .tw }
+        case "jp": records.filter { $0.region == .jp && !$0.changes.isEmpty }
+        case "tw": records.filter { $0.region == .tw && !$0.changes.isEmpty }
+        case "written": records.filter(\.written)
         case "check": records.filter { !$0.isConfident }
-        case "partial": records.filter { $0.status == .partial }
         case "fine": records.filter { $0.status == .noChange || $0.status == .notJPTW }
         case "notfound": records.filter { $0.status == .notFound }
         default: records
@@ -363,14 +379,18 @@ struct AlbumListView: View {
         .navigationTitle(title)
         .searchable(text: $query, placement: .toolbar, prompt: "Album, artist or new name")
         .toolbar {
-            ToolbarItemGroup {
-                if reviewMode {
+            if reviewMode {
+                ToolbarItem {
                     Button { engine.dismissFromReview(records.filter { selection.contains($0.key) }); selection = [] } label: {
                         Label("Keep current names", systemImage: "xmark.circle")
                     }
                     .labelStyle(.titleAndIcon)
+                    .glassButton(prominent: true).tint(.red)
                     .disabled(selection.isEmpty).help("Keep the current names for the selected albums and remove them from Review")
                 }
+                if #available(macOS 26.0, *) { ToolbarSpacer(.fixed) }  // two separate glass buttons, not one group
+            }
+            ToolbarItem {
                 Button { confirm = true } label: {
                     Label(writable.isEmpty ? "Write" : "Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
                 }
@@ -388,13 +408,20 @@ struct AlbumListView: View {
         .onChange(of: filter) { selection = selection.filter { k in shown.contains { $0.key == k } } }
     }
 
+    var filterPicker: some View {
+        Picker("Show", selection: $filter) {
+            ForEach(filters, id: \.tag) { Text($0.label).tag($0.tag) }
+        }
+        .labelsHidden()
+    }
+
     /// Filter, counts and selection, above the list so they stay put while it scrolls.
     var header: some View {
         HStack(spacing: 12) {
-            Picker("Show", selection: $filter) {
-                ForEach(filters, id: \.tag) { Text($0.label).tag($0.tag) }
+            ViewThatFits(in: .horizontal) {  // a menu when the segments don't fit
+                filterPicker.pickerStyle(.segmented).fixedSize()
+                filterPicker.pickerStyle(.menu).fixedSize()
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {  // the count gives way first in narrow windows
                 Text(selection.isEmpty ? "\(shown.count) albums" : "\(writable.count) of \(shown.count) selected")
