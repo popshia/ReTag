@@ -187,7 +187,7 @@ struct DropOverlay: View {
     }
 }
 
-// Core labels are English; these are the app's localized versions.
+// Status and field names as the app shows them.
 extension Field {
     var localizedLabel: String {
         switch self {

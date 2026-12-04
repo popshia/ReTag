@@ -40,21 +40,12 @@ public struct AlbumKey: Codable, Hashable, Sendable {
 /// The four fields retag rewrites.
 public enum Field: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
     case name, artist, album, albumArtist
-    public var label: String {
-        switch self {
-        case .name: "Title"
-        case .artist: "Artist"
-        case .album: "Album"
-        case .albumArtist: "Album artist"
-        }
-    }
     public var isAlbumLevel: Bool { self == .album || self == .albumArtist }
 }
 
 public enum Region: String, Codable, CaseIterable, Sendable {
     case jp, tw
     public var store: String { rawValue }
-    public var label: String { self == .jp ? "Japanese" : "Taiwanese" }
 }
 
 /// Why a region was chosen. Weak evidence sends an album to review instead of auto-writing it.
@@ -104,16 +95,6 @@ public struct TrackChange: Codable, Hashable, Sendable {
 
 public enum AlbumStatus: String, Codable, Sendable {
     case change, partial, noChange, notJPTW, notFound, disabledRegion
-    public var label: String {
-        switch self {
-        case .change: "Change"
-        case .partial: "Partial"
-        case .noChange: "Already fine"
-        case .notJPTW: "Not JP/TW"
-        case .notFound: "Not found"
-        case .disabledRegion: "Region off"
-        }
-    }
 }
 
 /// The outcome of resolving one local album.
