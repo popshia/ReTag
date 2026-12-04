@@ -239,11 +239,11 @@ struct Tonearm: View {
             RoundedRectangle(cornerRadius: u * 0.005).fill(Color(white: 0.22))  // collar
                 .frame(width: u * 0.028, height: u * 0.06)
                 .offset(x: x - u * 0.014, y: py + u * 0.58)
-            RoundedRectangle(cornerRadius: u * 0.008)  // headshell, toe angled outward
+            RoundedRectangle(cornerRadius: u * 0.008)  // headshell, toe angled in toward the record
                 .fill(LinearGradient(colors: [Color(white: 0.34), Color(white: 0.2)], startPoint: .leading, endPoint: .trailing))
                 .frame(width: u * 0.05, height: u * 0.13)
-                .rotationEffect(.degrees(-20), anchor: .top)
-                .offset(x: x - u * 0.018, y: py + u * 0.63)
+                .rotationEffect(.degrees(20), anchor: .top)
+                .offset(x: x - u * 0.032, y: py + u * 0.63)
             ZStack(alignment: .topLeading) {  // pivot block with a lighter cap
                 RoundedRectangle(cornerRadius: u * 0.012)
                     .fill(LinearGradient(colors: [Color(white: 0.26), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
