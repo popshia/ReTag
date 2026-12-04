@@ -24,8 +24,8 @@ enum AlbumFilter: String, CaseIterable {
     var detail: String {
         switch self {
         case .review: String(localized: "Albums with new names waiting for you to write them or keep the current names")
-        case .jp: String(localized: "Albums getting their names back from the Japanese store")
-        case .tw: String(localized: "Albums getting their names back from the Taiwanese store")
+        case .jp: String(localized: "Japanese albums getting their original names back")
+        case .tw: String(localized: "Taiwanese albums getting their original names back")
         case .written: String(localized: "Albums whose new names were written to Music")
         case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, or in a language turned off in Sources")
         case .notFound: String(localized: "Albums Retag couldn't find in the Apple Music catalog")

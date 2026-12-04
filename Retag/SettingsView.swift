@@ -98,9 +98,9 @@ struct SourcesPanel: View {
     var body: some View {
         Form {
             if languages {
-                Section("Languages") {
-                    Toggle("Japanese (from the JP store)", isOn: $jp)
-                    Toggle("Taiwanese (from the TW store)", isOn: $tw)
+                Section("Songs to fix") {
+                    Toggle("Japanese songs", isOn: $jp)
+                    Toggle("Taiwanese songs", isOn: $tw)
                 }
             }
             Section {
@@ -209,7 +209,7 @@ struct AboutSettings: View {
 
 struct AdvancedSettings: View {
     @EnvironmentObject var engine: Engine
-    @AppStorage(Pref.sourceStore) private var sourceStore = "tw"
+    @AppStorage(Pref.names) private var names = NameSource.taiwan
     @AppStorage(Pref.onboarded) private var onboarded = true
     @AppStorage(Pref.onboardingStep) private var onboardingStep = 0
     @Environment(\.openWindow) private var openWindow
@@ -232,10 +232,9 @@ struct AdvancedSettings: View {
                 }
             }
             Section {
-                StorePicker(store: $sourceStore)
+                NamesPicker()
             } footer: {
-                Text("The Apple Music country your library's names come from. Retag finds each song there first, so this must match what Music shows.")
-                    .foregroundStyle(.secondary)
+                Text(names.detail).foregroundStyle(.secondary)
             }
             Section {
                 Button("Forget checked songs") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }

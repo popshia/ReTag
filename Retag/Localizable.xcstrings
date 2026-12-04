@@ -21,22 +21,6 @@
         }
       }
     },
-    "%@ (%@)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ (%2$@)"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@（%2$@）"
-          }
-        }
-      }
-    },
     "%@ failed (%d).": {
       "localizations": {
         "en": {
@@ -349,26 +333,6 @@
         }
       }
     },
-    "Albums getting their names back from the Japanese store": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從日本商店取回原名的專輯"
-          }
-        }
-      }
-    },
-    "Albums getting their names back from the Taiwanese store": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從台灣商店取回原名的專輯"
-          }
-        }
-      }
-    },
     "Albums that Music shows twice under different names appear here after a run. Turn on “Whole library” under Sources on the Deck to check everything.": {
       "localizations": {
         "zh-Hant": {
@@ -425,16 +389,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "允許 Retag 使用「音樂」"
-          }
-        }
-      }
-    },
-    "Allow access to Music to detect the store from your library.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允許取用「音樂」後，即可從資料庫偵測商店。"
           }
         }
       }
@@ -769,6 +723,16 @@
         }
       }
     },
+    "Choose which songs to fix and which Apple Music store their original names come from.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇要修正的歌曲，以及原名要來自哪個 Apple Music 商店。"
+          }
+        }
+      }
+    },
     "Clear catalog cache": {
       "localizations": {
         "zh-Hant": {
@@ -819,32 +783,12 @@
         }
       }
     },
-    "Couldn't detect the store: %@": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法偵測商店：%@"
-          }
-        }
-      }
-    },
     "Couldn't read playlists from Music: %@": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "無法從「音樂」讀取播放列表：%@"
-          }
-        }
-      }
-    },
-    "Couldn't tell from your library. Pick the country your Apple Music account uses.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "無法從資料庫判斷。請選擇你的 Apple Music 帳號所在的國家或地區。"
           }
         }
       }
@@ -859,22 +803,22 @@
         }
       }
     },
-    "Detect from Library": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "從資料庫偵測"
-          }
-        }
-      }
-    },
     "Downloading Retag %@…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "正在下載 Retag %@⋯"
+          }
+        }
+      }
+    },
+    "Each song's own store": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各歌曲所屬的商店"
           }
         }
       }
@@ -915,6 +859,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "每次寫入前都會先在這裡儲存舊名稱。"
+          }
+        }
+      }
+    },
+    "For example, the artist Kenshi Yonezu & Masaki Suda becomes 米津玄師 & 菅田將暉 with the Taiwan store, and 米津玄師 & 菅田 将暉 with the Japan store.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如，藝人 Kenshi Yonezu & Masaki Suda 使用台灣商店會變成「米津玄師 & 菅田將暉」，使用日本商店則是「米津玄師 & 菅田 将暉」。"
           }
         }
       }
@@ -1039,12 +993,12 @@
         }
       }
     },
-    "Japanese (from the JP store)": {
+    "Japanese albums getting their original names back": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日文（來自日本商店）"
+            "value": "取回原名的日文專輯"
           }
         }
       }
@@ -1055,6 +1009,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "讓日文和中文歌曲的名稱、藝人和專輯，恢復成原本的語言。"
+          }
+        }
+      }
+    },
+    "Japanese songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日文歌曲"
+          }
+        }
+      }
+    },
+    "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日文歌曲使用日本商店的名稱，中文歌曲使用台灣商店的名稱。"
+          }
+        }
+      }
+    },
+    "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日文歌曲也使用台灣商店的名稱。台灣商店沒有販售的專輯，則使用日本商店的名稱。"
           }
         }
       }
@@ -1095,36 +1079,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次檢查"
-          }
-        }
-      }
-    },
-    "Languages": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "語言"
-          }
-        }
-      }
-    },
-    "Languages and store": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "語言和商店"
-          }
-        }
-      }
-    },
-    "Languages to restore": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要還原的語言"
           }
         }
       }
@@ -1175,26 +1129,6 @@
         }
       }
     },
-    "Library store": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "資料庫商店"
-          }
-        }
-      }
-    },
-    "Looking up songs from your library in the %@ store…": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在「%@」商店中查詢你資料庫裡的歌曲⋯"
-          }
-        }
-      }
-    },
     "Mode": {
       "localizations": {
         "zh-Hant": {
@@ -1231,6 +1165,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在檢查"
+          }
+        }
+      }
+    },
+    "Names come from": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱來源"
+          }
+        }
+      }
+    },
+    "Names from": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱來源"
           }
         }
       }
@@ -1625,16 +1579,6 @@
         }
       }
     },
-    "Retag finds each song in the Apple Music catalog, then reads its names from the Japanese or Taiwanese store.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retag 會在 Apple Music 目錄中找到每首歌曲，再從日本或台灣商店讀取名稱。"
-          }
-        }
-      }
-    },
     "Retag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
       "localizations": {
         "zh-Hant": {
@@ -1905,6 +1849,26 @@
         }
       }
     },
+    "Song names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲名稱"
+          }
+        }
+      }
+    },
+    "Songs to fix": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要修正的歌曲"
+          }
+        }
+      }
+    },
     "Sources": {
       "localizations": {
         "zh-Hant": {
@@ -2001,6 +1965,16 @@
         }
       }
     },
+    "Taiwan store, for every song": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台灣商店（所有歌曲）"
+          }
+        }
+      }
+    },
     "Taiwanese": {
       "localizations": {
         "zh-Hant": {
@@ -2011,12 +1985,22 @@
         }
       }
     },
-    "Taiwanese (from the TW store)": {
+    "Taiwanese albums getting their original names back": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "中文（來自台灣商店）"
+            "value": "取回原名的中文專輯"
+          }
+        }
+      }
+    },
+    "Taiwanese songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中文歌曲"
           }
         }
       }
@@ -2027,16 +2011,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retag 重新開啟後生效。"
-          }
-        }
-      }
-    },
-    "The Apple Music country your library's names come from. Retag finds each song there first, so this must match what Music shows.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你資料庫中名稱所來自的 Apple Music 國家或地區。Retag 會先在這裡尋找每首歌曲，所以必須與「音樂」顯示的名稱一致。"
           }
         }
       }
@@ -2147,12 +2121,12 @@
         }
       }
     },
-    "Turn on at least one language, or Retag has nothing to do.": {
+    "Turn on at least one, or Retag has nothing to do.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請至少開啟一種語言，否則 Retag 沒有事可做。"
+            "value": "請至少開啟一項，否則 Retag 沒有事可做。"
           }
         }
       }
@@ -2425,16 +2399,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "可以開始選擇要檢查的項目了。"
-          }
-        }
-      }
-    },
-    "Your library's names match the %@ store.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你資料庫中的名稱與「%@」商店相符。"
           }
         }
       }

@@ -16,7 +16,8 @@ enum Pref {
     static let backgroundAutoWrite = "backgroundAutoWrite"
     static let hideDock = "hideDock"
     static let keepAwake = "keepAwake"
-    static let sourceStore = "sourceStore"
+    static let sourceStore = "sourceStore"         // the store that last found songs by their current names (learned, not chosen)
+    static let names = "nameSource"                // NameSource: where new names come from
     static let ignoreCache = "ignoreCache"         // Run looks at every song in the sources, not only new ones
     static let onboarded = "onboarded"             // first-launch setup finished (not registered: unset means "decide at launch")
     static let onboardingStep = "onboardingStep"   // where setup resumes, e.g. after a relaunch for the interface language
@@ -29,8 +30,8 @@ enum Pref {
         UserDefaults.standard.register(defaults: [
             sources: (try? String(decoding: JSONEncoder().encode(defaultSources), as: UTF8.self)) ?? "[]",
             jp: true, tw: true, autoWrite: false, scheduleOn: false, scheduleHours: 6.0,
-            watchLibrary: false, backgroundAutoWrite: true, hideDock: false, keepAwake: true, sourceStore: "tw",
-            checkUpdates: true, notify: true,
+            watchLibrary: false, backgroundAutoWrite: true, hideDock: false, keepAwake: true,
+            names: NameSource.taiwan.rawValue, checkUpdates: true, notify: true,
         ])
     }
 
@@ -230,7 +231,9 @@ final class Engine: ObservableObject {
             var regions = Set<Region>()
             if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
             if defaults.bool(forKey: Pref.tw) { regions.insert(.tw) }
-            let planner = Planner(catalog: catalog, sourceStore: defaults.string(forKey: Pref.sourceStore) ?? "tw", regions: regions)
+            var planner = Planner(catalog: catalog, lookupStores: Store.lookupCandidates, regions: regions,
+                                  names: NameSource(rawValue: defaults.string(forKey: Pref.names) ?? "") ?? .taiwan)
+            defer { defaults.set(planner.lookupStores.first, forKey: Pref.sourceStore) }  // next run tries it first
 
             var toWrite: [AlbumRecord] = []
             for start in stride(from: 0, to: groups.count, by: 10) {
@@ -384,29 +387,6 @@ final class Engine: ObservableObject {
     }
 
     func clearCache() async { await catalog.clearCache() }
-
-    /// The store whose names match the library's: a few songs from the sources are looked up in each candidate
-    /// store, and the first store that finds them all (or else the one that finds the most) wins.
-    func detectStore(candidates: [String], checking: @escaping @MainActor (String) -> Void) async throws -> String? {
-        let tracks = try await defaults.bool(forKey: Pref.wholeLibrary) ? MusicBridge.tracks(nil) : MusicBridge.tracks(sources)
-        let usable = tracks.filter { !$0.album.isEmpty && !$0.artist.isEmpty && !Matcher.isCJK($0.name) }
-        // Western songs read the same in most stores; the songs Retag works on tell the stores apart
-        let asian = usable.filter { Matcher.isAsianGenre($0.genre) }
-        let sample = Array((asian.count >= 3 ? asian : usable).shuffled().prefix(4))
-        guard !sample.isEmpty else { return nil }
-        var best: (store: String, hits: Int)?
-        for store in candidates {
-            checking(store)
-            var hits = 0
-            for t in sample {
-                let found = try await catalog.searchSong("\(t.name) \(t.artist)", store: store)
-                if Matcher.findCollection(t, in: found) != nil { hits += 1 }
-            }
-            if hits > (best?.hits ?? 0) { best = (store, hits) }
-            if hits == sample.count { break }
-        }
-        return best?.store
-    }
 
     private func notify(title: String, body: String) {
         guard defaults.bool(forKey: Pref.notify) else { return }

@@ -1,5 +1,6 @@
 import AppKit
 import CoreServices
+import RetagCore
 import SwiftUI
 @preconcurrency import UserNotifications
 
@@ -104,17 +105,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 // MARK: - Store
 
 enum Store {
-    /// Every two-letter country or region, named in the interface language.
-    static let all: [(code: String, name: String)] = Locale.Region.isoRegions
-        .map { $0.identifier }
-        .filter { $0.count == 2 && $0.allSatisfy(\.isLetter) && !["EU", "EZ", "UN", "QO", "ZZ"].contains($0) }
-        .map { ($0.lowercased(), Locale.current.localizedString(forRegionCode: $0) ?? $0) }
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-
-    static func name(_ code: String) -> String { Locale.current.localizedString(forRegionCode: code.uppercased()) ?? code.uppercased() }
-
-    /// The Apple Music account's country, from Music's own preferences. Only a hint: library names follow
-    /// Music's language too, so the detection below has the last word.
+    /// The Apple Music account's country, from Music's own preferences.
     static var account: String? {
         let ids = ["143441": "us", "143444": "gb", "143455": "ca", "143460": "au", "143461": "nz", "143449": "ie",
                    "143462": "jp", "143470": "tw", "143463": "hk", "143464": "sg", "143466": "kr", "143465": "cn",
@@ -124,38 +115,56 @@ enum Store {
         return id.flatMap { ids[$0] }
     }
 
-    /// Stores to try, most likely first: the one already chosen, then the account's and the Mac's region.
-    static var candidates: [String] {
+    /// Stores to find songs in by the names Music shows. Music shows the account's store in Music's language,
+    /// which for an English Music is often the US store's names: the store that worked last time goes first.
+    static var lookupCandidates: [String] {
         var out: [String] = []
-        for c in [UserDefaults.standard.string(forKey: Pref.sourceStore), account, Locale.current.region?.identifier.lowercased(), "us", "gb"] {
-            if let c, !out.contains(c) { out.append(c) }
+        for c in [UserDefaults.standard.string(forKey: Pref.sourceStore), account, "us"] {
+            if let c, !c.isEmpty, !out.contains(c) { out.append(c) }
         }
         return out
     }
 }
 
-struct StorePicker: View {
-    @Binding var store: String
+extension NameSource {
+    var label: String {
+        switch self {
+        case .taiwan: String(localized: "Taiwan store, for every song")
+        case .own: String(localized: "Each song's own store")
+        }
+    }
+    var detail: String {
+        switch self {
+        case .taiwan: String(localized: "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names.")
+        case .own: String(localized: "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's.")
+        }
+    }
+}
+
+/// Where new names come from, for setup and Settings.
+struct NamesPicker: View {
+    @AppStorage(Pref.names) private var names = NameSource.taiwan
+    var radio = false
 
     var body: some View {
-        Picker("Library store", selection: $store) {
-            if !Store.all.contains(where: { $0.code == store }) { Text(store.uppercased()).tag(store) }
-            ForEach(Store.all, id: \.code) { Text("\($0.name) (\($0.code.uppercased()))").tag($0.code) }
+        let picker = Picker("Names come from", selection: $names) {
+            ForEach([NameSource.taiwan, .own], id: \.self) { Text($0.label).tag($0) }
         }
+        if radio { picker.pickerStyle(.radioGroup) } else { picker }
     }
 }
 
 // MARK: - Setup
 
 enum SetupStep: Int, CaseIterable {
-    case welcome, access, sources, lookup, automation, done
+    case welcome, access, sources, names, automation, done
 
     var title: LocalizedStringKey {
         switch self {
         case .welcome: "Welcome to Retag"
         case .access: "Allow Retag to use Music"
         case .sources: "Choose what to check"
-        case .lookup: "Languages and store"
+        case .names: "Song names"
         case .automation: "Writing and automation"
         case .done: "You're all set"
         }
@@ -166,7 +175,7 @@ enum SetupStep: Int, CaseIterable {
         case .welcome: "Retag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first."
         case .access: "Retag reads your playlists and writes names through the Music app. macOS asks you once."
         case .sources: "Pick the playlists and folders with your Japanese and Taiwanese songs, or check the whole library."
-        case .lookup: "Retag finds each song in the Apple Music catalog, then reads its names from the Japanese or Taiwanese store."
+        case .names: "Choose which songs to fix and which Apple Music store their original names come from."
         case .automation: "Choose how changes are written and whether Retag checks new songs by itself."
         case .done: "You can change any of this later on the Deck and in Settings."
         }
@@ -243,7 +252,7 @@ struct OnboardingView: View {
         case .sources:
             // listing playlists before access is settled would set off macOS's prompt mid-step
             if access == .granted { SourcesPanel(languages: false, pruneMissing: true) } else { NeedsAccess() }
-        case .lookup: LookupStep(access: access)
+        case .names: NamesStep()
         case .automation: AutomationStep()
         case .done: SummaryStep(access: access)
         }
@@ -387,65 +396,32 @@ private struct AccessStep: View {
     }
 }
 
-private struct LookupStep: View {
-    @EnvironmentObject var engine: Engine
-    var access: MusicAccess.State?
+private struct NamesStep: View {
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
-    @AppStorage(Pref.sourceStore) private var store = "tw"
-    @State private var checking: String?
-    @State private var result: LocalizedStringKey?
-    @State private var detect = 0  // bumping it runs detection; Taiwan stays unless asked
+    @AppStorage(Pref.names) private var names = NameSource.taiwan
 
     var body: some View {
         Form {
             Section {
-                Toggle("Japanese (from the JP store)", isOn: $jp)
-                Toggle("Taiwanese (from the TW store)", isOn: $tw)
+                Toggle("Japanese songs", isOn: $jp)
+                Toggle("Taiwanese songs", isOn: $tw)
             } header: {
-                Text("Languages to restore")
+                Text("Songs to fix")
             } footer: {
-                if !jp && !tw { Text("Turn on at least one language, or Retag has nothing to do.").foregroundStyle(.orange) }
+                if !jp && !tw { Text("Turn on at least one, or Retag has nothing to do.").foregroundStyle(.orange) }
             }
             Section {
-                StorePicker(store: $store)
-                HStack(spacing: 8) {
-                    if let checking {
-                        ProgressView().controlSize(.small)
-                        Text("Looking up songs from your library in the \(Store.name(checking)) store…").foregroundStyle(.secondary)
-                    } else if let result {
-                        Text(result).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    if access == .granted {
-                        Button("Detect from Library") { detect += 1 }.disabled(checking != nil)
-                    }
-                }
-                .font(.callout)
+                NamesPicker(radio: true)
             } footer: {
-                Text("The Apple Music country your library's names come from. Retag finds each song there first, so this must match what Music shows.")
-                    .foregroundStyle(.secondary)
+                Text(names.detail).foregroundStyle(.secondary)
+            }
+            Section {
+                Text("For example, the artist Kenshi Yonezu & Masaki Suda becomes 米津玄師 & 菅田將暉 with the Taiwan store, and 米津玄師 & 菅田 将暉 with the Japan store.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)
-        .task(id: detect) { if detect > 0 { await run() } }
-    }
-
-    func run() async {
-        guard access == .granted else { result = "Allow access to Music to detect the store from your library."; return }
-        result = nil
-        defer { checking = nil }
-        do {
-            if let found = try await engine.detectStore(candidates: Store.candidates, checking: { checking = $0 }) {
-                store = found
-                result = "Your library's names match the \(Store.name(found)) store."
-            } else {
-                result = "Couldn't tell from your library. Pick the country your Apple Music account uses."
-            }
-        } catch is CancellationError {
-        } catch {
-            result = "Couldn't detect the store: \(error.localizedDescription)"
-        }
     }
 }
 
@@ -531,7 +507,7 @@ private struct SummaryStep: View {
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
-    @AppStorage(Pref.sourceStore) private var store = "tw"
+    @AppStorage(Pref.names) private var names = NameSource.taiwan
 
     var body: some View {
         Form {
@@ -539,8 +515,8 @@ private struct SummaryStep: View {
                 row("music.note", "Music access", access == .granted ? String(localized: "Allowed") : String(localized: "Not allowed yet"),
                     warn: access != .granted)
                 row("music.note.list", "Sources", sources, warn: !wholeLibrary && engine.sources.isEmpty)
-                row("character.book.closed", "Languages", languages, warn: !jp && !tw)
-                row("globe", "Library store", Store.name(store))
+                row("character.book.closed", "Songs to fix", languages, warn: !jp && !tw)
+                row("globe", "Names from", names.label)
                 row("square.and.pencil", "Writing", autoWrite ? String(localized: "Auto write") : String(localized: "Review first"))
                 row("clock", "Auto run", autoRun)
             } footer: {

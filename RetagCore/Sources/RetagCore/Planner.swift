@@ -1,13 +1,22 @@
 import Foundation
 
+/// Where the new names come from.
+public enum NameSource: String, Codable, Sendable {
+    case taiwan  // the Taiwan store for every song; the Japan store only for albums Taiwan doesn't sell
+    case own     // each song's own store: Japan for Japanese songs, Taiwan for Taiwanese songs
+}
+
 /// Resolves albums against the catalog. Music.app access stays outside, so this is testable.
 public struct Planner: Sendable {
     public var catalog: Catalog
-    public var sourceStore: String
+    /// Stores to find songs in by the names Music shows now, tried in order. The store that finds a song moves
+    /// to the front, so a library that matches one store (usually) pays for one search per album.
+    public var lookupStores: [String]
     public var regions: Set<Region>
+    public var names: NameSource
 
-    public init(catalog: Catalog, sourceStore: String = "gb", regions: Set<Region> = [.jp, .tw]) {
-        self.catalog = catalog; self.sourceStore = sourceStore; self.regions = regions
+    public init(catalog: Catalog, lookupStores: [String] = ["gb"], regions: Set<Region> = [.jp, .tw], names: NameSource = .own) {
+        self.catalog = catalog; self.lookupStores = lookupStores; self.regions = regions; self.names = names
     }
 
     /// Albums to check, in playlist order. Library copies are folded into each group so album fields
@@ -35,8 +44,8 @@ public struct Planner: Sendable {
 
     /// Resolve a batch of albums: one search per album, then the album lookups for the whole batch
     /// in a few requests (3 requests per 10 albums instead of 30). `searching` reports progress.
-    public func resolve(_ batch: [Group], searching: @Sendable (AlbumKey, String?) async -> Void = { _, _ in }) async throws -> [AlbumRecord] {
-        var recs: [AlbumRecord] = [], hits: [Int: CatalogTrack] = [:]
+    public mutating func resolve(_ batch: [Group], searching: @Sendable (AlbumKey, String?) async -> Void = { _, _ in }) async throws -> [AlbumRecord] {
+        var recs: [AlbumRecord] = [], hits: [Int: (track: CatalogTrack, store: String)] = [:]
         for (i, g) in batch.enumerated() {
             try Task.checkCancellation()
             await searching(g.key, nil)
@@ -52,21 +61,23 @@ public struct Planner: Sendable {
                     await searching(g.key, h.artworkUrl100)
                 }
                 rec.status = .noChange
-            } else if let hit = Matcher.findCollection(g.seed, in: try await catalog.searchSong(term, store: sourceStore)),
-                      let cid = hit.collectionId {
+            } else if let (hit, store) = try await find(g.seed, term: term), let cid = hit.collectionId {
                 rec.collectionId = cid
                 rec.artwork = hit.artworkUrl100
-                hits[i] = hit
+                hits[i] = (hit, store)
                 await searching(g.key, hit.artworkUrl100)
             }
             recs.append(rec)
         }
-        let ids = hits.values.compactMap(\.collectionId)
+        let ids = hits.values.compactMap(\.track.collectionId)
         guard !ids.isEmpty else { return recs }
-        let source = try await catalog.albumTracks(ids, store: sourceStore)
+        var source: [Int: [CatalogTrack]] = [:]  // each album as listed in the store that found it
+        for (store, found) in Dictionary(grouping: hits.values, by: \.store) {
+            source.merge(try await catalog.albumTracks(found.compactMap(\.track.collectionId), store: store)) { a, _ in a }
+        }
         let jpAll = try await catalog.albumTracks(ids, store: "jp")
         let twAll = try await catalog.albumTracks(ids, store: "tw")
-        for (i, hit) in hits {
+        for (i, (hit, _)) in hits {
             let g = batch[i], cid = hit.collectionId!
             let src = source[cid] ?? [], jp = jpAll[cid] ?? [], tw = twAll[cid] ?? []
             let matched = Matcher.matchMembers(g.members, source: src)
@@ -77,7 +88,11 @@ public struct Planner: Sendable {
             recs[i].region = region
             recs[i].evidence = evidence
             guard regions.contains(region) else { recs[i].status = .disabledRegion; continue }
-            let writes = Matcher.planAlbum(members: g.members, matched: matched, source: src, target: region == .jp ? jp : tw)
+            let target = switch names {
+            case .own: region == .jp ? jp : tw
+            case .taiwan: tw.isEmpty && region == .jp ? jp : tw  // a Japanese album Taiwan doesn't sell keeps the Japan store's names
+            }
+            let writes = Matcher.planAlbum(members: g.members, matched: matched, source: src, target: target)
             let byID = Dictionary(g.members.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             recs[i].changes = writes.keys.sorted().compactMap { pid in
                 guard let t = byID[pid], let after = writes[pid] else { return nil }
@@ -86,6 +101,17 @@ public struct Planner: Sendable {
             recs[i].status = matched.count < g.members.count ? .partial : (recs[i].changes.isEmpty ? .noChange : .change)
         }
         return recs
+    }
+
+    /// The catalog song for this local track, from the first store that lists it under the same names.
+    mutating func find(_ seed: LocalTrack, term: String) async throws -> (CatalogTrack, String)? {
+        for (n, store) in lookupStores.enumerated() {
+            if let hit = Matcher.findCollection(seed, in: try await catalog.searchSong(term, store: store)) {
+                if n > 0 { lookupStores.remove(at: n); lookupStores.insert(store, at: 0) }
+                return (hit, store)
+            }
+        }
+        return nil
     }
 
     /// Local albums that are really one catalog album under different names (a split album).

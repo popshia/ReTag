@@ -6,7 +6,7 @@ final class LiveTests: XCTestCase {
     func testBatchedResolveAgainstCatalog() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["RETAG_LIVE"] == "1")
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-live-\(UUID())")
-        let planner = Planner(catalog: Catalog(cacheDir: dir))
+        var planner = Planner(catalog: Catalog(cacheDir: dir))
         func t(_ pid: String, _ name: String, _ artist: String, _ album: String, _ no: Int, _ dur: Double, _ genre: String) -> LocalTrack {
             LocalTrack(persistentID: pid, name: name, artist: artist, album: album, albumArtist: artist,
                        trackNumber: no, discNumber: 1, duration: dur, genre: genre)
