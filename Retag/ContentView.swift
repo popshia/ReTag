@@ -350,7 +350,7 @@ struct OverviewView: View {
                 .keyboardShortcut("r", modifiers: .command)
                 .help(ignoreCache || engine.recheck ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
                 if engine.recheck && !ignoreCache {
-                    Label("Languages or name source changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Settings or Retag changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
                 Text("Or drag songs or albums from Music onto this window")

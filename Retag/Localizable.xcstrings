@@ -1191,16 +1191,6 @@
         }
       }
     },
-    "Languages or name source changed: the next run checks every song again": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "語言或名稱來源已變更：下次執行會重新檢查所有歌曲"
-          }
-        }
-      }
-    },
     "Last run %@ · %@": {
       "localizations": {
         "en": {
@@ -2023,6 +2013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新設定 Retag⋯"
+          }
+        }
+      }
+    },
+    "Settings or Retag changed: the next run checks every song again": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定或 Retag 已更新：下次執行會重新檢查所有歌曲"
           }
         }
       }

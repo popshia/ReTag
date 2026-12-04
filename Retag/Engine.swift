@@ -111,6 +111,7 @@ final class Engine: ObservableObject {
         kept = load("kept.json") ?? []
         lastStopped = defaults.bool(forKey: "lastStopped")
         recheck = defaults.bool(forKey: Pref.recheck)
+            || results.contains { $0.members == nil }  // saved by an older version: no iCloud status to spot songs in twice
         lastRun = defaults.object(forKey: "lastRun") as? Date
         lastCounts = defaults.array(forKey: "lastCounts") as? [Int]
             // builds before 2.1 saved an English sentence; keep its numbers
