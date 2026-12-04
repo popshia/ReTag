@@ -215,6 +215,7 @@ struct AdvancedSettings: View {
     @Environment(\.openWindow) private var openWindow
     @State private var done: String?
     @State private var language = AppLanguage.chosen
+    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     var body: some View {
         Form {
@@ -230,6 +231,22 @@ struct AdvancedSettings: View {
                         Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.running)
                     }
                 }
+            }
+            Section {
+                ForEach(AlbumOrigin.allCases) { origin in
+                    Toggle(origin.label, isOn: Binding(
+                        get: { !AlbumOrigin.set(hiddenOrigins).contains(origin) },
+                        set: { show in
+                            var hidden = AlbumOrigin.set(hiddenOrigins)
+                            if show { hidden.remove(origin) } else { hidden.insert(origin) }
+                            hiddenOrigins = AlbumOrigin.raw(hidden)
+                        }))
+                }
+            } header: {
+                Text("Albums to show")
+            } footer: {
+                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the To review badges.")
+                    .foregroundStyle(.secondary)
             }
             Section {
                 NamesPicker()

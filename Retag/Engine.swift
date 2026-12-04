@@ -23,6 +23,7 @@ enum Pref {
     static let onboardingStep = "onboardingStep"   // where setup resumes, e.g. after a relaunch for the interface language
     static let checkUpdates = "checkUpdates"
     static let notify = "notifyBackground"
+    static let hiddenOrigins = "hiddenOrigins"     // AlbumOrigin raw values, comma-separated: left out of lists and counts
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
 

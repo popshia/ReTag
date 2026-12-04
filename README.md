@@ -11,6 +11,7 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 - Writes a whole album or none of it, library copies included, so albums don't split in Music. The Split albums pane finds albums that are already split and merges them.
 - Changes with strong evidence can be written automatically. Everything else waits in Albums → To review, next to the full results of the last run. Every write saves a backup that History can restore.
 - Drag songs or albums from Music onto Retag's window to check just their albums. The drag only carries Music's own IDs, so Retag reads what's selected in Music, which is what you dragged.
+- Settings → Advanced → Albums to show hides Japanese, Taiwanese, other-language or not-found albums from Albums and the Deck's counts. They are still checked.
 - Background checks run when the Music library changes or on a schedule, and only look at songs Retag hasn't seen yet.
 
 ## Build

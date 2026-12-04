@@ -30,10 +30,11 @@ struct MenuContent: View {
     @EnvironmentObject var engine: Engine
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     var body: some View {
         Text(engine.running ? "\(engine.phase) (\(engine.done)/\(engine.total))" : (engine.lastSummary.isEmpty ? String(localized: "Ready") : engine.lastSummary))
-        if engine.review.count > 0 { Text("\(engine.review.count) albums to review") }
+        if case let n = engine.reviewCount(hiding: hiddenOrigins), n > 0 { Text("\(n) albums to review") }
         Divider()
         if engine.running {
             Button("Stop") { engine.stop() }

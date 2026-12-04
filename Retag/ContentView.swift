@@ -47,6 +47,50 @@ enum AlbumFilter: String, CaseIterable {
     }
 }
 
+/// Which store an album's names come from, so groups of albums can be hidden from the lists and counts
+/// (Settings → Advanced). Hidden albums are still checked and written.
+enum AlbumOrigin: String, CaseIterable, Identifiable {
+    case jp, tw, other, notFound
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .jp: String(localized: "Japanese")
+        case .tw: String(localized: "Taiwanese")
+        case .other: String(localized: "Other languages")
+        case .notFound: String(localized: "Not found in Apple Music")
+        }
+    }
+
+    static func set(_ raw: String) -> Set<AlbumOrigin> { Set(raw.split(separator: ",").compactMap { AlbumOrigin(rawValue: String($0)) }) }
+    static func raw(_ set: Set<AlbumOrigin>) -> String { allCases.filter(set.contains).map(\.rawValue).joined(separator: ",") }
+}
+
+extension AlbumRecord {
+    var origin: AlbumOrigin {
+        if status == .notFound { return .notFound }
+        if status == .notJPTW { return .other }
+        if let region { return region == .jp ? .jp : .tw }
+        // names already in Japanese or Chinese are skipped before the region is worked out: kana means Japanese
+        let text = key.album + key.albumArtist + displayArtist
+        if Matcher.has(text, Matcher.kana) { return .jp }
+        if Matcher.has(text, [0x3400...0x4DBF, 0x4E00...0x9FFF]) { return .tw }
+        return .other
+    }
+}
+
+extension Engine {
+    /// The albums and review waiting list without the origins hidden in Settings.
+    func albums(hiding raw: String) -> [AlbumRecord] {
+        let hidden = AlbumOrigin.set(raw)
+        return hidden.isEmpty ? albums : albums.filter { !hidden.contains($0.origin) }
+    }
+    func reviewCount(hiding raw: String) -> Int {
+        let hidden = AlbumOrigin.set(raw)
+        return review.filter { !hidden.contains($0.origin) }.count
+    }
+}
+
 struct ContentView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var updater: Updater
@@ -54,6 +98,7 @@ struct ContentView: View {
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
+    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
     var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
     var body: some View {
@@ -79,7 +124,7 @@ struct ContentView: View {
             List(selection: pane) {
                 Label("Deck", systemImage: "opticaldisc").tag(Pane.overview)
                 Section("Library") {
-                    Label("Albums", systemImage: "square.stack").badge(engine.review.count).tag(Pane.albums)
+                    Label("Albums", systemImage: "square.stack").badge(engine.reviewCount(hiding: hiddenOrigins)).tag(Pane.albums)
                     Label("Split albums", systemImage: "square.split.2x1").badge(Planner.splitAlbums(engine.albums).count).tag(Pane.splits)
                     Label("History", systemImage: "clock.arrow.circlepath").tag(Pane.history)
                 }
@@ -182,6 +227,7 @@ struct OverviewView: View {
     @Environment(\.openSettings) private var openSettings
     @State private var showSources = false
     @AppStorage(AlbumFilter.key) private var albumsFilter = AlbumFilter.review
+    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     var shown: AlbumRecord? { engine.current ?? engine.results.last(where: { $0.artwork != nil }) }
 
@@ -359,7 +405,7 @@ struct OverviewView: View {
     /// A chip with the number of albums a filter shows; clicking it opens Albums on that filter.
     func chip(_ filter: AlbumFilter, _ label: LocalizedStringKey, tint: Color = .primary) -> some View {
         let inReview = Set(engine.review.map(\.key))
-        return StatChip(value: engine.albums.filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
+        return StatChip(value: engine.albums(hiding: hiddenOrigins).filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
             albumsFilter = filter
             pane = .albums
         }
@@ -431,8 +477,10 @@ struct AlbumListView: View {
     @AppStorage(AlbumFilter.key) private var filter = AlbumFilter.review  // the Deck's stat chips set it
     @State private var query = ""
     @State private var confirm = false
+    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
-    var records: [AlbumRecord] { engine.albums }
+    var records: [AlbumRecord] { engine.albums(hiding: hiddenOrigins) }
+    var hiddenCount: Int { engine.albums.count - records.count }
     var inReview: Set<AlbumKey> { Set(engine.review.map(\.key)) }
 
     var shown: [AlbumRecord] {
@@ -535,6 +583,7 @@ struct AlbumListView: View {
             ViewThatFits(in: .horizontal) {  // the count gives way first in narrow windows
                 Text(selection.isEmpty ? "\(shown.count) albums" : "\(writable.count) of \(shown.count) selected")
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
+                    .help(hiddenCount > 0 ? String(localized: "\(hiddenCount) more hidden in Settings → Advanced") : "")
                 Color.clear.frame(width: 0, height: 0)
             }
             Button(allSelected ? "Select none" : "Select all") {
