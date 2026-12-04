@@ -48,11 +48,17 @@ enum MusicBridge {
     static let listJS = """
     function run(){
       const M = Application("Music");
-      return JSON.stringify(M.playlists().filter(p => ["none", "folder"].includes(p.specialKind())).map(p => {
-        let parent = ""; try { parent = p.parent.name() } catch (e) {}
-        let count = 0; try { count = p.tracks.length } catch (e) {}
-        return { name: p.name(), kind: p.class(), parent, count };
-      }));
+      const out = [];
+      for (const p of M.playlists()) {
+        // Music can drop or reorder playlists while this runs (iCloud sync): skip any that vanish (-1728).
+        try {
+          if (!["none", "folder"].includes(p.specialKind())) continue;
+          let parent = ""; try { parent = p.parent.name() } catch (e) {}
+          let count = 0; try { count = p.tracks.length } catch (e) {}
+          out.push({ name: p.name(), kind: p.class(), parent, count });
+        } catch (e) {}
+      }
+      return JSON.stringify(out);
     }
     """
 

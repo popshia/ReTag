@@ -76,7 +76,13 @@ struct SourcesPanel: View {
             Section {
                 Toggle("Whole library", isOn: $wholeLibrary)
                     .help("Check every song in your library instead of only the playlists below")
-                if let loadError { Text(loadError).foregroundStyle(.red) }
+                if let loadError {
+                    HStack {
+                        Text("Couldn't read playlists from Music: \(loadError)").foregroundStyle(.red)
+                        Spacer()
+                        Button("Try Again") { Task { await load() } }
+                    }
+                }
                 if playlists.isEmpty && loadError == nil { ProgressView().frame(maxWidth: .infinity) }
                 ForEach(playlists.filter { $0.parent.isEmpty }) { p in node(p) }
             } header: {
@@ -87,9 +93,12 @@ struct SourcesPanel: View {
             }
         }
         .formStyle(.grouped)
-        .task {
-            do { playlists = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription }
-        }
+        .task { await load() }
+    }
+
+    func load() async {
+        loadError = nil
+        do { playlists = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription }
     }
 }
 
