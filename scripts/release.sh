@@ -24,7 +24,9 @@ PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
 NOTES=build/release-notes.md
 {
   echo "## What's new"
-  git log --no-merges --format='- %s' ${PREV:+"$PREV..HEAD"}
+  # "feat(deck): tilt the cover" -> "- Tilt the cover"
+  git log --no-merges --format='%s' ${PREV:+"$PREV..HEAD"} \
+    | sed -E 's/^[a-z]+(\([^)]*\))?!?: //' | awk '{ print "- " toupper(substr($0, 1, 1)) substr($0, 2) }'
 } > "$NOTES"  # changes only; installing is in the README
 
 git tag -a "$TAG" -m "Retag $VERSION"

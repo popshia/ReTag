@@ -399,6 +399,7 @@ struct AlbumListView: View {
         VStack(spacing: 0) {
             header
             if shown.isEmpty {
+                Group {
                 if !query.isEmpty {
                     ContentUnavailableView.search(text: query)
                 } else {
@@ -413,6 +414,8 @@ struct AlbumListView: View {
                         }
                     }
                 }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)  // keeps the filter bar at the top
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {

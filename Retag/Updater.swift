@@ -105,7 +105,7 @@ final class Updater: ObservableObject {
 
     /// GitHub's release notes come as HTML; this keeps their bold, links and lists.
     static func render(_ html: String) -> AttributedString {
-        let css = "body { font: 13px -apple-system; color: #E6E6EA } a { color: #FF8A6B } tt, code { font-family: -apple-system }"
+        let css = "body { font: 13px -apple-system; color: #E6E6EA } a { color: #FF8A6B } tt, code { font-family: -apple-system } h1, h2, h3 { font-size: 14px; margin: 0 0 4px }"
         let styled = "<style>\(css)</style>\(html)"
         guard let ns = try? NSAttributedString(data: Data(styled.utf8), options: [.documentType: NSAttributedString.DocumentType.html,
                                                                                 .characterEncoding: String.Encoding.utf8.rawValue],
