@@ -9,8 +9,4 @@ ditto build/Build/Products/Release/Retag.app "$APP.new"  # copied aside, then sw
 rm -rf "$APP"
 mv "$APP.new" "$APP"
 echo "Installed $APP ($(git rev-parse --short HEAD))"
-if pgrep -xq Retag; then
-    osascript -e 'display notification "Reopen Retag to use the new build." with title "Retag updated"' || true
-else
-    open "$APP"
-fi
+pgrep -xq Retag || open "$APP"
