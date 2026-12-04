@@ -20,6 +20,10 @@ scripts/install.sh              # Release build into /Applications
 cd RetagCore && swift test      # matcher tests (RETAG_LIVE=1 adds live catalog tests)
 ```
 
+## Releases
+
+Every GitHub release has a `.dmg`: open it and drag Retag to Applications. To publish one, set `MARKETING_VERSION` in `project.yml`, commit, then run `scripts/release.sh`. It builds the dmg, tags the commit `v<version>` and creates the release with `gh`.
+
 To reinstall automatically after every commit, run `git config core.hooksPath scripts/git-hooks` once. The hook runs `scripts/install.sh` in the background and logs to `build/install.log`.
 
 `Retag.xcodeproj` is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After changing `project.yml` or adding files, run `xcodegen`. The app icon is drawn by `swift scripts/make-icon.swift`.
