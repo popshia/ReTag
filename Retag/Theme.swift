@@ -183,7 +183,8 @@ struct DeckRecord: View {
     var size: CGFloat  // cover side
     @State private var armDown = false
 
-    static let widthRatio: CGFloat = 2.05   // total width ÷ cover side, for layout
+    static let lead: CGFloat = 0.03         // room for the tilted cover's corners, which reach past its frame
+    static let widthRatio: CGFloat = 2.05 + lead  // total width ÷ cover side, for layout
     static let tuck: CGFloat = 0.08         // how much further the record overlaps the cover, in cover sides
     static let heightRatio: CGFloat = 1
 
@@ -219,6 +220,7 @@ struct DeckRecord: View {
                 .rotationEffect(.degrees(armDown ? 18 : 0), anchor: Tonearm.pivot)
                 .offset(x: u * (1.92 - Self.tuck), y: 0)
         }
+        .padding(.leading, u * Self.lead)
         .frame(width: u * Self.widthRatio, height: u * Self.heightRatio, alignment: .topLeading)
         .onChange(of: playing, initial: true) { _, on in withAnimation(.spring(duration: 1.1, bounce: 0.15)) { armDown = on } }
         .accessibilityHidden(true)
