@@ -146,12 +146,12 @@ struct ContentView: View {
         }
         // songs and albums dragged from Music: Retag checks just their albums
         .onDrop(of: [.musicItems], isTargeted: $dropping) { _ in
-            guard !engine.running else { return false }
+            guard !engine.busy else { return false }
             lastPane = .overview  // the Deck shows the check
             engine.fixDropped()
             return true
         }
-        .overlay { if dropping { DropOverlay(busy: engine.running).allowsHitTesting(false) } }
+        .overlay { if dropping { DropOverlay(busy: engine.busy, writing: engine.writing).allowsHitTesting(false) } }
         .animation(.easeOut(duration: 0.15), value: dropping)
     }
 }
@@ -164,6 +164,7 @@ extension UTType {
 /// Covers the window while songs from Music are dragged over it.
 struct DropOverlay: View {
     var busy: Bool
+    var writing = false
 
     var body: some View {
         ZStack {
@@ -174,8 +175,8 @@ struct DropOverlay: View {
             VStack(spacing: 10) {
                 Image(systemName: busy ? "hourglass" : "arrow.down.circle.fill")
                     .font(.system(size: 44)).foregroundStyle(busy ? Color.secondary : Theme.accent)
-                Text(busy ? "Retag is checking songs" : "Drop to fix these songs").font(.title2.bold())
-                Text(busy ? "Drop them again when the check is done." : "Retag checks the album each song is on, using your Mode and Sources language settings.")
+                Text(!busy ? "Drop to fix these songs" : writing ? "Retag is writing to Music" : "Retag is checking songs").font(.title2.bold())
+                Text(busy ? "Drop them again when it's done." : "Retag checks the album each song is on, using your Mode and Sources language settings.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding(28)
@@ -335,7 +336,7 @@ struct OverviewView: View {
                 Button { engine.runNow() } label: {
                     Label("Run", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
                 }
-                .glassButton(prominent: true).controlSize(.extraLarge)
+                .glassButton(prominent: true).controlSize(.extraLarge).disabled(engine.writing)
                 .keyboardShortcut("r", modifiers: .command)
                 .help(ignoreCache ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
                 Text("Or drag songs or albums from Music onto this window")
@@ -513,7 +514,7 @@ struct AlbumListView: View {
                     } actions: {
                         if filter == .review || filter == .all {
                             Button { engine.runNow() } label: { Label("Run", systemImage: "play.fill") }
-                                .glassButton(prominent: true).disabled(engine.running)
+                                .glassButton(prominent: true).disabled(engine.busy)
                         }
                     }
                 }
@@ -552,9 +553,9 @@ struct AlbumListView: View {
                     Label(writable.isEmpty ? "Write" : "Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
                 }
                     .labelStyle(.titleAndIcon)
-                    .glassButton(prominent: true).disabled(writable.isEmpty || engine.running)
+                    .glassButton(prominent: true).disabled(writable.isEmpty || engine.busy)
                     .keyboardShortcut(.return, modifiers: .command)
-                    .help(engine.running ? "Wait for the current run to finish" : "Write the selected albums to Music (⌘↩)")
+                    .help(engine.busy ? "Wait for the current run or write to finish" : "Write the selected albums to Music (⌘↩)")
             }
         }
         .confirmationDialog("Write new names to ^[\(trackCount) track](inflect: true) in ^[\(writable.count) album](inflect: true)?", isPresented: $confirm) {
@@ -738,7 +739,7 @@ struct SplitsView: View {
                                         }
                                         Spacer()
                                         Button("Use this name for all") { Task { await engine.merge(group, keep: r) } }
-                                            .glassButton().disabled(engine.running)
+                                            .glassButton().disabled(engine.busy)
                                     }
                                 }
                             }
@@ -808,7 +809,7 @@ struct BackupRow: View {
                 Spacer(minLength: 8)
                 Button(expanded ? "Hide changes" : "Show changes") { withAnimation(.snappy) { expanded.toggle() } }
                     .buttonStyle(.link).font(.callout)
-                Button("Restore…") { restoring = backup }.glassButton().disabled(engine.running)
+                Button("Restore…") { restoring = backup }.glassButton().disabled(engine.busy)
                     .help("Put back the names these tracks had before this write")
             }
             if expanded {

@@ -39,7 +39,7 @@ struct MenuContent: View {
         if engine.running {
             Button("Stop") { engine.stop() }
         } else {
-            Button("Run") { engine.runNow() }
+            Button("Run") { engine.runNow() }.disabled(engine.writing)
         }
         Divider()
         Button("Open Retag") {

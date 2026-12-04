@@ -70,6 +70,9 @@ final class Engine: ObservableObject {
     @Published var results: [AlbumRecord] = []     // last run
     @Published var error: String?
     @Published var accessDenied = false             // the error is missing Music access; the alert offers System Settings
+    @Published var writing = false                  // a write, merge or restore is changing Music
+    /// One thing at a time touches Music: no run during a write, no write during a run or another write.
+    var busy: Bool { running || writing }
     // persisted
     @Published var review: [AlbumRecord] = []      // changes waiting for a human
     @Published var history: [Backup] = []
@@ -190,7 +193,7 @@ final class Engine: ObservableObject {
     }
 
     func backgroundRun(reason: String) {
-        guard !running else { return }
+        guard !busy else { return }
         start(.newOnly, autoWrite: defaults.bool(forKey: Pref.backgroundAutoWrite), background: true, reason: reason)
     }
 
@@ -199,7 +202,7 @@ final class Engine: ObservableObject {
     var sources: [String] { Pref.sourceList }
 
     func start(_ mode: Mode, autoWrite: Bool? = nil, background: Bool = false, reason: String? = nil) {
-        guard !running else { return }
+        guard !busy else { return }
         let autoWrite = autoWrite ?? defaults.bool(forKey: Pref.autoWrite)
         task = Task { await run(mode, autoWrite: autoWrite, background: background, reason: reason) }
     }
@@ -210,7 +213,7 @@ final class Engine: ObservableObject {
     /// Songs or albums dragged from Music onto the window. The drag only carries Music's own IDs, but Music
     /// selects what you drag, so the selection says which songs they are.
     func fixDropped() {
-        guard !running else { return }
+        guard !busy else { return }
         Task {
             do {
                 let ids = Set(try await MusicBridge.selection())
@@ -335,7 +338,9 @@ final class Engine: ObservableObject {
     func write(_ records: [AlbumRecord]) async -> Int {
         var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
         for r in records { for c in r.changes { after[c.persistentID] = c.after; before[c.persistentID] = c.before } }
-        guard !after.isEmpty else { return 0 }
+        guard !after.isEmpty, !writing else { return 0 }
+        writing = true
+        defer { writing = false }
         let ok = await apply(after: after, before: before, albums: records.map(\.key.album))
         let failed = Set(after.keys).subtracting(ok)
         for r in records where !r.changes.contains(where: { failed.contains($0.persistentID) }) {
@@ -351,6 +356,9 @@ final class Engine: ObservableObject {
 
     /// Give every album in a split group the names of `keep`, so Music shows one album again.
     func merge(_ group: [AlbumRecord], keep: AlbumRecord) async {
+        guard !writing else { return }
+        writing = true
+        defer { writing = false }
         if tracksByID.isEmpty, let lib = try? await MusicBridge.tracks(nil) {
             tracksByID = Dictionary(lib.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             for t in (try? await MusicBridge.tracks(sources)) ?? [] { tracksByID[t.persistentID] = t }
@@ -392,7 +400,9 @@ final class Engine: ObservableObject {
     }
 
     func restore(_ backup: Backup) async {
-        defer { phase = String(localized: "Ready") }
+        guard !writing else { return }
+        writing = true
+        defer { writing = false; phase = String(localized: "Ready") }
         do {
             phase = String(localized: "Restoring \(backup.before.count) tracks…")
             let res = try await MusicBridge.write(backup.before, playlists: backup.playlists)

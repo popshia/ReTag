@@ -228,7 +228,7 @@ struct AdvancedSettings: View {
                     HStack {
                         Text("Takes effect when Retag reopens.").foregroundStyle(.secondary)
                         Spacer()
-                        Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.running)
+                        Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.busy)
                     }
                 }
             }
@@ -265,7 +265,7 @@ struct AdvancedSettings: View {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                .disabled(engine.running)
+                .disabled(engine.busy)
             } footer: {
                 Text("Walks through access to Music, sources, store and automation again. Your albums and history are kept.")
                     .foregroundStyle(.secondary)

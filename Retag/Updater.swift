@@ -173,8 +173,8 @@ struct UpdateSheet: View {
             .card(cornerRadius: 10)
             if let installing = updater.installing {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(installing).foregroundStyle(.secondary) }
-            } else if engine.running {
-                Text("Stop the current run to update.").foregroundStyle(.secondary)
+            } else if engine.busy {
+                Text(engine.running ? "Stop the current run to update." : "Wait for the write to Music to finish to update.").foregroundStyle(.secondary)
             }
             HStack {
                 Button("Skip This Version") { updater.skip(release) }
@@ -182,7 +182,7 @@ struct UpdateSheet: View {
                 Button("Later") { updater.available = nil }.keyboardShortcut(.cancelAction)
                 Button("Update") { Task { await updater.install(release) } }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .disabled(engine.running || updater.installing != nil)
+                    .disabled(engine.busy || updater.installing != nil)
             }
             .disabled(updater.installing != nil)
         }

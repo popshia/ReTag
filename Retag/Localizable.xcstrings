@@ -833,12 +833,12 @@
         }
       }
     },
-    "Drop them again when the check is done.": {
+    "Drop them again when it's done.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查完成後再拖移一次。"
+            "value": "完成後再拖移一次。"
           }
         }
       }
@@ -1689,6 +1689,16 @@
         }
       }
     },
+    "Retag is writing to Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 正在寫入「音樂」"
+          }
+        }
+      }
+    },
     "Retag isn't allowed to control Music. Turn on Music under Retag in System Settings → Privacy & Security → Automation.": {
       "localizations": {
         "zh-Hant": {
@@ -2297,12 +2307,22 @@
         }
       }
     },
-    "Wait for the current run to finish": {
+    "Wait for the current run or write to finish": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請等目前的執行完成"
+            "value": "請等目前的檢查或寫入完成"
+          }
+        }
+      }
+    },
+    "Wait for the write to Music to finish to update.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請等寫入「音樂」完成後再更新。"
           }
         }
       }
