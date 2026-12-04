@@ -495,12 +495,8 @@ struct OverviewView: View {
 
     var stats: some View {
         HStack(spacing: 0) {
-            let hidden = AlbumOrigin.set(hiddenOrigins)
-            chip(.all, "Albums")
-            if !hidden.contains(.jp) { chip(.jp, "Japanese", tint: Theme.jp) }
-            if !hidden.contains(.tw) { chip(.tw, "Taiwanese", tint: Theme.tw) }
-            chip(.written, "Written", tint: .green)
             chip(.review, "To review", tint: .orange)
+            chip(.written, "Written", tint: .green)
         }
         .padding(4)
         .glassPanel(cornerRadius: 14)
@@ -559,6 +555,7 @@ struct AlbumListView: View {
     @AppStorage(AlbumFilter.key) private var filter = AlbumFilter.review  // the Deck's stat chips set it
     @State private var query = ""
     @State private var confirm = false
+    @State private var confirmClear = false
     @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     var records: [AlbumRecord] { engine.albums(hiding: hiddenOrigins) }
@@ -633,6 +630,11 @@ struct AlbumListView: View {
         } message: {
             Text("A backup is saved first. You can restore it from History.")
         }
+        .confirmationDialog(plain(AttributedString(localized: "Clear ^[\(engine.finished.count) finished album](inflect: true) from the list?")), isPresented: $confirmClear) {
+            Button("Clear") { selection = []; engine.clearFinished() }
+        } message: {
+            Text("Songs in Music don't change, and History keeps every backup. Albums in To review and Kept stay.")
+        }
         .onChange(of: filter) { pruneSelection() }
         .onChange(of: query) { pruneSelection() }
         .onChange(of: hiddenOrigins) { pruneSelection() }
@@ -698,6 +700,9 @@ struct AlbumListView: View {
                 selection = allSelected ? [] : Set(selectable.map(\.key))
             }
             .glassButton().disabled(selectable.isEmpty).fixedSize()
+            Button("Clear Finished") { confirmClear = true }
+                .glassButton().disabled(engine.finished.isEmpty || engine.busy).fixedSize()
+                .help("Take written, unchanged and not-found albums off this list. Albums in To review and Kept stay.")
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
         .frame(maxWidth: 1000)

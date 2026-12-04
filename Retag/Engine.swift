@@ -640,6 +640,21 @@ final class Engine: ObservableObject {
         save(kept, "kept.json")
     }
 
+    /// Albums from earlier checks that need nothing more: written, no change or not found. Albums waiting in
+    /// To review and kept albums stay.
+    var finished: [AlbumRecord] {
+        let waiting = Set(review.map(\.key)), keptKeys = Set(kept.map(\.key))
+        return results.filter { !waiting.contains($0.key) && !keptKeys.contains($0.key) }
+    }
+
+    /// Takes the finished albums off the Albums page and the Deck's counts. Music and History aren't touched.
+    func clearFinished() {
+        let gone = Set(finished.map(\.key))
+        results.removeAll { gone.contains($0.key) }
+        save(results, "results.json")
+        log("cleared \(gone.count) finished albums from the list")
+    }
+
     /// Undoes "Keep current names": the albums go back to To review with the names they were suggested.
     func forgetKept(_ records: [AlbumRecord]) {
         let keys = Set(records.map(\.key))

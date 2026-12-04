@@ -895,12 +895,42 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除"
+          }
+        }
+      }
+    },
     "Clear Cache": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "清除快取"
+          }
+        }
+      }
+    },
+    "Clear Finished": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除已完成"
+          }
+        }
+      }
+    },
+    "Clear ^[%lld finished album](inflect: true) from the list?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要從清單清除 %lld 張已完成的專輯嗎？"
           }
         }
       }
@@ -2521,6 +2551,16 @@
         }
       }
     },
+    "Songs in Music don't change, and History keeps every backup. Albums in To review and Kept stay.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」裡的歌曲不會改變，紀錄也會保留每份備份。待確認和已保留的專輯會留著。"
+          }
+        }
+      }
+    },
     "Songs to fix": {
       "localizations": {
         "zh-Hant": {
@@ -2679,6 +2719,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "中文歌曲"
+          }
+        }
+      }
+    },
+    "Take written, unchanged and not-found albums off this list. Albums in To review and Kept stay.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把已寫入、不需更改和找不到的專輯從清單移除。待確認和已保留的專輯會留著。"
           }
         }
       }
