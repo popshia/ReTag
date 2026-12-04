@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds Retag (Release) into a .dmg, tags the commit v<version> and publishes a GitHub release with the dmg.
 # Usage: scripts/release.sh            (version = MARKETING_VERSION in project.yml)
-# Bump MARKETING_VERSION in project.yml and commit before releasing a new version.
+# Bump MARKETING_VERSION and CURRENT_PROJECT_VERSION in project.yml, run xcodegen and commit as
+# "build: release <version>" (left out of the notes) before releasing a new version.
 set -e
 cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^ *MARKETING_VERSION: *"\(.*\)"/\1/p' project.yml)
@@ -26,6 +27,7 @@ NOTES=build/release-notes.md
   echo "## What's new"
   # "feat(deck): tilt the cover" -> "- Tilt the cover"
   git log --no-merges --format='%s' ${PREV:+"$PREV..HEAD"} \
+    | grep -v -E '^build: release [0-9.]+$' \
     | sed -E 's/^[a-z]+(\([^)]*\))?!?: //' | awk '{ print "- " toupper(substr($0, 1, 1)) substr($0, 2) }'
 } > "$NOTES"  # changes only; installing is in the README
 
