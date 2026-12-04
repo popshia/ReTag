@@ -141,6 +141,16 @@
         }
       }
     },
+    "%lld songs couldn't be deleted. Music may have changed them since the last run: run again and retry.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 首歌無法刪除。「音樂」可能在上次執行後變更了它們，請重新執行後再試。"
+          }
+        }
+      }
+    },
     "%lld tracks could not be restored": {
       "localizations": {
         "zh-Hant": {
@@ -427,6 +437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App"
+          }
+        }
+      }
+    },
+    "Apple Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music"
           }
         }
       }
@@ -811,6 +831,46 @@
         }
       }
     },
+    "Delete Copies…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除重複項目…"
+          }
+        }
+      }
+    },
+    "Delete ^[%lld Apple Music copy](inflect: true)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 %lld 首 Apple Music 歌曲"
+          }
+        }
+      }
+    },
+    "Delete ^[%lld song](inflect: true) from your own files": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 %lld 首你自己的檔案"
+          }
+        }
+      }
+    },
+    "Deleted songs leave your library and every playlist, with their play counts and ratings. Your own files are also removed from iCloud Music Library on your other devices. This can't be undone from History.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除的歌曲會從資料庫和所有播放列表中移除，播放次數和評分也會一併消失。你自己的檔案也會從其他裝置的 iCloud 音樂資料庫中移除。此操作無法從「紀錄」還原。"
+          }
+        }
+      }
+    },
     "Downloading Retag %@…": {
       "localizations": {
         "zh-Hant": {
@@ -867,6 +927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次執行的所有專輯，加上先前執行中仍待確認或已保留的專輯"
+          }
+        }
+      }
+    },
+    "Every song would then be listed twice in one album": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這樣每首歌會在同一張專輯中出現兩次"
           }
         }
       }
@@ -1897,6 +1967,16 @@
         }
       }
     },
+    "Same songs twice": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複的歌曲"
+          }
+        }
+      }
+    },
     "Scheduled run": {
       "localizations": {
         "zh-Hant": {
@@ -2501,6 +2581,16 @@
         }
       }
     },
+    "Which copies should Retag delete?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要讓 Retag 刪除哪一份？"
+          }
+        }
+      }
+    },
     "Whole library": {
       "localizations": {
         "zh-Hant": {
@@ -2653,6 +2743,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "可以開始選擇要檢查的項目了。"
+          }
+        }
+      }
+    },
+    "Your files": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的檔案"
+          }
+        }
+      }
+    },
+    "Your library has ^[%lld song](inflect: true) both as your own files and as Apple Music copies, so Music shows two albums. Delete one of the copies to fix it.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的資料庫中有 %lld 首歌同時存在你自己的檔案和 Apple Music 版本，所以「音樂」顯示成兩張專輯。刪除其中一份即可修正。"
           }
         }
       }

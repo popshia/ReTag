@@ -42,10 +42,13 @@ enum MusicBridge {
       for (const src of srcs) {
         const t = src.tracks, cols = {};
         F.forEach(f => cols[f] = t[f]());
+        let cloud = []; try { cloud = t.cloudStatus(); } catch (e) {}  // fails without iCloud Music Library
         for (let i = 0; i < cols.persistentID.length; i++) {
           if (seen.has(cols.persistentID[i])) continue;
           seen.add(cols.persistentID[i]);
-          const r = {}; F.forEach(f => r[f] = cols[f][i] ?? (f === "duration" || f.endsWith("Number") ? 0 : "")); out.push(r);
+          const r = {}; F.forEach(f => r[f] = cols[f][i] ?? (f === "duration" || f.endsWith("Number") ? 0 : ""));
+          if (cloud[i]) r.cloud = cloud[i];
+          out.push(r);
         }
       }
       return JSON.stringify({tracks: out, missing});
@@ -114,6 +117,34 @@ enum MusicBridge {
     """
 
     // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs)
+    /// Removes songs from the library (and so from every playlist). Deletes from the last position back,
+    /// so positions read at the start stay right, and checks each ID before deleting.
+    static let deleteJS = """
+    function run(argv){
+      const M = Application("Music");
+      const want = new Set(JSON.parse(argv[0]));
+      const t = M.libraryPlaylists[0].tracks, ids = t.persistentID(), res = {};
+      for (let i = ids.length - 1; i >= 0; i--) {
+        if (!want.has(ids[i])) continue;
+        try {
+          const tr = t[i];
+          if (tr.persistentID() !== ids[i]) { res[ids[i]] = "moved"; continue; }
+          M.delete(tr);
+          res[ids[i]] = "ok";
+        } catch (e) { res[ids[i]] = "error: " + e.message; }
+      }
+      want.forEach(id => { if (!res[id]) res[id] = "not found"; });
+      return JSON.stringify(res);
+    }
+    """
+
+    /// Deletes songs from the library. Returns the IDs that are gone.
+    static func delete(_ ids: [String]) async throws -> Set<String> {
+        let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        let res = try JSONDecoder().decode([String: String].self, from: try await osa(deleteJS, [arg]))
+        return Set(res.filter { $0.value == "ok" }.keys)
+    }
+
     static let selectionJS = """
     function run(){
       return JSON.stringify(Application("Music").selection().map(t => { try { return t.persistentID() } catch (e) { return null } }).filter(x => x));

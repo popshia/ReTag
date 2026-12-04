@@ -421,6 +421,33 @@ final class Engine: ObservableObject {
         return ok.count
     }
 
+    /// Deletes one copy of songs that are in the library twice. Can't be undone from History.
+    func deleteCopies(_ ids: [String]) async {
+        guard !writing, !running else { return }
+        writing = true
+        defer { writing = false }
+        do {
+            let gone = try await MusicBridge.delete(ids)
+            if gone.count < ids.count {
+                error = String(localized: "\(ids.count - gone.count) songs couldn't be deleted. Music may have changed them since the last run: run again and retry.")
+            }
+            let prune = { (list: inout [AlbumRecord]) in
+                for i in list.indices {
+                    list[i].memberIDs.removeAll(where: gone.contains)
+                    list[i].members?.removeAll { gone.contains($0.id) }
+                    list[i].changes.removeAll { gone.contains($0.persistentID) }
+                }
+                list.removeAll { $0.memberIDs.isEmpty }
+            }
+            prune(&results); prune(&review); prune(&kept)
+            review.removeAll { $0.changes.isEmpty }
+            gone.forEach { tracksByID[$0] = nil }
+            save(results, "results.json"); save(review, "review.json"); save(kept, "kept.json")
+        } catch {
+            report(error)
+        }
+    }
+
     /// Give every album in a split group the names of `keep`, so Music shows one album again.
     func merge(_ group: [AlbumRecord], keep: AlbumRecord) async {
         guard !writing else { return }

@@ -763,26 +763,7 @@ struct SplitsView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(groups, id: \.first!.key) { group in
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("One album, \(group.count) names").font(.headline)
-                                ForEach(group) { r in
-                                    HStack(spacing: 12) {
-                                        Sleeve(artwork: r.artworkURL(size: 120), size: 40)
-                                        VStack(alignment: .leading) {
-                                            Text(Self.visible(r.key.album))
-                                            Text(Self.albumArtist(r) + " · " + String(AttributedString(localized: "^[\(r.memberIDs.count) track](inflect: true)").characters))
-                                                .font(.caption).foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Button("Use this name for all") { Task { await engine.merge(group, keep: r) } }
-                                            .glassButton().disabled(engine.busy)
-                                    }
-                                }
-                            }
-                            .padding(16)
-                            .card()
-                        }
+                        ForEach(groups, id: \.first!.key) { group in SplitGroupCard(group: group) }
                     }
                     .padding(20)
                     .frame(maxWidth: 1000)
@@ -805,6 +786,73 @@ struct SplitsView: View {
     static func albumArtist(_ r: AlbumRecord) -> String {
         r.key.albumArtist.isEmpty ? String(localized: "No album artist (\(r.displayArtist))")
                                   : String(localized: "Album artist: \(visible(r.key.albumArtist))")
+    }
+}
+
+/// One split group. When the split is the same songs twice (your own files and Apple Music copies),
+/// it offers to delete one of the two, since giving them one name would list every song twice.
+struct SplitGroupCard: View {
+    @EnvironmentObject var engine: Engine
+    var group: [AlbumRecord]
+    @State private var confirmDelete = false
+
+    var body: some View {
+        let dup = Planner.duplicates(group)
+        VStack(alignment: .leading, spacing: 10) {
+            if let dup {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Same songs twice").font(.headline)
+                        Text("Your library has ^[\(dup.own.count) song](inflect: true) both as your own files and as Apple Music copies, so Music shows two albums. Delete one of the copies to fix it.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Button("Delete Copies…", role: .destructive) { confirmDelete = true }
+                        .glassButton(prominent: true).tint(.red).disabled(engine.busy)
+                }
+            } else {
+                Text("One album, \(group.count) names").font(.headline)
+            }
+            ForEach(group) { r in
+                HStack(spacing: 12) {
+                    Sleeve(artwork: r.artworkURL(size: 120), size: 40)
+                    VStack(alignment: .leading) {
+                        HStack(spacing: 6) {
+                            Text(SplitsView.visible(r.key.album))
+                            if let kind = Self.kind(r) { Badge(text: kind, color: .gray) }
+                        }
+                        Text(SplitsView.albumArtist(r) + " · " + String(AttributedString(localized: "^[\(r.memberIDs.count) track](inflect: true)").characters))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Use this name for all") { Task { await engine.merge(group, keep: r) } }
+                        .glassButton().disabled(engine.busy)
+                        .help(dup == nil ? "" : "Every song would then be listed twice in one album")
+                }
+            }
+        }
+        .padding(16)
+        .card()
+        .confirmationDialog("Which copies should Retag delete?", isPresented: $confirmDelete) {
+            if let dup {
+                Button("Delete ^[\(dup.own.count) song](inflect: true) from your own files", role: .destructive) {
+                    Task { await engine.deleteCopies(dup.own) }
+                }
+                Button("Delete ^[\(dup.appleMusic.count) Apple Music copy](inflect: true)", role: .destructive) {
+                    Task { await engine.deleteCopies(dup.appleMusic) }
+                }
+            }
+        } message: {
+            Text("Deleted songs leave your library and every playlist, with their play counts and ratings. Your own files are also removed from iCloud Music Library on your other devices. This can't be undone from History.")
+        }
+    }
+
+    /// Whether a copy is all Apple Music or all your own files; nil when mixed or unknown.
+    static func kind(_ r: AlbumRecord) -> LocalizedStringKey? {
+        guard let m = r.members, !m.isEmpty, m.allSatisfy({ $0.cloud != nil }) else { return nil }
+        if m.allSatisfy(\.isAppleMusic) { return "Apple Music" }
+        if m.allSatisfy({ !$0.isAppleMusic }) { return "Your files" }
+        return nil
     }
 }
 

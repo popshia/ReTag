@@ -11,6 +11,9 @@ public struct LocalTrack: Codable, Hashable, Sendable {
     public var discNumber: Int
     public var duration: Double
     public var genre: String
+    /// Music's iCloud status: "subscription" for Apple Music songs, "uploaded", "purchased", "matched" and others
+    /// for your own. Nil when Music didn't say (no iCloud Music Library).
+    public var cloud: String?
 
     public init(persistentID: String, name: String, artist: String, album: String, albumArtist: String,
                 trackNumber: Int, discNumber: Int, duration: Double, genre: String) {
@@ -98,6 +101,21 @@ public enum AlbumStatus: String, Codable, Sendable {
     case notInStore  // Japanese or Taiwanese, but the store its names come from doesn't sell it
 }
 
+/// One song of a local album, enough to spot the same song twice.
+public struct Member: Codable, Hashable, Sendable {
+    public var id: String
+    public var disc: Int
+    public var track: Int
+    public var cloud: String?
+
+    public init(id: String, disc: Int, track: Int, cloud: String?) {
+        self.id = id; self.disc = disc; self.track = track; self.cloud = cloud
+    }
+
+    /// Streamed from Apple Music, as opposed to your own file (uploaded, matched, purchased or only on this Mac).
+    public var isAppleMusic: Bool { cloud == "subscription" }
+}
+
 /// The outcome of resolving one local album.
 public struct AlbumRecord: Codable, Identifiable, Hashable, Sendable {
     public var id: AlbumKey { key }
@@ -111,6 +129,8 @@ public struct AlbumRecord: Codable, Identifiable, Hashable, Sendable {
     public var changes: [TrackChange]
     public var memberIDs: [String] = []
     public var written = false
+    /// Where each song sits on the album and whether it's an Apple Music copy. Nil in records saved by older versions.
+    public var members: [Member]?
 
     public init(key: AlbumKey, displayArtist: String, status: AlbumStatus, region: Region? = nil,
                 evidence: Evidence? = nil, collectionId: Int? = nil, artwork: String? = nil, changes: [TrackChange] = []) {

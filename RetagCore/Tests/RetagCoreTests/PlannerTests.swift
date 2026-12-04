@@ -55,3 +55,28 @@ final class PlannerTests: XCTestCase {
         XCTAssertEqual(taiwan, [.name: "外道讃歌", .album: "生生動動"])
     }
 }
+
+/// Spotting the same songs twice in a split group.
+final class DuplicateTests: XCTestCase {
+    func record(_ artist: String, _ songs: [(String, Int, String?)]) -> AlbumRecord {
+        var r = AlbumRecord(key: AlbumKey(album: "hue", albumArtist: artist), displayArtist: "hue", status: .noChange, collectionId: 1)
+        r.memberIDs = songs.map(\.0)
+        r.members = songs.map { Member(id: $0.0, disc: 1, track: $0.1, cloud: $0.2) }
+        return r
+    }
+
+    func testOwnFilesAndAppleMusicCopies() {
+        let own = record("", [("o1", 1, "uploaded"), ("o2", 2, "matched"), ("o3", 3, "uploaded")])
+        let am = record("hue", [("a1", 1, "subscription"), ("a2", 2, "subscription")])
+        let dup = Planner.duplicates([own, am])
+        XCTAssertEqual(dup?.own, ["o1", "o2"])  // o3 has no Apple Music twin: it stays
+        XCTAssertEqual(dup?.appleMusic, ["a1", "a2"])
+    }
+
+    func testDifferentNamesAreNotDuplicates() {
+        let a = record("Sorry Youth", [("a1", 1, "subscription")])
+        let b = record("拍謝少年", [("b1", 2, "subscription")])
+        XCTAssertNil(Planner.duplicates([a, b]))
+        XCTAssertNil(Planner.duplicates([record("", [("o1", 1, nil)]), record("hue", [("a1", 1, "subscription")])]))  // status unknown
+    }
+}

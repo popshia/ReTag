@@ -51,6 +51,7 @@ public struct Planner: Sendable {
             await searching(g.key, nil)
             var rec = AlbumRecord(key: g.key, displayArtist: g.key.albumArtist.isEmpty ? g.seed.artist : g.key.albumArtist, status: .notFound)
             rec.memberIDs = g.members.map(\.persistentID)
+            rec.members = g.members.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud) }
             let term = "\(g.seed.name) \(g.seed.artist)"
             if Self.alreadyOriginal(g.seed) {
                 // one search in the matching store, only to learn the catalog album for split detection
@@ -113,6 +114,20 @@ public struct Planner: Sendable {
             }
         }
         return nil
+    }
+
+    /// Songs that are in the library twice, once as your own file and once from Apple Music, spread over the
+    /// albums of one split group. Music shows the two copies as two albums when their album artists differ.
+    /// Only songs with a twin on the same disc and track count: a song in one copy only stays out.
+    public static func duplicates(_ group: [AlbumRecord]) -> (own: [String], appleMusic: [String])? {
+        let members = group.flatMap { $0.members ?? [] }.filter { $0.cloud != nil && $0.track > 0 }
+        var own: [String] = [], appleMusic: [String] = []
+        for (_, same) in Dictionary(grouping: members, by: { [$0.disc, $0.track] }) {
+            let am = same.filter(\.isAppleMusic), mine = same.filter { !$0.isAppleMusic }
+            guard !am.isEmpty && !mine.isEmpty else { continue }
+            own += mine.map(\.id); appleMusic += am.map(\.id)
+        }
+        return own.isEmpty ? nil : (own.sorted(), appleMusic.sorted())
     }
 
     /// Local albums that are really one catalog album under different names (a split album).
