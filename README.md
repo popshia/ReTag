@@ -5,7 +5,7 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 ## How it works
 
 - The first launch walks through setup: interface language, access to Music, sources, which songs to fix and where their names come from (the Taiwan store by default, or each song's own store), writing mode and auto run. Settings → Advanced can run it again.
-- Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface. Only songs in your library are checked: Music can't rename the others. Playlists you follow (Apple's or other people's) aren't offered as sources for the same reason.
+- Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface. Songs in a playlist such as Favourite Songs are checked even if they aren't in your library. Playlists you follow (Apple's or other people's) aren't offered as sources: Music doesn't let apps rename their songs.
 - Finds each album in the Apple Music catalog by the names Music shows now (trying the account's store, then the US store), then compares the JP and TW storefront names for each track to decide whether it's Japanese or Taiwanese.
 - Writes the Taiwan store's names for every song by default, or each song's own store's names (Japan for Japanese songs) if you choose that.
 - Writes a whole album or none of it, library copies included, so albums don't split in Music. While it writes, the window and the Deck show the album being written, how many songs are done and a progress bar.

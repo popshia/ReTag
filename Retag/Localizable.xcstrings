@@ -229,12 +229,12 @@
         }
       }
     },
-    "A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed, and songs not added to your library are skipped: Music doesn't let apps change them.": {
+    "A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed: Music doesn't let apps change their songs.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "資料夾包含其中所有播放列表。專輯在資料庫中的版本一律會和播放列表中的版本一起更新。你追蹤的播放列表不會列出，未加入資料庫的歌曲也會略過：「音樂」不允許 App 修改它們。"
+            "value": "資料夾包含其中每個播放列表。專輯在資料庫中的拷貝一律會和播放列表中的一起更新。你追蹤的播放列表不會列出：Music 不允許 App 更改其中的歌曲。"
           }
         }
       }
@@ -2699,16 +2699,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下次執行會重新查看每一首歌。"
-          }
-        }
-      }
-    },
-    "The songs you dragged aren't in your library. Add them to your library in Music first.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你拖移的歌曲不在資料庫中。請先在「音樂」中將它們加入資料庫。"
           }
         }
       }

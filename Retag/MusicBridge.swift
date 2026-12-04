@@ -86,6 +86,14 @@ enum MusicBridge {
         s.tracks.persistentID().forEach((id, i) => at.set(id, (at.get(id) || []).concat(db[i])));
         return at;
       });
+      // a song that's in neither (dragged from another playlist, outside the library) is looked for in the other
+      // playlists, only when needed: one query per playlist
+      let others = null;
+      const elsewhere = pid => {
+        if (!others) others = M.playlists().filter(p => { try { return p.class() !== "subscriptionPlaylist" && !scopes.some(s => s.id() === p.id()) } catch (e) { return false } });
+        for (const p of others) { try { const f = p.tracks.whose({persistentID: pid})(); if (f.length) return f; } catch (e) {} }
+        return [];
+      };
       const res = {};
       const progress = argv[1];  // "<songs done> <current ID>", read by Retag to show where the write is
       let n = 0;
@@ -100,6 +108,7 @@ enum MusicBridge {
             if (tr.persistentID() === pid) hits.push(tr); else hits = hits.concat(s.tracks.whose({persistentID: pid})());
           }
         });
+        if (!hits.length) hits = elsewhere(pid);
         if (!hits.length) { res[pid] = "not found"; continue; }
         try {
           for (const tr of hits) for (const f in plan.writes[pid]) tr[f] = plan.writes[pid][f];
@@ -150,9 +159,21 @@ enum MusicBridge {
         return (Set(res.filter { $0.value == "ok" }.keys), res.filter { $0.value != "ok" })
     }
 
+    // the selected songs in full, wherever they were selected: songs in a playlist like Favourite Songs needn't be in the library
     static let selectionJS = """
     function run(){
-      return JSON.stringify(Application("Music").selection().map(t => { try { return t.persistentID() } catch (e) { return null } }).filter(x => x));
+      const F = ["persistentID","name","artist","album","albumArtist","trackNumber","discNumber","duration","genre"];
+      const tracks = [], playlists = [];
+      for (const t of Application("Music").selection()) {
+        try {
+          const r = {};
+          F.forEach(f => { let v; try { v = t[f]() } catch (e) {} r[f] = v ?? (f === "duration" || f.endsWith("Number") ? 0 : ""); });
+          try { const c = t.cloudStatus(); if (c) r.cloud = c; } catch (e) {}
+          if (r.persistentID) tracks.push(r);
+          try { const c = t.container; if (c.class() !== "libraryPlaylist" && !playlists.includes(c.name())) playlists.push(c.name()); } catch (e) {}
+        } catch (e) {}
+      }
+      return JSON.stringify({tracks, playlists});
     }
     """
 
@@ -200,9 +221,11 @@ enum MusicBridge {
         return try JSONDecoder().decode([String].self, from: try await osa(idsJS, [arg]))
     }
 
-    /// Persistent IDs of the songs selected in Music (an album selects all of its songs).
-    static func selection() async throws -> [String] {
-        try JSONDecoder().decode([String].self, from: try await osa(selectionJS, []))
+    /// The songs selected in Music (an album selects all of its songs) and the playlists they were selected in.
+    static func selection() async throws -> (tracks: [LocalTrack], playlists: [String]) {
+        struct Picked: Decodable { var tracks: [LocalTrack]; var playlists: [String] }
+        let p = try JSONDecoder().decode(Picked.self, from: try await osa(selectionJS, []))
+        return (p.tracks, p.playlists)
     }
 
     static func playlists() async throws -> [PlaylistInfo] {

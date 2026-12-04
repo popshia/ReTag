@@ -285,6 +285,10 @@ final class Engine: ObservableObject {
     // MARK: runs
 
     var sources: [String] { Pref.sourceList }
+    private var droppedTracks: [LocalTrack] = []  // the last drop, read from Music's selection
+    private var dropPlaylists: [String] = []      // the playlists those songs were dragged from
+    /// Where a write looks for songs: the library, the sources, and the playlists songs were last dragged from.
+    private var writePlaces: [String] { sources + dropPlaylists.filter { d in !sources.contains(d) } }
 
     func start(_ mode: Mode, autoWrite: Bool? = nil, background: Bool = false, reason: String? = nil) {
         guard !busy else { return }
@@ -301,12 +305,14 @@ final class Engine: ObservableObject {
         guard !busy else { return }
         Task {
             do {
-                let ids = Set(try await MusicBridge.selection())
-                guard !ids.isEmpty else {
+                let picked = try await MusicBridge.selection()
+                guard !picked.tracks.isEmpty else {
                     error = String(localized: "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
                     return
                 }
-                start(.songs(ids))
+                droppedTracks = picked.tracks
+                dropPlaylists = picked.playlists
+                start(.songs(Set(picked.tracks.map(\.persistentID))))
             } catch {
                 report(error)
             }
@@ -367,9 +373,12 @@ final class Engine: ObservableObject {
             var dropped = false
             if case .songs(let ids) = mode {
                 dropped = true
-                source = library.filter { ids.contains($0.persistentID) }
+                // read when they were dropped: a song in a playlist such as Favourite Songs needn't be in the library
+                source = droppedTracks.filter { ids.contains($0.persistentID) }
+                let known = Set(library.map(\.persistentID))
+                library += source.filter { !known.contains($0.persistentID) }  // checked with the rest of its album
                 guard !source.isEmpty else {
-                    error = String(localized: "The songs you dragged aren't in your library. Add them to your library in Music first.")
+                    error = String(localized: "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
                     return  // nothing checked: the last run's results stay
                 }
             } else if wholeLibrary {
@@ -384,13 +393,6 @@ final class Engine: ObservableObject {
                     return
                 }
             }
-            var outsideLibrary = 0
-            if !dropped {  // songs only in a followed playlist or in Favourites: Music won't let any app change them
-                let inLibrary = Set(library.map(\.persistentID))
-                outsideLibrary = source.count
-                source.removeAll { !inLibrary.contains($0.persistentID) }
-                outsideLibrary -= source.count
-            }
             let allSource = source
             if !defaults.bool(forKey: Pref.fixOwn) && !dropped {  // songs you drag in are checked anyway
                 library.removeAll(where: \.isOwnFile)
@@ -404,8 +406,7 @@ final class Engine: ObservableObject {
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
             total = groups.count
             log("run \(dropped ? "dropped songs" : mode == .full ? "every song" : "new songs")\(background ? " in the background (\(reason ?? ""))" : ""): "
-                + "\(library.count) library songs, \(source.count) to check of \(allSource.count), \(groups.count) albums, "
-                + "\(outsideLibrary) skipped as not in the library"
+                + "\(library.count) library songs, \(source.count) to check of \(allSource.count), \(groups.count) albums"
                 + (missingSources.isEmpty ? "" : ", missing sources: \(missingSources)"))
             var regions = Set<Region>()
             if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
@@ -577,17 +578,17 @@ final class Engine: ObservableObject {
     /// Backup, write, read back. Returns IDs whose values stuck.
     private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String],
                        labels: [String: AlbumRecord], kind: WriteProgress.Kind) async -> Set<String> {
-        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: sources,
+        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: writePlaces,
                             albums: albums, before: before, after: after, songAlbums: labels.mapValues(\.key.album))
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
         defer { loadHistory(); phase = String(localized: "Ready"); endProgress() }
         do {
             try enc.encode(backup).write(to: historyDir.appendingPathComponent(backup.file), options: .atomic)  // before any write
             phase = String(localized: "Writing \(after.count) tracks…")
-            let res = try await MusicBridge.write(after, playlists: sources, progress: progressReporter(kind, total: after.count, labels: labels))
+            let res = try await MusicBridge.write(after, playlists: writePlaces, progress: progressReporter(kind, total: after.count, labels: labels))
             progress?.kind = .verify
             progress?.done = after.count
-            let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)).map { ($0.persistentID, $0) },
+            let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(writePlaces)).map { ($0.persistentID, $0) },
                                  uniquingKeysWith: { a, _ in a })
             for (pid, r) in res where r != "ok" { log("write \(pid): \(r)") }
             for (pid, t) in now { tracksByID[pid] = t }

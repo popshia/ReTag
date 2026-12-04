@@ -152,7 +152,7 @@ struct SourcesPanel: View {
             } header: {
                 Text("Playlists and folders")
             } footer: {
-                Text("A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed, and songs not added to your library are skipped: Music doesn't let apps change them.")
+                Text("A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed: Music doesn't let apps change their songs.")
                     .foregroundStyle(.secondary)
             }
         }
