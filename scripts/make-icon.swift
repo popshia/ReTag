@@ -35,29 +35,29 @@ func draw(_ ctx: CGContext) {
     ctx.addPath(squircle); ctx.clip()
     linear(ctx, [color(0x3A3640), color(0x1E1C22), color(0x141317)], from: CGPoint(x: 200, y: 100), to: CGPoint(x: 820, y: 924))
     // warm coral glow from the label, like the app's ambient background
-    radial(ctx, [color(0xF26B54, 0.20), color(0xF26B54, 0)], center: CGPoint(x: 450, y: 545), radius: 520)
+    radial(ctx, [color(0xF26B54, 0.20), color(0xF26B54, 0)], center: CGPoint(x: 512, y: 520), radius: 520)
     ctx.restoreGState()
     // bevel highlight
     ctx.addPath(CGPath(roundedRect: body.insetBy(dx: 1.5, dy: 1.5), cornerWidth: 184, cornerHeight: 184, transform: nil))
     ctx.setStrokeColor(color(0xFFFFFF, 0.14)); ctx.setLineWidth(3); ctx.strokePath()
 
-    // platter
-    let c = CGPoint(x: 450, y: 545)
+    // record centered in the body; the tonearm uses the top-right corner
+    let c = CGPoint(x: 512, y: 520)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: 14), blur: 30, color: color(0x000000, 0.55))
-    ctx.addEllipse(in: CGRect(x: c.x - 318, y: c.y - 318, width: 636, height: 636))
+    ctx.addEllipse(in: CGRect(x: c.x - 300, y: c.y - 300, width: 600, height: 600))
     ctx.setFillColor(color(0x2C2B30)); ctx.fillPath()
     ctx.restoreGState()
-    ctx.addEllipse(in: CGRect(x: c.x - 316, y: c.y - 316, width: 632, height: 632))
+    ctx.addEllipse(in: CGRect(x: c.x - 298, y: c.y - 298, width: 596, height: 596))
     ctx.setStrokeColor(color(0x55535C)); ctx.setLineWidth(4); ctx.strokePath()
 
     // record
-    let r: CGFloat = 298
+    let r: CGFloat = 281
     ctx.addEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
     ctx.setFillColor(color(0x0E0E10)); ctx.fillPath()
     var g = r - 14
     var i = 0
-    while g > 112 {  // grooves
+    while g > 106 {  // grooves
         ctx.addEllipse(in: CGRect(x: c.x - g, y: c.y - g, width: g * 2, height: g * 2))
         ctx.setStrokeColor(color(0xFFFFFF, i % 4 == 0 ? 0.10 : 0.045)); ctx.setLineWidth(i % 4 == 0 ? 2 : 1.2); ctx.strokePath()
         g -= 9; i += 1
@@ -78,20 +78,20 @@ func draw(_ ctx: CGContext) {
     ctx.restoreGState()
 
     // label
-    let lr: CGFloat = 108
+    let lr: CGFloat = 102
     ctx.saveGState()
     ctx.addEllipse(in: CGRect(x: c.x - lr, y: c.y - lr, width: lr * 2, height: lr * 2)); ctx.clip()
     linear(ctx, [color(0xFF8A6B), color(0xF26B54), color(0xD9475F)], from: CGPoint(x: c.x, y: c.y - lr), to: CGPoint(x: c.x, y: c.y + lr))
     ctx.restoreGState()
-    ctx.addEllipse(in: CGRect(x: c.x - 70, y: c.y - 70, width: 140, height: 140))
+    ctx.addEllipse(in: CGRect(x: c.x - 66, y: c.y - 66, width: 132, height: 132))
     ctx.setStrokeColor(color(0xFFFFFF, 0.35)); ctx.setLineWidth(3); ctx.strokePath()
     ctx.addEllipse(in: CGRect(x: c.x - 14, y: c.y - 14, width: 28, height: 28))
     ctx.setFillColor(color(0xE8E6EC)); ctx.fillPath()
 
     // tonearm: pivot at top right, arm resting in the outer grooves
-    let pivot = CGPoint(x: 806, y: 248)
-    let elbow = CGPoint(x: 760, y: 610)
-    let head = CGPoint(x: 668, y: 700)
+    let pivot = CGPoint(x: 802, y: 222)
+    let elbow = CGPoint(x: 784, y: 572)
+    let head = CGPoint(x: 712, y: 662)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 10, height: 16), blur: 16, color: color(0x000000, 0.55))
     let arm = CGMutablePath(); arm.move(to: pivot); arm.addLine(to: elbow); arm.addLine(to: head)
@@ -124,10 +124,10 @@ func draw(_ ctx: CGContext) {
     ctx.addEllipse(in: CGRect(x: pivot.x - 22, y: pivot.y - 22, width: 44, height: 44))
     ctx.setFillColor(color(0xCFCDD5)); ctx.fillPath()
 
-    // power light
+    // power light, in the free bottom-left corner on the same padding lines as the platter
     ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: 18, color: color(0x3DDC84, 0.9))
-    ctx.addEllipse(in: CGRect(x: 168, y: 838, width: 26, height: 26))
+    ctx.setShadow(offset: .zero, blur: 14, color: color(0x3DDC84, 0.9))
+    ctx.addEllipse(in: CGRect(x: 204, y: 826, width: 24, height: 24))
     ctx.setFillColor(color(0x3DDC84)); ctx.fillPath()
     ctx.restoreGState()
 }

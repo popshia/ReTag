@@ -1,15 +1,16 @@
 import RetagCore
 import SwiftUI
 
-enum Pane: Hashable { case overview, review, results, splits, history }
+enum Pane: String, Hashable { case overview, review, results, splits, history }
 
 struct ContentView: View {
     @EnvironmentObject var engine: Engine
-    @State private var pane: Pane? = .overview
+    @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
+    var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $pane) {
+            List(selection: pane) {
                 Label("Deck", systemImage: "opticaldisc").tag(Pane.overview)
                 Section("Library") {
                     Label("Review", systemImage: "checklist").badge(engine.review.count).tag(Pane.review)
@@ -21,8 +22,8 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 180, ideal: 200)
         } detail: {
             Group {
-                switch pane ?? .overview {
-                case .overview: OverviewView()
+                switch lastPane {
+                case .overview: OverviewView(pane: pane)
                 case .review: AlbumListView(title: "Review", records: engine.review, reviewMode: true)
                 case .results: AlbumListView(title: "Last run", records: engine.results, reviewMode: false)
                 case .splits: SplitsView()
@@ -48,63 +49,78 @@ struct ContentView: View {
 
 struct OverviewView: View {
     @EnvironmentObject var engine: Engine
+    @Binding var pane: Pane?
     @AppStorage(Pref.autoWrite) private var autoWrite = false
+    @AppStorage(Pref.watchLibrary) private var watchLibrary = false
+    @AppStorage(Pref.scheduleOn) private var scheduleOn = false
     @State private var limit = 0  // 0 = all albums
 
     var shown: AlbumRecord? { engine.current ?? engine.results.last(where: { $0.artwork != nil }) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
-                HStack(alignment: .center, spacing: 36) {
-                    Turntable(artwork: shown?.artworkURL(size: 600), playing: engine.running, size: 290)
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(engine.running ? "NOW CHECKING" : "READY")
-                            .font(.caption.weight(.bold)).tracking(2).foregroundStyle(Theme.accent)
-                        Text(engine.running ? (engine.current?.key.album ?? "Reading your library…") : "Every song, in its own words")
-                            .font(.system(size: 28, weight: .bold, design: .rounded)).lineLimit(2)
-                            .contentTransition(.opacity)
-                        Text(engine.running ? (engine.current?.displayArtist ?? engine.phase)
-                                            : "Japanese and Taiwanese songs get their titles, artists and albums back in their own language.")
-                            .foregroundStyle(.secondary).lineLimit(2)
-                        if engine.running { progress }
-                        controls.padding(.top, 6)
-                        Toggle("Write confident changes automatically", isOn: $autoWrite)
-                            .toggleStyle(.switch).controlSize(.small)
-                            .help("Complete albums with clear evidence are written; everything else goes to Review")
-                    }
-                    .frame(maxWidth: 460, alignment: .leading)
-                }
-                .frame(maxWidth: .infinity)
-
-                HStack(spacing: 12) {
-                    Stat(label: "Checked", value: engine.results.count, icon: "opticaldisc")
-                    Stat(label: "Japanese", value: engine.results.filter { $0.region == .jp && !$0.changes.isEmpty }.count, icon: "character.ja", tint: Theme.jp)
-                    Stat(label: "Taiwanese", value: engine.results.filter { $0.region == .tw && !$0.changes.isEmpty }.count, icon: "character.zh", tint: Theme.tw)
-                    Stat(label: "Written", value: engine.results.filter(\.written).count, icon: "checkmark.seal", tint: .green)
-                    Stat(label: "To review", value: engine.review.count, icon: "eye", tint: .orange)
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(engine.sources.isEmpty ? "No playlists chosen. Pick some in Settings." :
-                            engine.sources.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "  ·  "),
-                          systemImage: "music.note.list")
-                    if let last = engine.lastRun {
-                        Label("Last run \(last.formatted(.relative(presentation: .named))) · \(engine.lastSummary)", systemImage: "clock")
+        GeometryReader { geo in
+            // record and sleeve fill the left and grow with the window; controls sit in a column on the right.
+            // Narrow windows stack the two and scroll.
+            let wide = geo.size.width >= 760
+            let pad: CGFloat = wide ? 48 : 24
+            let column = min(max(geo.size.width * 0.3, 320), 400)
+            // capped so the record stays a comfortable size in a full-screen window
+            let disc = wide ? min(max((geo.size.width - column - pad * 3.5) / DeckRecord.widthRatio, 130),
+                                  (geo.size.height - pad * 2) / DeckRecord.heightRatio, 320)
+                            : min(max((geo.size.width - pad * 2) / DeckRecord.widthRatio, 120), geo.size.height * 0.45 / DeckRecord.heightRatio, 260)
+            ScrollView {
+                Group {
+                    if wide {
+                        HStack(spacing: pad * 1.5) {  // kept together in the middle, not pushed to the edges
+                            hero(disc)
+                            panel.frame(width: column)
+                        }
+                    } else {
+                        VStack(spacing: 28) {
+                            hero(disc)
+                            panel.frame(maxWidth: 440)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
                 }
-                .font(.callout).foregroundStyle(.secondary)
-                .padding(16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassPanel()
-                Spacer(minLength: 0)
+                .padding(pad)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)  // only scrolls when the window is too short
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .navigationTitle("Deck")
     }
 
-    var progress: some View {
-        VStack(alignment: .leading, spacing: 6) {
+    func hero(_ disc: CGFloat) -> some View {
+        DeckRecord(artwork: shown?.artworkURL(size: 800), label: label, playing: engine.running, size: disc)
+    }
+
+    var label: PaperLabel.Lines {
+        guard let r = shown else { return .init(title: "Retag", subtitle: "Every song, in its own words", top: "RETAG RECORDS", bottom: "33⅓ RPM") }
+        return .init(title: r.key.album, subtitle: r.displayArtist,
+                     top: engine.running ? "NOW CHECKING" : "LAST CHECKED",
+                     bottom: [r.region?.rawValue.uppercased(), "33⅓"].compactMap { $0 }.joined(separator: " · "))
+    }
+
+    var panel: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            status
+            controls
+            options
+            stats
+        }
+    }
+
+    var status: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(engine.running ? (engine.stopping ? "STOPPING" : "CHECKING") : "READY")
+                .font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(engine.running ? Theme.accent : .secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(engine.done)").font(.system(size: 40, weight: .bold, design: .rounded))
+                    .contentTransition(.numericText())
+                Text("/ \(engine.total)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .monospacedDigit()
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.12))
@@ -113,62 +129,149 @@ struct OverviewView: View {
                         .animation(.easeOut, value: engine.done)
                 }
             }
-            .frame(height: 6)
-            Text(progressText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            .frame(height: 5)
+            Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(2)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(engine.running ? "Checking" : "Ready")
+        .accessibilityValue("\(engine.done) of \(engine.total) albums. \(subtitle)")
+    }
+
+    var subtitle: String {
+        if engine.running {
+            let now = engine.current.map { "\($0.key.album) · \($0.displayArtist)\n" } ?? ""  // the label spins, so say it here too
+            guard let started = engine.startedAt, engine.done > 0 else { return now + engine.phase }
+            let left = Date().timeIntervalSince(started) / Double(engine.done) * Double(engine.total - engine.done)
+            let f = DateComponentsFormatter(); f.unitsStyle = .abbreviated; f.allowedUnits = [.hour, .minute]
+            return now + "About \(f.string(from: max(left, 60)) ?? "") left"
+        }
+        if let last = engine.lastRun { return "Last run \(last.formatted(.relative(presentation: .named))) · \(engine.lastSummary)" }
+        return "Japanese and Taiwanese songs get their titles, artists and albums back in their own language."
     }
 
     @ViewBuilder var controls: some View {
-        HStack(spacing: 10) {
+        VStack(spacing: 10) {
             if engine.running {
-                Button { engine.stop() } label: { Label("Stop", systemImage: "stop.fill") }
-                    .glassButton().controlSize(.large).disabled(engine.stopping)
+                Button { engine.stop() } label: {
+                    Label(engine.stopping ? "Stopping…" : "Stop", systemImage: "stop.fill").font(.headline).frame(maxWidth: .infinity)
+                }
+                .glassButton().controlSize(.extraLarge).disabled(engine.stopping)
+                .keyboardShortcut(".", modifiers: .command)
             } else {
-                Button { engine.start(.newOnly, limit: limit == 0 ? nil : limit) } label: { Label("Check new songs", systemImage: "play.fill") }
-                    .glassButton(prominent: true).controlSize(.large)
-                    .help("Only albums with songs Retag has not looked at yet")
-                Button { engine.start(.full, limit: limit == 0 ? nil : limit) } label: { Label("Full run", systemImage: "arrow.clockwise") }
+                Button { engine.start(.newOnly, limit: limit == 0 ? nil : limit) } label: {
+                    Label("Check new songs", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
+                }
+                .glassButton(prominent: true).controlSize(.extraLarge)
+                .keyboardShortcut("r", modifiers: .command)
+                .help("Only albums with songs Retag has not looked at yet (⌘R)")
+                HStack(spacing: 10) {
+                    Button { engine.start(.full, limit: limit == 0 ? nil : limit) } label: {
+                        Label("Full run", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
+                    }
                     .glassButton().controlSize(.large)
                     .help("Look at every album in your sources again")
-                Menu {
-                    Picker("Albums per run", selection: $limit) {
-                        Text("All albums").tag(0)
-                        ForEach([10, 50, 100, 500], id: \.self) { Text("First \($0) albums").tag($0) }
+                    Menu {
+                        Picker("Albums per run", selection: $limit) {
+                            Text("All albums").tag(0)
+                            ForEach([10, 50, 100, 500], id: \.self) { Text("First \($0) albums").tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Label(limit == 0 ? "All albums" : "\(limit) albums", systemImage: "square.stack")
                     }
-                    .pickerStyle(.inline)
-                } label: {
-                    Label(limit == 0 ? "All albums" : "\(limit) albums", systemImage: "square.stack")
+                    .glassButton().controlSize(.large).fixedSize()
+                    .help("How many albums the next run checks. Smaller runs are handy for trying things out.")
                 }
-                .glassButton().controlSize(.large)
-                .help("How many albums the next run checks. Smaller runs are handy for trying things out.")
             }
         }
-        .fixedSize()
     }
 
-    var progressText: String {
-        guard let started = engine.startedAt, engine.done > 0 else { return "\(engine.done) of \(engine.total) albums" }
-        let left = Date().timeIntervalSince(started) / Double(engine.done) * Double(engine.total - engine.done)
-        let f = DateComponentsFormatter(); f.unitsStyle = .abbreviated; f.allowedUnits = [.hour, .minute]
-        return "\(engine.done) of \(engine.total) albums · about \(f.string(from: max(left, 60)) ?? "") left"
+    var options: some View {
+        VStack(spacing: 0) {
+            OptionRow(icon: "square.and.pencil", title: "Mode") {
+                Picker("Mode", selection: $autoWrite) {
+                    Text("Review first").tag(false)
+                    Text("Auto write").tag(true)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            .help("Auto write writes complete albums with clear evidence; everything else still goes to Review")
+            Divider().padding(.leading, 44)
+            SettingsLink { OptionRow(icon: "music.note.list", title: "Sources") { disclosure(sourcesText) } }
+                .buttonStyle(.plain).help("Choose playlists and folders in Settings")
+            Divider().padding(.leading, 44)
+            SettingsLink { OptionRow(icon: "clock", title: "Auto run") { disclosure(watchLibrary || scheduleOn ? "On" : "Off") } }
+                .buttonStyle(.plain).help("Background checks when the library changes or on a schedule")
+        }
+        .glassPanel(cornerRadius: 14)
+    }
+
+    var sourcesText: String {
+        let names = engine.sources.map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let first = names.first else { return "None" }
+        return names.count == 1 ? first : "\(first) +\(names.count - 1)"
+    }
+
+    func disclosure(_ value: String) -> some View {
+        HStack(spacing: 6) {
+            Text(value).foregroundStyle(.secondary).lineLimit(1)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+    }
+
+    var stats: some View {
+        HStack(spacing: 0) {
+            StatChip(value: engine.results.count, label: "Checked") { pane = .results }
+            StatChip(value: engine.results.filter { $0.region == .jp && !$0.changes.isEmpty }.count, label: "Japanese", tint: Theme.jp) { pane = .results }
+            StatChip(value: engine.results.filter { $0.region == .tw && !$0.changes.isEmpty }.count, label: "Taiwanese", tint: Theme.tw) { pane = .results }
+            StatChip(value: engine.results.filter(\.written).count, label: "Written", tint: .green) { pane = .history }
+            StatChip(value: engine.review.count, label: "In Review", tint: .orange) { pane = .review }
+        }
+        .padding(4)
+        .glassPanel(cornerRadius: 14)
     }
 }
 
-struct Stat: View {
-    var label: String
-    var value: Int
+/// A row of the deck's options card: icon, title, and a control or value on the right.
+struct OptionRow<Trailing: View>: View {
     var icon: String
-    var tint: Color? = nil
+    var title: String
+    @ViewBuilder var trailing: () -> Trailing
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: icon).font(.callout).foregroundStyle(tint ?? .secondary)
-            Text("\(value)").font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
-                .contentTransition(.numericText())
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 10) {
+            Image(systemName: icon).foregroundStyle(.secondary).frame(width: 20)
+            Text(title)
+            Spacer(minLength: 8)
+            trailing()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .glassPanel(cornerRadius: 14, tint: tint)
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .contentShape(Rectangle())
+    }
+}
+
+/// A count in the deck's stats strip; clicking it opens the pane with the details.
+struct StatChip: View {
+    var value: Int
+    var label: String
+    var tint: Color = .primary
+    var action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Text("\(value)").font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(tint).contentTransition(.numericText())
+                Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .background(.white.opacity(hover ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .accessibilityLabel("\(label): \(value)")
     }
 }
 
@@ -180,33 +283,56 @@ struct AlbumListView: View {
     var records: [AlbumRecord]
     var reviewMode: Bool
     @State private var selection = Set<AlbumKey>()
-    @State private var filter = "changes"
+    @State private var filter = "default"
+    @State private var query = ""
     @State private var confirm = false
 
+    var filters: [(tag: String, label: String)] {
+        reviewMode ? [("default", "All"), ("jp", "Japanese"), ("tw", "Taiwanese"), ("check", "Needs a look")]
+                   : [("default", "Changes"), ("partial", "Partial"), ("fine", "Already fine"), ("notfound", "Not found"), ("all", "All")]
+    }
+
     var shown: [AlbumRecord] {
-        switch filter {
-        case "changes": records.filter { !$0.changes.isEmpty }
+        let byFilter: [AlbumRecord] = switch filter {
+        case "default": reviewMode ? records : records.filter { !$0.changes.isEmpty }
+        case "jp": records.filter { $0.region == .jp }
+        case "tw": records.filter { $0.region == .tw }
+        case "check": records.filter { !$0.isConfident }
         case "partial": records.filter { $0.status == .partial }
         case "fine": records.filter { $0.status == .noChange || $0.status == .notJPTW }
         case "notfound": records.filter { $0.status == .notFound }
         default: records
         }
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return byFilter }
+        return byFilter.filter { r in
+            r.key.album.localizedCaseInsensitiveContains(q) || r.displayArtist.localizedCaseInsensitiveContains(q)
+                || r.changes.contains { $0.after.values.contains { $0.localizedCaseInsensitiveContains(q) } }
+        }
     }
+    var selectable: [AlbumRecord] { shown.filter { !$0.changes.isEmpty && !$0.written } }
     var writable: [AlbumRecord] { records.filter { selection.contains($0.key) && !$0.changes.isEmpty && !$0.written } }
     var trackCount: Int { writable.reduce(0) { $0 + $1.changes.count } }
+    var allSelected: Bool { !selectable.isEmpty && selectable.allSatisfy { selection.contains($0.key) } }
 
     var body: some View {
         VStack(spacing: 0) {
-            if !reviewMode {
-                Picker("Show", selection: $filter) {
-                    Text("Changes").tag("changes"); Text("Partial").tag("partial")
-                    Text("Already fine").tag("fine"); Text("Not found").tag("notfound"); Text("All").tag("all")
-                }
-                .pickerStyle(.segmented).labelsHidden().padding([.horizontal, .top], 20).padding(.bottom, 8)
-            }
+            header
             if shown.isEmpty {
-                ContentUnavailableView(reviewMode ? "Nothing to review" : "No albums", systemImage: "opticaldisc",
-                                       description: Text(reviewMode ? "Changes that need a look land here after a run." : "Start a run from the Deck."))
+                if !query.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                } else {
+                    ContentUnavailableView {
+                        Label(reviewMode ? "Nothing to review" : "No albums here", systemImage: "opticaldisc")
+                    } description: {
+                        Text(reviewMode ? "Changes that need a look land here after a run." : "Albums from the last run show up here.")
+                    } actions: {
+                        if filter == "default" {
+                            Button { engine.start(.newOnly) } label: { Label("Check new songs", systemImage: "play.fill") }
+                                .glassButton(prominent: true).disabled(engine.running)
+                        }
+                    }
+                }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -216,74 +342,125 @@ struct AlbumListView: View {
                                 set: { if $0 { selection.insert(r.key) } else { selection.remove(r.key) } }))
                         }
                     }
-                    .padding(20)
+                    .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4)
+                    .frame(maxWidth: 1000)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
         .navigationTitle(title)
+        .searchable(text: $query, placement: .toolbar, prompt: "Album, artist or new name")
         .toolbar {
             ToolbarItemGroup {
-                Button("Select all") { selection = Set(shown.filter { !$0.changes.isEmpty && !$0.written }.map(\.key)) }
-                Button("Select none") { selection = [] }
                 if reviewMode {
-                    Button("Dismiss") { engine.dismissFromReview(records.filter { selection.contains($0.key) }); selection = [] }
-                        .disabled(selection.isEmpty).help("Keep the current names and remove from Review")
+                    Button { engine.dismissFromReview(records.filter { selection.contains($0.key) }); selection = [] } label: {
+                        Label("Keep current names", systemImage: "xmark.circle")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .disabled(selection.isEmpty).help("Keep the current names for the selected albums and remove them from Review")
                 }
-                Button { confirm = true } label: { Label("Write \(trackCount) tracks", systemImage: "square.and.pencil") }
+                Button { confirm = true } label: {
+                    Label(writable.isEmpty ? "Write" : "Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
+                }
+                    .labelStyle(.titleAndIcon)
                     .glassButton(prominent: true).disabled(writable.isEmpty || engine.running)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help(engine.running ? "Wait for the current run to finish" : "Write the selected albums to Music (⌘↩)")
             }
         }
-        .confirmationDialog("Write new names to \(trackCount) tracks in \(writable.count) albums?", isPresented: $confirm) {
+        .confirmationDialog("Write new names to ^[\(trackCount) track](inflect: true) in ^[\(writable.count) album](inflect: true)?", isPresented: $confirm) {
             Button("Write") { let w = writable; selection = []; Task { await engine.write(w) } }
         } message: {
             Text("A backup is saved first. You can restore it from History.")
         }
+        .onChange(of: filter) { selection = selection.filter { k in shown.contains { $0.key == k } } }
+    }
+
+    /// Filter, counts and selection, above the list so they stay put while it scrolls.
+    var header: some View {
+        HStack(spacing: 12) {
+            Picker("Show", selection: $filter) {
+                ForEach(filters, id: \.tag) { Text($0.label).tag($0.tag) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            Spacer(minLength: 8)
+            ViewThatFits(in: .horizontal) {  // the count gives way first in narrow windows
+                Text(selection.isEmpty ? "\(shown.count) albums" : "\(writable.count) of \(shown.count) selected")
+                    .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+            Button(allSelected ? "Select none" : "Select all") {
+                selection = allSelected ? [] : Set(selectable.map(\.key))
+            }
+            .glassButton().disabled(selectable.isEmpty).fixedSize()
+            .keyboardShortcut("a", modifiers: .command)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .frame(maxWidth: 1000)
+        .frame(maxWidth: .infinity)
     }
 }
 
 struct AlbumRow: View {
     var record: AlbumRecord
     @Binding var selected: Bool
+    @State private var expanded = false
+    static let collapsedTracks = 4
 
     var accent: Color? { record.region == .jp ? Theme.jp : record.region == .tw ? Theme.tw : nil }
+    var selectable: Bool { !record.changes.isEmpty && !record.written }
+
+    /// Album-level fields are the same on every track, so they show once instead of once per track.
+    var albumChanges: [(Field, String, String)] {
+        [Field.album, .albumArtist].compactMap { f in
+            guard let c = record.changes.first(where: { $0.after[f] != nil }), let after = c.after[f] else { return nil }
+            return (f, c.before[f] ?? "", after)
+        }
+    }
+    var trackChanges: [TrackChange] { record.changes.filter { c in c.after.keys.contains { !$0.isAlbumLevel } } }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            if !record.changes.isEmpty && !record.written {
+            if selectable {
                 Toggle("Select \(record.key.album)", isOn: $selected).labelsHidden().toggleStyle(.checkbox).padding(.top, 24)
             }
             Sleeve(artwork: record.artworkURL(size: 200), size: 64)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(record.key.album).font(.headline)
-                    Spacer()
+                    Text(record.key.album).font(.headline).lineLimit(2)
+                    Spacer(minLength: 8)
                     badges
                 }
-                Text(record.displayArtist).font(.subheadline).foregroundStyle(.secondary)
-                if !record.changes.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Array(record.changes.enumerated()), id: \.offset) { i, c in
-                            if i > 0 { Divider().opacity(0.4).padding(.vertical, 2) }
-                            ForEach(Field.allCases.filter { c.after[$0] != nil }, id: \.self) { f in
-                                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                    Text(f.label.uppercased()).font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.tertiary)
-                                        .frame(width: 96, alignment: .leading)
-                                    Text(c.before[f] ?? "").foregroundStyle(.secondary).strikethrough(color: .secondary)
-                                    Image(systemName: "arrow.right").font(.caption2).foregroundStyle(accent ?? .secondary)
-                                    Text(c.after[f] ?? "").fontWeight(.semibold)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.top, 6)
-                }
+                Text(record.displayArtist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                if !record.changes.isEmpty { changes.padding(.top, 8) }
             }
         }
         .padding(14)
         .card(tint: selected ? Theme.accent : nil)
         .opacity(record.written ? 0.55 : 1)
         .contentShape(Rectangle())
-        .onTapGesture { if !record.changes.isEmpty && !record.written { selected.toggle() } }
+        .onTapGesture { if selectable { selected.toggle() } }
+    }
+
+    @ViewBuilder var changes: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(albumChanges, id: \.0) { f, before, after in
+                ChangeLine(label: f.label, before: before, after: after, accent: accent)
+            }
+            if !albumChanges.isEmpty && !trackChanges.isEmpty { Divider().opacity(0.4) }
+            let tracks = expanded ? trackChanges : Array(trackChanges.prefix(Self.collapsedTracks))
+            ForEach(Array(tracks.enumerated()), id: \.offset) { _, c in
+                ForEach(Field.allCases.filter { !$0.isAlbumLevel && c.after[$0] != nil }, id: \.self) { f in
+                    ChangeLine(label: f.label, before: c.before[f] ?? "", after: c.after[f] ?? "", accent: accent)
+                }
+            }
+            if trackChanges.count > Self.collapsedTracks {
+                Button(expanded ? "Show fewer" : "Show all \(trackChanges.count) tracks") {
+                    withAnimation(.snappy) { expanded.toggle() }
+                }
+                .buttonStyle(.link).font(.caption)
+            }
+        }
     }
 
     @ViewBuilder var badges: some View {
@@ -296,7 +473,32 @@ struct AlbumRow: View {
             if record.written { Badge(text: "Written", color: .green) }
             if record.changes.isEmpty { Text(record.status.label).font(.caption).foregroundStyle(.secondary) }
         }
+        .fixedSize()
     }
+}
+
+/// One field's old and new value; wraps onto two lines when the row is too narrow.
+struct ChangeLine: View {
+    var label: String
+    var before: String
+    var after: String
+    var accent: Color?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label.uppercased()).font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(.tertiary)
+                .frame(width: 92, alignment: .leading)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { old; arrow; new }
+                VStack(alignment: .leading, spacing: 2) { old; HStack(alignment: .firstTextBaseline, spacing: 6) { arrow; new } }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label): \(before) becomes \(after)")
+    }
+    var old: some View { Text(before).foregroundStyle(.secondary).strikethrough(color: .secondary) }
+    var arrow: some View { Image(systemName: "arrow.right").font(.caption2).foregroundStyle(accent ?? .secondary) }
+    var new: some View { Text(after).fontWeight(.semibold) }
 }
 
 struct Badge: View {
@@ -316,8 +518,13 @@ struct SplitsView: View {
         let groups = Planner.splitAlbums(engine.results)
         Group {
             if groups.isEmpty {
-                ContentUnavailableView("No split albums found", systemImage: "square.split.2x1",
-                                       description: Text("Albums that Music shows twice under different names appear here after a run. Turn on “Whole library” in Settings to check everything."))
+                ContentUnavailableView {
+                    Label("No split albums found", systemImage: "square.split.2x1")
+                } description: {
+                    Text("Albums that Music shows twice under different names appear here after a run. Turn on “Whole library” in Settings to check everything.")
+                } actions: {
+                    SettingsLink { Text("Open Settings…") }.glassButton()
+                }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
@@ -342,6 +549,8 @@ struct SplitsView: View {
                         }
                     }
                     .padding(20)
+                    .frame(maxWidth: 1000)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -363,26 +572,59 @@ struct HistoryView: View {
                 ScrollView {
                     LazyVStack(spacing: 10) {
                         ForEach(engine.history) { b in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(b.date.formatted(date: .abbreviated, time: .shortened)).font(.headline)
-                                    Text("\(b.after.count) tracks · \(b.albums.prefix(3).joined(separator: ", "))\(b.albums.count > 3 ? " +\(b.albums.count - 3)" : "")")
-                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                Button("Restore…") { restoring = b }.glassButton().disabled(engine.running)
-                            }
-                            .padding(14)
-                            .card(cornerRadius: 14)
+                            BackupRow(backup: b, restoring: $restoring)
                         }
                     }
                     .padding(20)
+                    .frame(maxWidth: 1000)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
         .navigationTitle("History")
         .confirmationDialog("Put back the names saved before this change?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
-            Button("Restore \(restoring?.before.count ?? 0) tracks") { if let b = restoring { Task { await engine.restore(b) } } }
+            Button("Restore ^[\(restoring?.before.count ?? 0) track](inflect: true)") { if let b = restoring { Task { await engine.restore(b) } } }
         }
+    }
+}
+
+/// One write in History: what it changed, and a way to put the old names back.
+struct BackupRow: View {
+    @EnvironmentObject var engine: Engine
+    var backup: Backup
+    @Binding var restoring: Backup?
+    @State private var expanded = false
+
+    var title: String {
+        backup.albums.prefix(2).joined(separator: ", ") + (backup.albums.count > 2 ? " +\(backup.albums.count - 2)" : "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title.isEmpty ? "Changed names" : title).font(.headline).lineLimit(1)
+                    Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.after.count) track](inflect: true)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Button(expanded ? "Hide changes" : "Show changes") { withAnimation(.snappy) { expanded.toggle() } }
+                    .buttonStyle(.link).font(.callout)
+                Button("Restore…") { restoring = backup }.glassButton().disabled(engine.running)
+                    .help("Put back the names these tracks had before this write")
+            }
+            if expanded {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(backup.after.keys.sorted(), id: \.self) { id in
+                        ForEach(Field.allCases.filter { backup.after[id]?[$0] != nil }, id: \.self) { f in
+                            ChangeLine(label: f.label, before: backup.before[id]?[f] ?? "", after: backup.after[id]?[f] ?? "", accent: nil)
+                        }
+                    }
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(14)
+        .card(cornerRadius: 14)
     }
 }

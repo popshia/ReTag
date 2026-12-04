@@ -13,7 +13,8 @@ enum Theme {
 extension View {
     @ViewBuilder func glassButton(prominent: Bool = false) -> some View {
         if #available(macOS 26.0, *) {
-            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass) }
+            // plain glass would pick up the window tint and look like a second primary button
+            if prominent { buttonStyle(.glassProminent) } else { buttonStyle(.glass).tint(.clear) }
         } else {
             if prominent { buttonStyle(.borderedProminent) } else { buttonStyle(.bordered) }
         }
@@ -92,93 +93,170 @@ struct CachedImage<Placeholder: View>: View {
 struct RecordDisc: View {
     var artwork: URL?
     var size: CGFloat
+    /// When set, a printed paper label with these lines replaces the artwork label.
+    var label: PaperLabel.Lines? = nil
 
     var body: some View {
         ZStack {
             Circle().fill(Theme.vinyl)
             // grooves
+            if label != nil {
+                // a few distinct bands over faint fine grooves, like a pressed LP
+                ForEach([0.93, 0.85, 0.77, 0.69, 0.61, 0.54] as [CGFloat], id: \.self) { f in
+                    Circle().stroke(Color.white.opacity(0.10), lineWidth: max(0.8, size * 0.003))
+                        .frame(width: size * f, height: size * f)
+                }
+            }
             ForEach(0..<Int(size / 9), id: \.self) { i in
                 Circle()
-                    .stroke(Color.white.opacity(i.isMultiple(of: 3) ? 0.07 : 0.035), lineWidth: 0.6)
+                    .stroke(Color.white.opacity(label != nil ? 0.025 : (i.isMultiple(of: 3) ? 0.07 : 0.035)), lineWidth: 0.6)
                     .padding(size * 0.03 + CGFloat(i) * 4.2)
             }
             .mask(Circle().padding(size * 0.03))
+            .drawingGroup()  // one layer to rotate, however many grooves
             // light catching the grooves
-            Circle().fill(AngularGradient(colors: [.clear, .white.opacity(0.16), .clear, .clear, .white.opacity(0.10), .clear],
+            Circle().fill(AngularGradient(colors: [.clear, .white.opacity(label != nil ? 0.08 : 0.16), .clear, .clear, .white.opacity(label != nil ? 0.05 : 0.10), .clear],
                                           center: .center))
                 .blendMode(.screen)
             // center label
-            CachedImage(url: artwork) {
-                LinearGradient(colors: [Theme.accent, Theme.accent.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+            if let label {
+                PaperLabel(lines: label, size: size * 0.46)
+            } else {
+                CachedImage(url: artwork) {
+                    LinearGradient(colors: [Theme.accent, Theme.accent.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                }
+                .frame(width: size * 0.36, height: size * 0.36)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(.black.opacity(0.4), lineWidth: 1))
+                Circle().fill(Color(white: 0.85)).frame(width: size * 0.025)  // spindle hole
             }
-            .frame(width: size * 0.36, height: size * 0.36)
-            .clipShape(Circle())
-            .overlay(Circle().stroke(.black.opacity(0.4), lineWidth: 1))
-            Circle().fill(Color(white: 0.85)).frame(width: size * 0.025)  // spindle hole
+            Circle().stroke(Color(white: label != nil ? 0.22 : 0.32), lineWidth: max(1, size * 0.004))  // rim
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
 
-/// A turntable: plinth, platter, spinning record and a tonearm that drops onto the record while running.
-struct Turntable: View {
-    var artwork: URL?
-    var playing: Bool
-    var size: CGFloat = 300
-    @State private var armDown = false
+/// A printed record label: album title above the spindle, artist below, small print around the edge.
+struct PaperLabel: View {
+    struct Lines { var title: String; var subtitle: String; var top: String; var bottom: String }
+    var lines: Lines
+    var size: CGFloat
 
     var body: some View {
-        let platter = size * 0.84
-        ZStack(alignment: .topLeading) {
-            // plinth
-            RoundedRectangle(cornerRadius: size * 0.07)
-                .fill(LinearGradient(colors: [Color(white: 0.20), Color(white: 0.11)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(RoundedRectangle(cornerRadius: size * 0.07).stroke(.white.opacity(0.08), lineWidth: 1))
-                .shadow(color: .black.opacity(0.45), radius: 24, y: 14)
-            // platter + record
-            ZStack {
-                Circle().fill(Color(white: 0.16)).overlay(Circle().stroke(Color(white: 0.28), lineWidth: 2))
-                TimelineView(.animation(paused: !playing)) { ctx in
-                    RecordDisc(artwork: artwork, size: platter * 0.96)
-                        // 33⅓ rpm = 200° per second
-                        .rotationEffect(.degrees(playing ? ctx.date.timeIntervalSinceReferenceDate * 200 : 0))
+        let ink = Color(white: 0.16)
+        ZStack {
+            Circle().fill(Color(red: 0.86, green: 0.89, blue: 0.91))
+            Circle().stroke(ink.opacity(0.18), lineWidth: 0.5).padding(size * 0.05)
+            Text(lines.top).font(.system(size: size * 0.042, weight: .semibold)).tracking(size * 0.008)
+                .foregroundStyle(ink.opacity(0.55)).offset(y: -size * 0.36)
+            Text(lines.title).font(.system(size: size * 0.1, weight: .bold)).foregroundStyle(ink)
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.55)
+                .frame(width: size * 0.74, height: size * 0.24, alignment: .bottom)
+                .offset(y: -size * 0.19)
+            Circle().fill(Color(white: 0.45)).frame(width: size * 0.05)  // spindle hole
+                .overlay(Circle().stroke(ink.opacity(0.4), lineWidth: 0.5))
+            Text(lines.subtitle).font(.system(size: size * 0.07, weight: .medium)).foregroundStyle(ink.opacity(0.8))
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(width: size * 0.7).offset(y: size * 0.13)
+            HStack(spacing: size * 0.012) {
+                HStack(spacing: size * 0.004) {  // barcode
+                    ForEach(Array([1, 2, 1, 1, 3, 1, 2, 1, 1, 2].enumerated()), id: \.offset) { _, w in
+                        Rectangle().fill(ink.opacity(0.6)).frame(width: size * 0.004 * CGFloat(w), height: size * 0.03)
+                    }
                 }
+                Text(lines.bottom).font(.system(size: size * 0.03, weight: .semibold, design: .monospaced)).foregroundStyle(ink.opacity(0.5))
             }
-            .frame(width: platter, height: platter)
-            .offset(x: size * 0.05, y: (size * 1.0 - platter) / 2)
-            // power light + speed
-            HStack(spacing: 6) {
-                Circle().fill(playing ? Color.green : Color(white: 0.3)).frame(width: 7, height: 7)
-                    .shadow(color: playing ? .green : .clear, radius: 4)
-                Text("33⅓").font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.5))
-            }
-            .offset(x: size * 0.06, y: size * 0.92)
-            Tonearm(length: size * 0.62)
-                .rotationEffect(.degrees(armDown ? 24 : 0), anchor: UnitPoint(x: 0.5, y: 0.06))
-                .offset(x: size * 0.86, y: size * 0.06)
+            .offset(y: size * 0.35)
         }
-        .frame(width: size * 1.05, height: size)
-        .onChange(of: playing, initial: true) { _, on in withAnimation(.spring(duration: 1.1, bounce: 0.15)) { armDown = on } }
+        .frame(width: size, height: size)
     }
 }
 
-struct Tonearm: View {
-    var length: CGFloat
+/// The deck's centerpiece: the album cover on the left, the record overlapping its right edge, and a slim
+/// tonearm at rest on the right that swings onto the record while a run is going.
+/// Positions are in units of the cover side.
+struct DeckRecord: View {
+    var artwork: URL?
+    var label: PaperLabel.Lines
+    var playing: Bool
+    var size: CGFloat  // cover side
+    @State private var armDown = false
+
+    static let widthRatio: CGFloat = 2.13   // total width ÷ cover side, for layout
+    static let heightRatio: CGFloat = 1
+
     var body: some View {
-        ZStack(alignment: .top) {
-            Circle().fill(Color(white: 0.32)).frame(width: length * 0.16)  // pivot base
-                .overlay(Circle().fill(Color(white: 0.55)).frame(width: length * 0.06))
-            Capsule().fill(LinearGradient(colors: [Color(white: 0.78), Color(white: 0.55)], startPoint: .leading, endPoint: .trailing))
-                .frame(width: length * 0.035, height: length * 0.9)
-                .offset(y: length * 0.05)
-            RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.25))  // headshell
-                .frame(width: length * 0.08, height: length * 0.14)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.accent).frame(height: 3) }
-                .offset(y: length * 0.9)
+        let u = size
+        let disc = u * 0.975
+        ZStack(alignment: .topLeading) {
+            CachedImage(url: artwork) {
+                ZStack {
+                    Rectangle().fill(Color(white: 0.18))
+                    Image(systemName: "music.note").font(.system(size: u * 0.14)).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: u, height: u)
+            .clipShape(RoundedRectangle(cornerRadius: u * 0.012))
+            .overlay(RoundedRectangle(cornerRadius: u * 0.012).stroke(.white.opacity(0.12), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.4), radius: u * 0.035, y: u * 0.015)
+            TimelineView(.animation(paused: !playing)) { ctx in
+                RecordDisc(artwork: nil, size: disc, label: label)
+                    // 33⅓ rpm = one turn every 1.8 s
+                    .rotationEffect(.degrees(playing ? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.8) * 200 : 0))
+            }
+            .frame(width: disc, height: disc)
+            .shadow(color: .black.opacity(0.5), radius: u * 0.03, x: -u * 0.01, y: u * 0.015)
+            .offset(x: u * 1.421 - disc / 2, y: u * 0.5 - disc / 2)
+            RoundedRectangle(cornerRadius: u * 0.1)  // recessed plate the tonearm is mounted in
+                .fill(.black.opacity(0.18))
+                .overlay(RoundedRectangle(cornerRadius: u * 0.1).stroke(.white.opacity(0.08), lineWidth: 1))
+                .frame(width: u * 0.2, height: u * 0.38)
+                .offset(x: u * 1.92, y: 0)
+            Tonearm(unit: u)
+                .rotationEffect(.degrees(armDown ? 18 : 0), anchor: Tonearm.pivot)
+                .offset(x: u * 1.92, y: 0)
         }
-        .frame(width: length * 0.16, height: length)
-        .shadow(color: .black.opacity(0.4), radius: 4, x: 2, y: 3)
+        .frame(width: u * Self.widthRatio, height: u * Self.heightRatio, alignment: .topLeading)
+        .onChange(of: playing, initial: true) { _, on in withAnimation(.spring(duration: 1.1, bounce: 0.15)) { armDown = on } }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Tonearm: a dark block pivot with a lighter cap, a white tube arm, a dark collar and an angled headshell.
+struct Tonearm: View {
+    var unit: CGFloat
+    static let width: CGFloat = 0.2, height: CGFloat = 0.86, axis: CGFloat = 0.1, pivotY: CGFloat = 0.09
+    static let pivot = UnitPoint(x: axis / width, y: pivotY / height)
+
+    var body: some View {
+        let u = unit, x = Self.axis * u, py = Self.pivotY * u
+        ZStack(alignment: .topLeading) {
+            Capsule()  // arm tube
+                .fill(LinearGradient(colors: [Color(white: 0.97), Color(white: 0.78)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: u * 0.02, height: u * 0.6)
+                .offset(x: x - u * 0.01, y: py)
+            RoundedRectangle(cornerRadius: u * 0.005).fill(Color(white: 0.22))  // collar
+                .frame(width: u * 0.028, height: u * 0.06)
+                .offset(x: x - u * 0.014, y: py + u * 0.58)
+            RoundedRectangle(cornerRadius: u * 0.008)  // headshell, toe angled outward
+                .fill(LinearGradient(colors: [Color(white: 0.34), Color(white: 0.2)], startPoint: .leading, endPoint: .trailing))
+                .frame(width: u * 0.05, height: u * 0.13)
+                .rotationEffect(.degrees(-20), anchor: .top)
+                .offset(x: x - u * 0.018, y: py + u * 0.63)
+            ZStack(alignment: .topLeading) {  // pivot block with a lighter cap
+                RoundedRectangle(cornerRadius: u * 0.012)
+                    .fill(LinearGradient(colors: [Color(white: 0.26), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: u * 0.11, height: u * 0.09)
+                RoundedRectangle(cornerRadius: u * 0.008)
+                    .fill(LinearGradient(colors: [Color(white: 0.42), Color(white: 0.3)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: u * 0.07, height: u * 0.045)
+                    .offset(x: u * 0.012, y: u * 0.01)
+            }
+            .offset(x: x - u * 0.055, y: py - u * 0.045)
+        }
+        .frame(width: Self.width * u, height: Self.height * u, alignment: .topLeading)
+        .shadow(color: .black.opacity(0.45), radius: u * 0.012, x: u * 0.008, y: u * 0.012)
         .accessibilityHidden(true)
     }
 }

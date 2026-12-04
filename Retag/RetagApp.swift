@@ -10,7 +10,7 @@ struct RetagApp: App {
         Window("Retag", id: "main") {
             ContentView()
                 .environmentObject(engine)
-                .frame(minWidth: 980, minHeight: 620)
+                .frame(minWidth: 720, minHeight: 500)
                 .onAppear { engine.applySettings() }
         }
         Settings {
