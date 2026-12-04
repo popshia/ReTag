@@ -17,6 +17,7 @@ enum Pref {
     static let hideDock = "hideDock"
     static let keepAwake = "keepAwake"
     static let sourceStore = "sourceStore"
+    static let ignoreCache = "ignoreCache"         // Run looks at every song in the sources, not only new ones
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
 
@@ -180,6 +181,9 @@ final class Engine: ObservableObject {
         let autoWrite = autoWrite ?? defaults.bool(forKey: Pref.autoWrite)
         task = Task { await run(mode, autoWrite: autoWrite, background: background, reason: reason) }
     }
+
+    /// The Run button: songs Retag hasn't checked yet, or every song in the sources when Ignore cache is on.
+    func runNow() { start(defaults.bool(forKey: Pref.ignoreCache) ? .full : .newOnly) }
 
     func stop() {
         stopping = true

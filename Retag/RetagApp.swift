@@ -35,8 +35,7 @@ struct MenuContent: View {
         if engine.running {
             Button("Stop") { engine.stop() }
         } else {
-            Button("Check new songs") { engine.start(.newOnly) }
-            Button("Full run") { engine.start(.full) }
+            Button("Run") { engine.runNow() }
         }
         Divider()
         Button("Open Retag") {

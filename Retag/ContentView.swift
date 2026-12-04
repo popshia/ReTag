@@ -51,6 +51,7 @@ struct OverviewView: View {
     @EnvironmentObject var engine: Engine
     @Binding var pane: Pane?
     @AppStorage(Pref.autoWrite) private var autoWrite = false
+    @AppStorage(Pref.ignoreCache) private var ignoreCache = false
     @AppStorage(Pref.watchLibrary) private var watchLibrary = false
     @AppStorage(Pref.scheduleOn) private var scheduleOn = false
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
@@ -162,17 +163,12 @@ struct OverviewView: View {
                 .glassButton().controlSize(.extraLarge).disabled(engine.stopping)
                 .keyboardShortcut(".", modifiers: .command)
             } else {
-                Button { engine.start(.newOnly) } label: {
-                    Label("Check new songs", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
+                Button { engine.runNow() } label: {
+                    Label("Run", systemImage: "play.fill").font(.headline).frame(maxWidth: .infinity)
                 }
                 .glassButton(prominent: true).controlSize(.extraLarge)
                 .keyboardShortcut("r", modifiers: .command)
-                .help("Only albums with songs Retag has not looked at yet (⌘R)")
-                Button { engine.start(.full) } label: {
-                    Label("Full run", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
-                }
-                .glassButton().controlSize(.large)
-                .help("Look at every album in your sources again")
+                .help(ignoreCache ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
             }
         }
     }
@@ -204,6 +200,11 @@ struct OverviewView: View {
                 }
             }
             .help("Check new songs in the background when the library changes or on a schedule")
+            Divider().padding(.leading, 44)
+            OptionRow(icon: "arrow.clockwise", title: "Ignore cache") {
+                Toggle("Ignore cache", isOn: $ignoreCache).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+            .help("Run checks every song in your sources again, not only songs Retag hasn't seen")
         }
         .glassPanel(cornerRadius: 14)
     }
@@ -339,7 +340,7 @@ struct AlbumListView: View {
                         Text(reviewMode ? "Changes that need a look land here after a run." : "Albums from the last run show up here.")
                     } actions: {
                         if filter == "default" {
-                            Button { engine.start(.newOnly) } label: { Label("Check new songs", systemImage: "play.fill") }
+                            Button { engine.runNow() } label: { Label("Run", systemImage: "play.fill") }
                                 .glassButton(prominent: true).disabled(engine.running)
                         }
                     }
