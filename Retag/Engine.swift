@@ -84,7 +84,8 @@ final class Engine: ObservableObject {
         review = load("review.json") ?? []
         results = load("results.json") ?? []
         lastRun = defaults.object(forKey: "lastRun") as? Date
-        lastSummary = defaults.string(forKey: "lastSummary") ?? ""
+        lastSummary = (defaults.string(forKey: "lastSummary") ?? "")  // older summaries ended with a review count that goes stale
+            .replacingOccurrences(of: #" · \d+ to review$"#, with: "", options: .regularExpression)
         loadHistory()
         applySettings()
     }
@@ -245,7 +246,7 @@ final class Engine: ObservableObject {
             finish(toWrite: [], background: background, reason: reason)
         } catch {
             self.error = error.localizedDescription
-            save(seen, "seen.json")
+            finish(toWrite: [], background: background, reason: reason)  // still records the run and saves what was checked
         }
     }
 
@@ -282,6 +283,7 @@ final class Engine: ObservableObject {
         let failed = Set(after.keys).subtracting(ok)
         for r in records where !r.changes.contains(where: { failed.contains($0.persistentID) }) {
             if let i = results.firstIndex(where: { $0.key == r.key }) { results[i].written = true }
+            else { var w = r; w.written = true; results.append(w) }  // from an earlier run: keep it listed under Written
             review.removeAll { $0.key == r.key }
         }
         save(review, "review.json")
@@ -305,8 +307,11 @@ final class Engine: ObservableObject {
             }
         }
         _ = await apply(after: after, before: before, albums: group.map(\.key.album))
-        results.removeAll { r in group.contains { $0.key == r.key } && r.key != keep.key }
+        let merged = { (r: AlbumRecord) in group.contains { $0.key == r.key } && r.key != keep.key }
+        results.removeAll(where: merged)
+        review.removeAll(where: merged)  // split copies from earlier runs are listed from Review too
         save(results, "results.json")
+        save(review, "review.json")
     }
 
     /// Backup, write, read back. Returns IDs whose values stuck.

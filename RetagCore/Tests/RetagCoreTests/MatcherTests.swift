@@ -46,6 +46,7 @@ final class MatcherTests: XCTestCase {
         XCTAssertEqual(Matcher.pickRegion(genre: "Alternative", jp: jp, tw: [])?.0, .jp)  // JP store only
         XCTAssertEqual(Matcher.pickRegion(genre: "Reggae", jp: [row(1, "紡", 1, "紡")], tw: [row(1, "Tumugu", 1, "Tumugu")])?.1, .scriptDiff)
         XCTAssertEqual(Matcher.pickRegion(genre: "Hip-Hop/Rap", jp: [row(1, "陪你失敗", 1, "X")], tw: [row(1, "陪你失敗", 1, "X")])?.1, .sameHan)
+        XCTAssertEqual(Matcher.pickRegion(genre: "Rock", jp: [row(1, "シルエット", 1, "TIME")], tw: [row(1, "シルエット", 1, "TIME")])?.0, .jp)
         XCTAssertNil(Matcher.pickRegion(genre: "Rock", jp: [row(1, "スウィート・ホーム・アラバマ", 1, "セカンド・ヘルピング")],
                                         tw: [row(1, "Sweet Home Alabama", 1, "Second Helping")]))  // katakana transliteration
         XCTAssertNil(Matcher.pickRegion(genre: "Pop", jp: [row(1, "元気", 1, "X")], tw: [row(1, "元氣", 1, "X")]))

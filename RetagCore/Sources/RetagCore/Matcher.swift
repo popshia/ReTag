@@ -67,7 +67,7 @@ public enum Matcher {
             return found ? (jp.isEmpty ? .tw : .jp, .singleStore) : nil
         }
         let twById = Dictionary(tw.compactMap { r in r.trackId.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
-        var jpOnly = 0, twOnly = 0, same = 0, differ = 0
+        var jpOnly = 0, twOnly = 0, same = 0, differ = 0, sameKana = false
         for j in jp {
             guard let id = j.trackId, let w = twById[id] else { continue }
             for f in fields {
@@ -78,13 +78,13 @@ public enum Matcher {
                 } else if tb && !ja {
                     twOnly += 1
                 } else if ja && tb {
-                    if a == b { same += 1 } else { differ += 1 }
+                    if a == b { same += 1; sameKana = sameKana || has(a, kana) } else { differ += 1 }
                 }
             }
         }
         if jpOnly > 0 && twOnly == 0 { return (.jp, .scriptDiff) }
         if twOnly > 0 && jpOnly == 0 { return (.tw, .scriptDiff) }
-        if same > 0 && jpOnly + twOnly + differ == 0 { return (.tw, .sameHan) }  // both stores agree
+        if same > 0 && jpOnly + twOnly + differ == 0 { return (sameKana ? .jp : .tw, .sameHan) }  // both stores agree; kana means Japanese
         return nil
     }
 

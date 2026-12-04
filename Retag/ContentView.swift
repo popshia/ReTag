@@ -14,7 +14,7 @@ enum AlbumFilter: String, CaseIterable {
         case .jp: "Japanese"
         case .tw: "Taiwanese"
         case .written: "Written"
-        case .fine: "Already fine"
+        case .fine: "No change"
         case .notFound: "Not found"
         case .all: "All"
         }
@@ -27,7 +27,7 @@ enum AlbumFilter: String, CaseIterable {
         case .jp: "Albums getting their names back from the Japanese store"
         case .tw: "Albums getting their names back from the Taiwanese store"
         case .written: "Albums whose new names were written to Music"
-        case .fine: "Albums whose names are already right"
+        case .fine: "Albums that keep their names: already right, not Japanese or Taiwanese, or in a language turned off in Sources"
         case .notFound: "Albums Retag couldn't find in the Apple Music catalog"
         case .all: "Every album from the last run, plus albums from earlier runs still waiting for review"
         }
@@ -39,7 +39,7 @@ enum AlbumFilter: String, CaseIterable {
         case .jp: r.region == .jp && !r.changes.isEmpty
         case .tw: r.region == .tw && !r.changes.isEmpty
         case .written: r.written
-        case .fine: r.status == .noChange || r.status == .notJPTW
+        case .fine: r.status == .noChange || r.status == .notJPTW || r.status == .disabledRegion
         case .notFound: r.status == .notFound
         case .all: true
         }
@@ -57,7 +57,7 @@ struct ContentView: View {
                 Label("Deck", systemImage: "opticaldisc").tag(Pane.overview)
                 Section("Library") {
                     Label("Albums", systemImage: "square.stack").badge(engine.review.count).tag(Pane.albums)
-                    Label("Split albums", systemImage: "square.split.2x1").badge(Planner.splitAlbums(engine.results).count).tag(Pane.splits)
+                    Label("Split albums", systemImage: "square.split.2x1").badge(Planner.splitAlbums(engine.albums).count).tag(Pane.splits)
                     Label("History", systemImage: "clock.arrow.circlepath").tag(Pane.history)
                 }
             }
@@ -577,7 +577,7 @@ struct SplitsView: View {
     @EnvironmentObject var engine: Engine
     @AppStorage("lastPane") private var lastPane = Pane.overview
     var body: some View {
-        let groups = Planner.splitAlbums(engine.results)
+        let groups = Planner.splitAlbums(engine.albums)
         Group {
             if groups.isEmpty {
                 ContentUnavailableView {
