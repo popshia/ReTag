@@ -640,6 +640,17 @@ final class Engine: ObservableObject {
         save(kept, "kept.json")
     }
 
+    /// Undoes "Keep current names": the albums go back to To review with the names they were suggested.
+    func forgetKept(_ records: [AlbumRecord]) {
+        let keys = Set(records.map(\.key))
+        let back = kept.filter { keys.contains($0.key) && !$0.written && !$0.changes.isEmpty }
+        kept.removeAll { keys.contains($0.key) }
+        review.removeAll { keys.contains($0.key) }
+        review += back
+        save(review, "review.json")
+        save(kept, "kept.json")
+    }
+
     /// A text report for whoever helps debug Retag: versions, settings, what's saved, split albums with every
     /// character of their names spelled out, and the recent log.
     func debugReport() async -> String {

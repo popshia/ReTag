@@ -69,6 +69,22 @@
         }
       }
     },
+    "%@ · ^[%lld track](inflect: true)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · ^[%2$lld track](inflect: true)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld 首歌曲"
+          }
+        }
+      }
+    },
     "%@. Click to see them in Albums.": {
       "localizations": {
         "zh-Hant": {
@@ -415,6 +431,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "有新名稱、等你決定寫入或保留目前名稱的專輯"
+          }
+        }
+      }
+    },
+    "Albums you chose Keep current names for. Forgetting one puts it back in To review.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你選擇「保留目前名稱」的專輯。忘記後會回到待確認。"
           }
         }
       }
@@ -1119,6 +1145,16 @@
         }
       }
     },
+    "Forget All": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部忘記"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "zh-Hant": {
@@ -1369,6 +1405,16 @@
         }
       }
     },
+    "Kept names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留的名稱"
+          }
+        }
+      }
+    },
     "LAST CHECKED": {
       "localizations": {
         "zh-Hant": {
@@ -1581,6 +1627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "這裡沒有專輯"
+          }
+        }
+      }
+    },
+    "No albums kept.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有保留的專輯。"
           }
         }
       }

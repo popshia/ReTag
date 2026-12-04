@@ -414,6 +414,36 @@ struct AdvancedSettings: View {
             } footer: {
                 if let done { Text(done).foregroundStyle(.secondary) }
             }
+            Section {
+                if engine.kept.isEmpty {
+                    Text("No albums kept.").foregroundStyle(.secondary)
+                } else {
+                    ForEach(engine.kept) { r in
+                        HStack(spacing: 10) {
+                            Sleeve(artwork: r.artworkURL(size: 80), size: 32)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(r.key.album).lineLimit(1)
+                                Text("\(r.displayArtist) · ^[\(r.changes.count) track](inflect: true)")
+                                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            Button("Forget") { engine.forgetKept([r]) }.disabled(engine.busy)
+                        }
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("Kept names")
+                    Spacer()
+                    if engine.kept.count > 1 {
+                        Button("Forget All") { engine.forgetKept(engine.kept) }
+                            .controlSize(.small).disabled(engine.busy)
+                    }
+                }
+            } footer: {
+                Text("Albums you chose Keep current names for. Forgetting one puts it back in To review.")
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }
