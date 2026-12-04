@@ -495,8 +495,8 @@ struct OverviewView: View {
 
     var stats: some View {
         HStack(spacing: 0) {
-            chip(.review, "To review", tint: .orange)
-            chip(.written, "Written", tint: .green)
+            chip(.review, "Pending review", tint: .orange)
+            chip(.written, "Auto written", tint: .green)
         }
         .padding(4)
         .glassPanel(cornerRadius: 14)

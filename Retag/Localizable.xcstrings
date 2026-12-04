@@ -595,6 +595,16 @@
         }
       }
     },
+    "Auto written": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已自動寫入"
+          }
+        }
+      }
+    },
     "Automation": {
       "localizations": {
         "zh-Hant": {
@@ -1897,6 +1907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "部分"
+          }
+        }
+      }
+    },
+    "Pending review": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待確認"
           }
         }
       }
