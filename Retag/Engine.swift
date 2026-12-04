@@ -437,8 +437,10 @@ final class Engine: ObservableObject {
                 let recs = try await planner.resolve(batch) { key, artwork in
                     await MainActor.run {
                         self.phase = String(localized: "Checking \(key.album)")
+                        // the Deck's record moves on once the album's cover is known, so its label and cover match
+                        guard let artwork else { return }
                         var cur = AlbumRecord(key: key, displayArtist: key.albumArtist, status: .notFound)
-                        cur.artwork = artwork ?? self.current?.artwork  // keep the last label until the new one is known
+                        cur.artwork = artwork
                         self.current = cur
                     }
                 }

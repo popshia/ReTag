@@ -343,8 +343,19 @@ struct OverviewView: View {
     }
 
     func hero(_ disc: CGFloat) -> some View {
-        DeckRecord(artwork: shown?.artworkURL(size: 800), label: label, playing: engine.busy, size: disc)
+        let next = OnDeck(artwork: shown?.artworkURL(size: 800), label: label)
+        return DeckRecord(artwork: (onDeck ?? next).artwork, label: (onDeck ?? next).label, playing: engine.busy, size: disc)
+            // the label changes with the cover: only once the new cover has loaded
+            .task(id: next) {
+                if let url = next.artwork { _ = await ImageCache.load(url) }
+                guard !Task.isCancelled else { return }
+                onDeck = next
+            }
     }
+
+    /// What the record shows: a cover and the label that goes with it.
+    struct OnDeck: Equatable { var artwork: URL?; var label: PaperLabel.Lines }
+    @State private var onDeck: OnDeck?
 
     var label: PaperLabel.Lines {
         guard let r = shown else { return .init(title: "ReTag", subtitle: String(localized: "Every song, in its own words"), top: "RETAG RECORDS", bottom: "33⅓ RPM") }

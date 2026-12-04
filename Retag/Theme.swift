@@ -166,6 +166,14 @@ extension View {
 @MainActor
 final class ImageCache {
     static let shared = NSCache<NSURL, NSImage>()
+
+    /// The image at this URL, from the cache or downloaded into it.
+    @MainActor static func load(_ url: URL) async -> NSImage? {
+        if let hit = shared.object(forKey: url as NSURL) { return hit }
+        guard let (data, _) = try? await URLSession.shared.data(from: url), let img = NSImage(data: data) else { return nil }
+        shared.setObject(img, forKey: url as NSURL)
+        return img
+    }
 }
 
 struct CachedImage<Placeholder: View>: View {
@@ -178,11 +186,8 @@ struct CachedImage<Placeholder: View>: View {
             if let image { Image(nsImage: image).resizable().scaledToFill() } else { placeholder() }
         }
         .task(id: url) {
-            guard let url else { return }
-            if let hit = ImageCache.shared.object(forKey: url as NSURL) { image = hit; return }
-            guard let (data, _) = try? await URLSession.shared.data(from: url), let img = NSImage(data: data) else { return }
-            ImageCache.shared.setObject(img, forKey: url as NSURL)
-            image = img
+            guard let url else { image = nil; return }
+            if let img = await ImageCache.load(url) { image = img }
         }
     }
 }
@@ -239,7 +244,7 @@ struct RecordDisc: View {
 
 /// A printed record label: album title above the spindle, artist below, small print around the edge.
 struct PaperLabel: View {
-    struct Lines { var title: String; var subtitle: String; var top: String; var bottom: String }
+    struct Lines: Equatable { var title: String; var subtitle: String; var top: String; var bottom: String }
     var lines: Lines
     var size: CGFloat
 
