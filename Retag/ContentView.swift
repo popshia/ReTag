@@ -6,7 +6,7 @@ enum Pane: String, Hashable { case overview, albums, splits, history }
 
 /// The Albums page's filters. The Deck's stat chips count with the same rules, so each number matches its list.
 enum AlbumFilter: String, CaseIterable {
-    case review, jp, tw, written, fine, notFound, all
+    case review, jp, tw, written, fine, notFound, kept, all
     static let key = "albumsFilter"
 
     var label: String {
@@ -17,6 +17,7 @@ enum AlbumFilter: String, CaseIterable {
         case .written: String(localized: "Written")
         case .fine: String(localized: "No change")
         case .notFound: String(localized: "Not found")
+        case .kept: String(localized: "Kept")
         case .all: String(localized: "All")
         }
     }
@@ -28,19 +29,21 @@ enum AlbumFilter: String, CaseIterable {
         case .jp: String(localized: "Japanese albums getting their original names back")
         case .tw: String(localized: "Taiwanese albums getting their original names back")
         case .written: String(localized: "Albums whose new names were written to Music")
-        case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, or in a language turned off in Sources")
+        case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, not sold in the store the names come from, or in a language turned off in Sources")
         case .notFound: String(localized: "Albums Retag couldn't find in the Apple Music catalog")
-        case .all: String(localized: "Every album from the last run, plus albums from earlier runs still waiting for review")
+        case .kept: String(localized: "Albums you chose to keep the current names for. You can still write them.")
+        case .all: String(localized: "Every album from the last run, plus albums from earlier runs still waiting for review or kept")
         }
     }
 
-    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>) -> Bool {
+    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>, kept: Set<AlbumKey> = []) -> Bool {
         switch self {
         case .review: inReview.contains(r.key)
+        case .kept: kept.contains(r.key)
         case .jp: r.region == .jp && !r.changes.isEmpty
         case .tw: r.region == .tw && !r.changes.isEmpty
         case .written: r.written
-        case .fine: r.status == .noChange || r.status == .notJPTW || r.status == .disabledRegion
+        case .fine: [.noChange, .notJPTW, .disabledRegion, .notInStore].contains(r.status)
         case .notFound: r.status == .notFound
         case .all: true
         }
@@ -209,6 +212,7 @@ extension AlbumStatus {
         case .notJPTW: String(localized: "Not JP/TW")
         case .notFound: String(localized: "Not found")
         case .disabledRegion: String(localized: "Region off")
+        case .notInStore: String(localized: "Not in store")
         }
     }
 }
@@ -288,8 +292,8 @@ struct OverviewView: View {
 
     var status: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(engine.running ? (engine.stopping ? "STOPPING" : "CHECKING") : "READY")
-                .font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(engine.running ? Theme.accent : .secondary)
+            Text(engine.running ? (engine.stopping ? "STOPPING" : "CHECKING") : engine.writing ? "WRITING" : engine.lastStopped ? "STOPPED" : "READY")
+                .font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(engine.busy ? Theme.accent : .secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text("\(engine.done)").font(.system(size: 40, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
@@ -305,7 +309,9 @@ struct OverviewView: View {
                 }
             }
             .frame(height: 5)
-            Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            TimelineView(.periodic(from: .now, by: 30)) { _ in  // keeps "Last run 5 minutes ago" current
+                Text(subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(engine.running ? "Checking" : "Ready")
@@ -320,7 +326,11 @@ struct OverviewView: View {
             let f = DateComponentsFormatter(); f.unitsStyle = .abbreviated; f.allowedUnits = [.hour, .minute]
             return now + String(localized: "About \(f.string(from: max(left, 60)) ?? "") left")
         }
-        if let last = engine.lastRun { return String(localized: "Last run \(last.formatted(.relative(presentation: .named))) · \(engine.lastSummary)") }
+        if let last = engine.lastRun {
+            let when = last.formatted(.relative(presentation: .named))
+            return engine.lastStopped ? String(localized: "Stopped \(when) · \(engine.lastSummary)")
+                                      : String(localized: "Last run \(when) · \(engine.lastSummary)")
+        }
         return String(localized: "Japanese and Taiwanese songs get their titles, artists and albums back in their own language.")
     }
 
@@ -338,7 +348,11 @@ struct OverviewView: View {
                 }
                 .glassButton(prominent: true).controlSize(.extraLarge).disabled(engine.writing)
                 .keyboardShortcut("r", modifiers: .command)
-                .help(ignoreCache ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
+                .help(ignoreCache || engine.recheck ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
+                if engine.recheck && !ignoreCache {
+                    Label("Languages or name source changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption).foregroundStyle(.orange).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                }
                 Text("Or drag songs or albums from Music onto this window")
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
@@ -356,8 +370,20 @@ struct OverviewView: View {
             }
             .help("Auto write writes complete albums with clear evidence; everything else waits in Albums → To review")
             Divider().padding(.leading, 44)
-            Button { showSources.toggle() } label: { OptionRow(icon: "music.note.list", title: "Sources") { disclosure(sourcesText) } }
-                .buttonStyle(.plain).help("Choose languages, playlists and folders")
+            Button { showSources.toggle() } label: {
+                OptionRow(icon: "music.note.list", title: "Sources") {
+                    HStack(spacing: 6) {
+                        if !wholeLibrary && !engine.missingSources.isEmpty {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        }
+                        disclosure(sourcesText)
+                    }
+                }
+            }
+                .buttonStyle(.plain)
+                .help(!wholeLibrary && !engine.missingSources.isEmpty
+                      ? String(localized: "Music has no playlist named \(engine.missingSources.formatted(.list(type: .and))). Choose your sources again.")
+                      : String(localized: "Choose languages, playlists and folders"))
                 .popover(isPresented: $showSources, arrowEdge: .leading) {
                     SourcesPanel().environmentObject(engine).frame(width: 420, height: 540)
                 }
@@ -415,9 +441,10 @@ struct OverviewView: View {
 
     var stats: some View {
         HStack(spacing: 0) {
+            let hidden = AlbumOrigin.set(hiddenOrigins)
             chip(.all, "Albums")
-            chip(.jp, "Japanese", tint: Theme.jp)
-            chip(.tw, "Taiwanese", tint: Theme.tw)
+            if !hidden.contains(.jp) { chip(.jp, "Japanese", tint: Theme.jp) }
+            if !hidden.contains(.tw) { chip(.tw, "Taiwanese", tint: Theme.tw) }
             chip(.written, "Written", tint: .green)
             chip(.review, "To review", tint: .orange)
         }
@@ -485,8 +512,8 @@ struct AlbumListView: View {
     var inReview: Set<AlbumKey> { Set(engine.review.map(\.key)) }
 
     var shown: [AlbumRecord] {
-        let inReview = inReview
-        let byFilter = records.filter { filter.matches($0, inReview: inReview) }
+        let inReview = inReview, kept = Set(engine.kept.map(\.key))
+        let byFilter = records.filter { filter.matches($0, inReview: inReview, kept: kept) }
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return byFilter }
         return byFilter.filter { r in
@@ -495,7 +522,7 @@ struct AlbumListView: View {
         }
     }
     var selectable: [AlbumRecord] { shown.filter { !$0.changes.isEmpty && !$0.written } }
-    var writable: [AlbumRecord] { records.filter { selection.contains($0.key) && !$0.changes.isEmpty && !$0.written } }
+    var writable: [AlbumRecord] { selectable.filter { selection.contains($0.key) } }  // only what's on screen
     var trackCount: Int { writable.reduce(0) { $0 + $1.changes.count } }
     var allSelected: Bool { !selectable.isEmpty && selectable.allSatisfy { selection.contains($0.key) } }
 
@@ -508,9 +535,11 @@ struct AlbumListView: View {
                     ContentUnavailableView.search(text: query)
                 } else {
                     ContentUnavailableView {
-                        Label(filter == .review ? "Nothing to review" : "No albums here", systemImage: "opticaldisc")
+                        Label(filter == .review ? "Nothing to review" : filter == .kept ? "Nothing kept" : "No albums here", systemImage: "opticaldisc")
                     } description: {
-                        Text(filter == .review ? "Changes that need a look land here after a run." : "Albums from the last run show up here.")
+                        Text(filter == .review ? "Changes that need a look land here after a run."
+                             : filter == .kept ? "Albums you keep the current names for land here, so you can still write them later."
+                             : "Albums from the last run show up here.")
                     } actions: {
                         if filter == .review || filter == .all {
                             Button { engine.runNow() } label: { Label("Run", systemImage: "play.fill") }
@@ -563,7 +592,15 @@ struct AlbumListView: View {
         } message: {
             Text("A backup is saved first. You can restore it from History.")
         }
-        .onChange(of: filter) { selection = selection.filter { k in shown.contains { $0.key == k } } }
+        .onChange(of: filter) { pruneSelection() }
+        .onChange(of: query) { pruneSelection() }
+        .onChange(of: hiddenOrigins) { pruneSelection() }
+    }
+
+    /// Only albums on screen stay selected, so Write never touches one you can't see.
+    func pruneSelection() {
+        let keys = Set(shown.map(\.key))
+        selection = selection.filter(keys.contains)
     }
 
     var filterPicker: some View {
@@ -582,7 +619,7 @@ struct AlbumListView: View {
             }
             Spacer(minLength: 8)
             ViewThatFits(in: .horizontal) {  // the count gives way first in narrow windows
-                Text(selection.isEmpty ? "\(shown.count) albums" : "\(writable.count) of \(shown.count) selected")
+                Text(selection.isEmpty ? "^[\(shown.count) album](inflect: true)" : "\(writable.count) of \(shown.count) selected")
                     .font(.callout).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
                     .help(hiddenCount > 0 ? String(localized: "\(hiddenCount) more hidden in Settings → Advanced") : "")
                 Color.clear.frame(width: 0, height: 0)
@@ -591,7 +628,6 @@ struct AlbumListView: View {
                 selection = allSelected ? [] : Set(selectable.map(\.key))
             }
             .glassButton().disabled(selectable.isEmpty).fixedSize()
-            .keyboardShortcut("a", modifiers: .command)
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
         .frame(maxWidth: 1000)
@@ -734,8 +770,9 @@ struct SplitsView: View {
                                     HStack(spacing: 12) {
                                         Sleeve(artwork: r.artworkURL(size: 120), size: 40)
                                         VStack(alignment: .leading) {
-                                            Text(r.key.album)
-                                            Text("\(r.displayArtist) · \(r.memberIDs.count) tracks").font(.caption).foregroundStyle(.secondary)
+                                            Text(Self.visible(r.key.album))
+                                            Text(Self.albumArtist(r) + " · " + String(AttributedString(localized: "^[\(r.memberIDs.count) track](inflect: true)").characters))
+                                                .font(.caption).foregroundStyle(.secondary)
                                         }
                                         Spacer()
                                         Button("Use this name for all") { Task { await engine.merge(group, keep: r) } }
@@ -754,6 +791,20 @@ struct SplitsView: View {
             }
         }
         .navigationTitle("Split albums")
+    }
+
+    /// Names that look the same can differ by spaces at either end: show those spaces.
+    static func visible(_ s: String) -> String {
+        let core = s.trimmingCharacters(in: .whitespaces)
+        guard core != s, let start = s.range(of: core) else { return s }
+        let mark = { (part: Substring) in String(repeating: "␣", count: part.count) }
+        return mark(s[..<start.lowerBound]) + core + mark(s[start.upperBound...])
+    }
+
+    /// The album artist is half of what makes Music see an album, so it's shown even when empty.
+    static func albumArtist(_ r: AlbumRecord) -> String {
+        r.key.albumArtist.isEmpty ? String(localized: "No album artist (\(r.displayArtist))")
+                                  : String(localized: "Album artist: \(visible(r.key.albumArtist))")
     }
 }
 

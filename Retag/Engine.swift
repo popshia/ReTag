@@ -24,6 +24,7 @@ enum Pref {
     static let checkUpdates = "checkUpdates"
     static let notify = "notifyBackground"
     static let hiddenOrigins = "hiddenOrigins"     // AlbumOrigin raw values, comma-separated: left out of lists and counts
+    static let recheck = "recheckAll"              // languages or name source changed: the next Run checks every song again
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
 
@@ -78,10 +79,14 @@ final class Engine: ObservableObject {
     @Published var history: [Backup] = []
     @Published var lastRun: Date?
     @Published var lastCounts: [Int] = []  // albums checked, with changes, songs written; formatted when shown so it follows the language
+    @Published var lastStopped = false             // the last run was stopped before the end
+    @Published var kept: [AlbumRecord] = []        // "Keep current names": not suggested again, but can still be written
+    @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
+    @Published var recheck = false                 // settings changed since songs were checked: Run looks at every song
 
     var lastSummary: String {
         guard lastCounts.count == 3 else { return "" }
-        return String(localized: "\(lastCounts[0]) albums checked · \(lastCounts[1]) with changes · \(lastCounts[2]) songs written")
+        return String(AttributedString(localized: "^[\(lastCounts[0]) album](inflect: true) checked · \(lastCounts[1]) with changes · ^[\(lastCounts[2]) song](inflect: true) written").characters)
     }
 
     private var task: Task<Void, Never>?
@@ -90,6 +95,7 @@ final class Engine: ObservableObject {
     private var schedule: Timer?
     private var watcher: FSEventStreamRef?
     private var lastWatchRun = Date.distantPast
+    private var rules = ""
     private let defaults = UserDefaults.standard
 
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Retag")
@@ -102,6 +108,9 @@ final class Engine: ObservableObject {
         seen = load("seen.json") ?? []
         review = load("review.json") ?? []
         results = load("results.json") ?? []
+        kept = load("kept.json") ?? []
+        lastStopped = defaults.bool(forKey: "lastStopped")
+        recheck = defaults.bool(forKey: Pref.recheck)
         lastRun = defaults.object(forKey: "lastRun") as? Date
         lastCounts = defaults.array(forKey: "lastCounts") as? [Int]
             // builds before 2.1 saved an English sentence; keep its numbers
@@ -111,7 +120,23 @@ final class Engine: ObservableObject {
         if defaults.object(forKey: Pref.onboarded) == nil, lastRun != nil || !review.isEmpty || !results.isEmpty || !history.isEmpty {
             defaults.set(true, forKey: Pref.onboarded)
         }
+        rules = currentRules
+        NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rulesMayHaveChanged() }
+        }
         applySettings()
+    }
+
+    /// What decides an album's new names. Songs already checked under other rules need another look.
+    private var currentRules: String {
+        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.string(forKey: Pref.names) ?? "")"
+    }
+
+    private func rulesMayHaveChanged() {
+        guard currentRules != rules else { return }
+        rules = currentRules
+        recheck = true
+        defaults.set(true, forKey: Pref.recheck)
     }
 
     // MARK: persistence
@@ -164,7 +189,10 @@ final class Engine: ObservableObject {
     /// look at songs never seen before, which makes most wake-ups a cheap no-op).
     private func startWatching() {
         guard watcher == nil else { return }
-        let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music/Music/Music Library.musiclibrary").path
+        // Music keeps the library's location in its library agent's settings; the default is ~/Music/Music
+        let path = (CFPreferencesCopyAppValue("library-url" as CFString, "com.apple.AMPLibraryAgent" as CFString) as? String)
+            .flatMap(URL.init(string:))?.path
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music/Music/Music Library.musiclibrary").path
         var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
         let cb: FSEventStreamCallback = { _, info, _, _, _, _ in
             guard let info else { return }
@@ -194,7 +222,12 @@ final class Engine: ObservableObject {
 
     func backgroundRun(reason: String) {
         guard !busy else { return }
-        start(.newOnly, autoWrite: defaults.bool(forKey: Pref.backgroundAutoWrite), background: true, reason: reason)
+        Task {
+            // Music also saves its library for play counts: read only the IDs first and stop if no song is new
+            let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
+            if let ids = try? await MusicBridge.ids(wholeLibrary ? nil : sources), ids.allSatisfy(seen.contains) { return }
+            start(.newOnly, autoWrite: defaults.bool(forKey: Pref.backgroundAutoWrite), background: true, reason: reason)
+        }
     }
 
     // MARK: runs
@@ -208,7 +241,7 @@ final class Engine: ObservableObject {
     }
 
     /// The Run button: songs Retag hasn't checked yet, or every song in the sources when Ignore cache is on.
-    func runNow() { start(defaults.bool(forKey: Pref.ignoreCache) ? .full : .newOnly) }
+    func runNow() { start(defaults.bool(forKey: Pref.ignoreCache) || recheck ? .full : .newOnly) }
 
     /// Songs or albums dragged from Music onto the window. The drag only carries Music's own IDs, but Music
     /// selects what you drag, so the selection says which songs they are.
@@ -230,7 +263,11 @@ final class Engine: ObservableObject {
 
     /// Shows the error; missing Music access also gets the alert's Open System Settings button.
     private func report(_ error: Error) {
-        self.error = error.localizedDescription
+        self.error = switch (error as? URLError)?.code {
+        case nil: error.localizedDescription
+        case .notConnectedToInternet?, .networkConnectionLost?: String(localized: "Retag can't reach Apple's store. Check the internet connection and try again.")
+        default: String(localized: "Apple's store didn't answer. It limits how often apps can search, so try again in a few minutes.")
+        }
         accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
     }
 
@@ -242,6 +279,9 @@ final class Engine: ObservableObject {
     private func run(_ mode: Mode, autoWrite: Bool, background: Bool, reason: String?) async {
         running = true; stopping = false; error = nil; done = 0; total = 0; current = nil
         startedAt = Date()
+        lastStopped = false
+        defaults.set(false, forKey: "lastStopped")
+        var toWrite: [AlbumRecord] = []  // confident albums, written at the end; kept for review if the run doesn't get there
         let activity = defaults.bool(forKey: Pref.keepAwake)
             ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Retag run") : nil
         defer {
@@ -260,10 +300,19 @@ final class Engine: ObservableObject {
                     error = String(localized: "The songs you dragged aren't in your library. Add them to your library in Music first.")
                     return  // nothing checked: the last run's results stay
                 }
+            } else if wholeLibrary {
+                source = library
+                missingSources = []
             } else {
-                source = wholeLibrary ? library : try await MusicBridge.tracks(sources)
+                let read = try await MusicBridge.read(sources)
+                source = read.tracks
+                missingSources = read.missing
+                if !sources.isEmpty && read.missing.count == sources.count {
+                    error = String(localized: "Music has none of your sources any more. They may have been renamed or deleted: choose them again under Sources.")
+                    return
+                }
             }
-            if mode != .newOnly || !background { results = [] }
+            if mode == .full || (mode == .newOnly && !background) { results = [] }  // a drop or background check adds to the list
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
@@ -275,7 +324,6 @@ final class Engine: ObservableObject {
                                   names: NameSource(rawValue: defaults.string(forKey: Pref.names) ?? "") ?? .taiwan)
             defer { defaults.set(planner.lookupStores.first, forKey: Pref.sourceStore) }  // next run tries it first
 
-            var toWrite: [AlbumRecord] = []
             for start in stride(from: 0, to: groups.count, by: 10) {
                 try Task.checkCancellation()
                 let batch = Array(groups[start..<min(start + 10, groups.count)])
@@ -292,6 +340,9 @@ final class Engine: ObservableObject {
                     results.append(rec)
                     if !rec.changes.isEmpty {
                         if autoWrite && rec.isConfident { toWrite.append(rec) } else { addToReview(rec) }
+                    } else if rec.status != .notFound {  // nothing to change any more: drop old suggestions
+                        review.removeAll { $0.key == rec.key }
+                        kept.removeAll { $0.key == rec.key }
                     }
                     seen.formUnion(g.members.map(\.persistentID))
                     done += 1
@@ -300,12 +351,16 @@ final class Engine: ObservableObject {
                 save(results, "results.json")
             }
             seen.formUnion(source.map(\.persistentID))  // songs without an album are not revisited either
+            if mode == .full && recheck { recheck = false; defaults.set(false, forKey: Pref.recheck) }
             finish(toWrite: toWrite, background: background, reason: reason)
         } catch is CancellationError {
-            phase = String(localized: "Stopped")
+            lastStopped = true
+            defaults.set(true, forKey: "lastStopped")
+            toWrite.forEach(addToReview)  // their songs count as checked, so they'd never come back otherwise
             finish(toWrite: [], background: background, reason: reason)
         } catch {
             report(error)
+            toWrite.forEach(addToReview)
             finish(toWrite: [], background: background, reason: reason)  // still records the run and saves what was checked
         }
     }
@@ -326,6 +381,12 @@ final class Engine: ObservableObject {
     }
 
     private func addToReview(_ rec: AlbumRecord) {
+        if let i = kept.firstIndex(where: { $0.key == rec.key }) {
+            // kept by you: stays kept unless the suggestion itself changed
+            if kept[i].changes.map(\.after) == rec.changes.map(\.after) { kept[i] = rec; save(kept, "kept.json"); return }
+            kept.remove(at: i)
+            save(kept, "kept.json")
+        }
         review.removeAll { $0.key == rec.key }
         review.append(rec)
         save(review, "review.json")
@@ -343,12 +404,18 @@ final class Engine: ObservableObject {
         defer { writing = false }
         let ok = await apply(after: after, before: before, albums: records.map(\.key.album))
         let failed = Set(after.keys).subtracting(ok)
-        for r in records where !r.changes.contains(where: { failed.contains($0.persistentID) }) {
+        for r in records {
+            if r.changes.contains(where: { failed.contains($0.persistentID) }) {
+                if !review.contains(where: { $0.key == r.key }) { addToReview(r) }  // an auto-write that didn't stick
+                continue
+            }
             if let i = results.firstIndex(where: { $0.key == r.key }) { results[i].written = true }
             else { var w = r; w.written = true; results.append(w) }  // from an earlier run: keep it listed under Written
             review.removeAll { $0.key == r.key }
+            kept.removeAll { $0.key == r.key }
         }
         save(review, "review.json")
+        save(kept, "kept.json")
         save(results, "results.json")
         if !failed.isEmpty && error == nil { error = String(localized: "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split.") }
         return ok.count
@@ -418,13 +485,19 @@ final class Engine: ObservableObject {
 
     /// What the Albums page lists: the last run, plus albums from earlier runs still waiting in Review.
     var albums: [AlbumRecord] {
-        let fromRun = Set(results.map(\.key))
-        return results + review.filter { !fromRun.contains($0.key) }
+        var listed = Set(results.map(\.key))
+        let waiting = review.filter { listed.insert($0.key).inserted }
+        return results + waiting + kept.filter { listed.insert($0.key).inserted }
     }
 
+    /// "Keep current names": out of To review, listed under Kept, where they can still be written.
     func dismissFromReview(_ records: [AlbumRecord]) {
-        review.removeAll { r in records.contains { $0.key == r.key } }
+        let keys = Set(records.map(\.key))
+        kept.removeAll { keys.contains($0.key) }
+        kept += review.filter { keys.contains($0.key) }
+        review.removeAll { keys.contains($0.key) }
         save(review, "review.json")
+        save(kept, "kept.json")
     }
 
     func forgetSeen() {

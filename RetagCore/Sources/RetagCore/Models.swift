@@ -95,6 +95,7 @@ public struct TrackChange: Codable, Hashable, Sendable {
 
 public enum AlbumStatus: String, Codable, Sendable {
     case change, partial, noChange, notJPTW, notFound, disabledRegion
+    case notInStore  // Japanese or Taiwanese, but the store its names come from doesn't sell it
 }
 
 /// The outcome of resolving one local album.

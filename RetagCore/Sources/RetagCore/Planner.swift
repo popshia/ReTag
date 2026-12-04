@@ -92,6 +92,7 @@ public struct Planner: Sendable {
             case .own: region == .jp ? jp : tw
             case .taiwan: tw.isEmpty && region == .jp ? jp : tw  // a Japanese album Taiwan doesn't sell keeps the Japan store's names
             }
+            guard !target.isEmpty else { recs[i].status = .notInStore; continue }  // no names to take: not "already fine"
             let writes = Matcher.planAlbum(members: g.members, matched: matched, source: src, target: target)
             let byID = Dictionary(g.members.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             recs[i].changes = writes.keys.sorted().compactMap { pid in

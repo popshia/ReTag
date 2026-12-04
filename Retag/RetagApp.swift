@@ -34,7 +34,7 @@ struct MenuContent: View {
 
     var body: some View {
         Text(engine.running ? "\(engine.phase) (\(engine.done)/\(engine.total))" : (engine.lastSummary.isEmpty ? String(localized: "Ready") : engine.lastSummary))
-        if case let n = engine.reviewCount(hiding: hiddenOrigins), n > 0 { Text("\(n) albums to review") }
+        if case let n = engine.reviewCount(hiding: hiddenOrigins), n > 0 { Text("^[\(n) album](inflect: true) to review") }
         Divider()
         if engine.running {
             Button("Stop") { engine.stop() }

@@ -37,22 +37,6 @@
         }
       }
     },
-    "%@ · %lld tracks": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ · %2$lld tracks"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld 首歌"
-          }
-        }
-      }
-    },
     "%@ · ^[%lld track](inflect: true)": {
       "localizations": {
         "en": {
@@ -101,42 +85,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld"
-          }
-        }
-      }
-    },
-    "%lld albums": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 張專輯"
-          }
-        }
-      }
-    },
-    "%lld albums checked · %lld with changes · %lld songs written": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lld albums checked · %2$lld with changes · %3$lld songs written"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已檢查 %1$lld 張專輯 · %2$lld 張有變更 · 已寫入 %3$lld 首歌"
-          }
-        }
-      }
-    },
-    "%lld albums to review": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 張專輯待確認"
           }
         }
       }
@@ -303,6 +251,16 @@
         }
       }
     },
+    "Album artist: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專輯藝人：%@"
+          }
+        }
+      }
+    },
     "Album, artist or new name": {
       "localizations": {
         "zh-Hant": {
@@ -353,12 +311,12 @@
         }
       }
     },
-    "Albums that keep their names: already right, not Japanese or Taiwanese, or in a language turned off in Sources": {
+    "Albums that keep their names: already right, not Japanese or Taiwanese, not sold in the store the names come from, or in a language turned off in Sources": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "維持原名稱的專輯：名稱已正確、不是日文或中文，或語言已在「來源」中關閉"
+            "value": "維持原名的專輯：名稱已正確、不是日文或中文、名稱來源的商店沒有販售，或該語言已在「來源」中關閉"
           }
         }
       }
@@ -389,6 +347,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "有新名稱、等你決定寫入或保留目前名稱的專輯"
+          }
+        }
+      }
+    },
+    "Albums you chose to keep the current names for. You can still write them.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你選擇保留目前名稱的專輯，之後仍可寫入。"
+          }
+        }
+      }
+    },
+    "Albums you keep the current names for land here, so you can still write them later.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留目前名稱的專輯會放在這裡，之後仍可寫入。"
           }
         }
       }
@@ -449,6 +427,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App"
+          }
+        }
+      }
+    },
+    "Apple's store didn't answer. It limits how often apps can search, so try again in a few minutes.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple 商店沒有回應。它會限制 App 的搜尋頻率，請過幾分鐘再試。"
           }
         }
       }
@@ -873,12 +861,12 @@
         }
       }
     },
-    "Every album from the last run, plus albums from earlier runs still waiting for review": {
+    "Every album from the last run, plus albums from earlier runs still waiting for review or kept": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "上次執行的所有專輯，以及先前執行中仍待確認的專輯"
+            "value": "上次執行的所有專輯，加上先前執行中仍待確認或已保留的專輯"
           }
         }
       }
@@ -1113,12 +1101,32 @@
         }
       }
     },
+    "Kept": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留"
+          }
+        }
+      }
+    },
     "LAST CHECKED": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "上次檢查"
+          }
+        }
+      }
+    },
+    "Languages or name source changed: the next run checks every song again": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語言或名稱來源已變更：下次執行會重新檢查所有歌曲"
           }
         }
       }
@@ -1189,6 +1197,36 @@
         }
       }
     },
+    "Music has no playlist named %@. Choose your sources again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」沒有名為 %@ 的播放列表。請重新選擇來源。"
+          }
+        }
+      }
+    },
+    "Music has no playlist named %@. It may have been renamed or deleted.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」沒有名為 %@ 的播放列表，可能已改名或刪除。"
+          }
+        }
+      }
+    },
+    "Music has none of your sources any more. They may have been renamed or deleted: choose them again under Sources.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」中已找不到你的任何來源，可能已改名或刪除。請在「來源」中重新選擇。"
+          }
+        }
+      }
+    },
     "Music opens in the background if it isn't running. Retag only changes song, artist and album names, and saves a backup before every write.": {
       "localizations": {
         "zh-Hant": {
@@ -1225,6 +1263,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "名稱來源"
+          }
+        }
+      }
+    },
+    "No album artist (%@)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有專輯藝人（%@）"
           }
         }
       }
@@ -1335,6 +1383,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 Apple Music 找不到"
+          }
+        }
+      }
+    },
+    "Not in store": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商店未販售"
+          }
+        }
+      }
+    },
+    "Nothing kept": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有已保留的專輯"
           }
         }
       }
@@ -1559,6 +1627,16 @@
         }
       }
     },
+    "Remove": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除"
+          }
+        }
+      }
+    },
     "Restore ^[%lld track](inflect: true)": {
       "localizations": {
         "zh-Hant": {
@@ -1645,6 +1723,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retag 可以使用「音樂」"
+          }
+        }
+      }
+    },
+    "Retag can't reach Apple's store. Check the internet connection and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 無法連上 Apple 商店。請檢查網路連線後再試。"
           }
         }
       }
@@ -1775,6 +1863,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在「音樂」儲存資料庫幾分鐘後，快速檢查新歌曲"
+          }
+        }
+      }
+    },
+    "STOPPED": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止"
           }
         }
       }
@@ -2055,12 +2153,18 @@
         }
       }
     },
-    "Stopped": {
+    "Stopped %@ · %@": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Stopped %1$@ · %2$@"
+          }
+        },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已停止"
+            "value": "已停止：%1$@ · %2$@"
           }
         }
       }
@@ -2307,6 +2411,16 @@
         }
       }
     },
+    "WRITING": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫入中"
+          }
+        }
+      }
+    },
     "Wait for the current run or write to finish": {
       "localizations": {
         "zh-Hant": {
@@ -2539,6 +2653,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "可以開始選擇要檢查的項目了。"
+          }
+        }
+      }
+    },
+    "^[%lld album](inflect: true)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 張專輯"
+          }
+        }
+      }
+    },
+    "^[%lld album](inflect: true) checked · %lld with changes · ^[%lld song](inflect: true) written": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "^[%1$lld album](inflect: true) checked · %2$lld with changes · ^[%3$lld song](inflect: true) written"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已檢查 %1$lld 張專輯 · %2$lld 張有變更 · 已寫入 %3$lld 首歌"
+          }
+        }
+      }
+    },
+    "^[%lld album](inflect: true) to review": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 張專輯待確認"
+          }
+        }
+      }
+    },
+    "^[%lld track](inflect: true)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 首歌"
           }
         }
       }

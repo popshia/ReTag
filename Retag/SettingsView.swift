@@ -113,6 +113,19 @@ struct SourcesPanel: View {
                         Button("Try Again") { Task { await load() } }
                     }
                 }
+                if !wholeLibrary && !engine.missingSources.isEmpty {
+                    HStack {
+                        Label("Music has no playlist named \(engine.missingSources.formatted(.list(type: .and))). It may have been renamed or deleted.",
+                              systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Spacer()
+                        Button("Remove") {
+                            let gone = Set(engine.missingSources.map(key))
+                            Pref.sourceList = Pref.sourceList.filter { !gone.contains(key($0)) }
+                            sourcesJSON = UserDefaults.standard.string(forKey: Pref.sources) ?? "[]"
+                            engine.missingSources = []
+                        }
+                    }
+                }
                 if playlists.isEmpty && loadError == nil { ProgressView().frame(maxWidth: .infinity) }
                 let selected = selected
                 ForEach(playlists.filter { $0.parent.isEmpty }) { p in node(p, selected) }

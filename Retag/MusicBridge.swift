@@ -26,8 +26,8 @@ enum MusicBridge {
     // names match ignoring surrounding spaces ("中 ") and either spelling of Favo(u)rite Songs
     static let find = """
       const key = n => n.trim().toLowerCase().replace(/^favorite songs$/, "favourite songs");
-      const all = M.playlists();
-      const find = n => all.find(p => key(p.name()) === key(n));
+      const listNames = M.playlists.name().map(key), listIDs = M.playlists.id();  // one call each: asking every playlist took seconds
+      const find = n => { const i = listNames.indexOf(key(n)); return i < 0 ? null : M.playlists.byId(listIDs[i]); };
     """
 
     static let readJS = """
@@ -37,6 +37,7 @@ enum MusicBridge {
       const names = JSON.parse(argv[0]);
       const F = ["persistentID","name","artist","album","albumArtist","trackNumber","discNumber","duration","genre"];
       const srcs = names === null ? [M.libraryPlaylists[0]] : names.map(find).filter(p => p);
+      const missing = names === null ? [] : names.filter(n => !find(n));  // renamed or deleted in Music
       const out = [], seen = new Set();
       for (const src of srcs) {
         const t = src.tracks, cols = {};
@@ -47,7 +48,7 @@ enum MusicBridge {
           const r = {}; F.forEach(f => r[f] = cols[f][i] ?? (f === "duration" || f.endsWith("Number") ? 0 : "")); out.push(r);
         }
       }
-      return JSON.stringify(out);
+      return JSON.stringify({tracks: out, missing});
     }
     """
 
@@ -101,6 +102,17 @@ enum MusicBridge {
     }
     """
 
+    // only the IDs: a fraction of a full read, enough to tell whether there's anything new
+    static let idsJS = """
+    function run(argv){
+      const M = Application("Music");
+      \(find)
+      const names = JSON.parse(argv[0]);
+      const srcs = names === null ? [M.libraryPlaylists[0]] : names.map(find).filter(p => p);
+      return JSON.stringify([].concat(...srcs.map(s => s.tracks.persistentID())));
+    }
+    """
+
     // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs)
     static let selectionJS = """
     function run(){
@@ -135,10 +147,21 @@ enum MusicBridge {
         }
     }
 
-    /// Tracks of these playlists/folders (deduplicated), or of the whole library when nil.
-    static func tracks(_ playlists: [String]?) async throws -> [LocalTrack] {
+    /// Tracks of these playlists/folders (deduplicated), or of the whole library when nil,
+    /// and the names Music no longer has.
+    static func read(_ playlists: [String]?) async throws -> (tracks: [LocalTrack], missing: [String]) {
+        struct Read: Decodable { var tracks: [LocalTrack]; var missing: [String] }
         let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
-        return try JSONDecoder().decode([LocalTrack].self, from: try await osa(readJS, [arg]))
+        let r = try JSONDecoder().decode(Read.self, from: try await osa(readJS, [arg]))
+        return (r.tracks, r.missing)
+    }
+
+    static func tracks(_ playlists: [String]?) async throws -> [LocalTrack] { try await read(playlists).tracks }
+
+    /// Persistent IDs only, of these playlists/folders or of the whole library when nil.
+    static func ids(_ playlists: [String]?) async throws -> [String] {
+        let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
+        return try JSONDecoder().decode([String].self, from: try await osa(idsJS, [arg]))
     }
 
     /// Persistent IDs of the songs selected in Music (an album selects all of its songs).
