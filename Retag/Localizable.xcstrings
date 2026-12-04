@@ -699,6 +699,16 @@
         }
       }
     },
+    "Check at launch": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟時檢查"
+          }
+        }
+      }
+    },
     "Check every song in your library instead of only the playlists below": {
       "localizations": {
         "zh-Hant": {
@@ -905,6 +915,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法檢查更新項目：%@"
+          }
+        }
+      }
+    },
+    "Couldn't load the release history: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法載入版本紀錄：%@"
           }
         }
       }
@@ -1215,6 +1235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已隨資料夾「%@」一併包含"
+          }
+        }
+      }
+    },
+    "Installed": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安裝"
           }
         }
       }
@@ -2085,16 +2115,6 @@
         }
       }
     },
-    "Release notes on GitHub": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GitHub 上的版本說明"
-          }
-        }
-      }
-    },
     "Remove": {
       "localizations": {
         "zh-Hant": {
@@ -2905,6 +2925,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "要做什麼"
+          }
+        }
+      }
+    },
+    "What's new": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新功能"
           }
         }
       }

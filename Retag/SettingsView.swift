@@ -23,12 +23,15 @@ struct ActionRow<Action: View>: View {
     var detail: LocalizedStringKey
     @ViewBuilder var action: Action
     var body: some View {
-        LabeledContent {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
             action
-        } label: {
-            Text(title)
-            Text(detail)
         }
+        .padding(.vertical, 4)
     }
 }
 
@@ -297,28 +300,69 @@ struct AboutSettings: View {
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
 
     var body: some View {
-        VStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("ReTag").font(.title2.bold())
-            Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
-            Button {
-                Task {
-                    await updater.check(userInitiated: true)
-                    if updater.available != nil {  // the update sheet opens on the main window
-                        openWindow(id: "main")
-                        NSApp.activate(ignoringOtherApps: true)
-                    }
+        VStack(spacing: 16) {
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("ReTag").font(.title2.bold())
+                    Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
+                    if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary) }
                 }
-            } label: {
-                if updater.checking { ProgressView().controlSize(.small) } else { Text("Check for Updates") }
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: 6) {
+                    Button {
+                        Task {
+                            await updater.check(userInitiated: true)
+                            if updater.available != nil {  // the update sheet opens on the main window
+                                openWindow(id: "main")
+                                NSApp.activate(ignoringOtherApps: true)
+                            }
+                        }
+                    } label: {
+                        if updater.checking { ProgressView().controlSize(.small) } else { Text("Check for Updates") }
+                    }
+                    .disabled(updater.checking)
+                    Toggle("Check at launch", isOn: $checkUpdates).toggleStyle(.checkbox).font(.callout)
+                }
             }
-            .disabled(updater.checking).padding(.top, 6)
-            Toggle("Check for updates at launch", isOn: $checkUpdates).toggleStyle(.checkbox).font(.callout)
-            if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-            Link("Release notes on GitHub", destination: URL(string: "https://github.com/\(Updater.repo)/releases")!).font(.callout)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What's new").font(.headline)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        if updater.releases.isEmpty {
+                            if let error = updater.historyError {
+                                Text("Couldn't load the release history: \(error)").foregroundStyle(.secondary)
+                            } else {
+                                ProgressView().frame(maxWidth: .infinity)
+                            }
+                        }
+                        ForEach(updater.releases) { r in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(r.version).font(.body.weight(.semibold).monospacedDigit())
+                                    if r.version == Updater.current { Badge(text: "Installed", color: .green) }
+                                    Spacer(minLength: 0)
+                                    if let d = r.date { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary) }
+                                }
+                                ForEach(r.changes, id: \.self) { line in
+                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                        Text(verbatim: "•").foregroundStyle(.secondary)
+                                        Text(line).fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    .font(.callout)
+                                }
+                            }
+                        }
+                    }
+                    .textSelection(.enabled)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+            }
         }
         .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task { if updater.releases.isEmpty { await updater.loadReleases() } }
     }
 }
 

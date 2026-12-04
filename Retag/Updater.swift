@@ -22,6 +22,19 @@ final class Updater: ObservableObject {
     @Published var status: String?      // last check's result, for Settings
     @Published var checking = false
     @Published var installing: String?  // progress text while updating
+    @Published var releases: [PastRelease] = []  // newest first, for the About page
+    @Published var historyError: String?
+
+    /// The release history for the About page, without the update prompt a check can bring up.
+    func loadReleases() async {
+        do {
+            let (data, _) = try await URLSession.shared.data(from: URL(string: "https://github.com/\(Self.repo)/releases.atom")!)
+            releases = ReleaseFeed.parse(data).map { PastRelease(version: $0.version, date: $0.date, html: $0.html) }
+            historyError = releases.isEmpty ? String(localized: "No releases found.") : nil
+        } catch {
+            historyError = error.localizedDescription
+        }
+    }
     private var checkedAtLaunch = false
 
     /// Once per launch, not every time the main window reopens.
@@ -38,7 +51,9 @@ final class Updater: ObservableObject {
         defer { checking = false }
         do {
             let (data, _) = try await URLSession.shared.data(from: URL(string: "https://github.com/\(Self.repo)/releases.atom")!)
-            guard let latest = LatestEntry.parse(data) else { status = String(localized: "No releases found."); return }
+            let feed = ReleaseFeed.parse(data)
+            releases = feed.map { PastRelease(version: $0.version, date: $0.date, html: $0.html) }
+            guard let latest = feed.first else { status = String(localized: "No releases found."); return }
             let newer = Self.current.compare(latest.version, options: .numeric) == .orderedAscending
             if !newer {
                 status = String(localized: "ReTag \(Self.current) is the latest version.")
@@ -122,34 +137,61 @@ struct UpdateError: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
-/// The newest <entry> of a GitHub releases Atom feed: its tag's version and its notes.
-private final class LatestEntry: NSObject, XMLParserDelegate {
-    var version: String?, html = ""
+/// The entries of a GitHub releases Atom feed, newest first: each tag's version, date and notes.
+private final class ReleaseFeed: NSObject, XMLParserDelegate {
+    var entries: [(version: String, date: Date?, html: String)] = []
+    private var version: String?, date: Date?, html = "", text = ""
     private var inEntry = false, inContent = false
 
-    static func parse(_ data: Data) -> (version: String, html: String)? {
-        let entry = LatestEntry()
+    static func parse(_ data: Data) -> [(version: String, date: Date?, html: String)] {
+        let feed = ReleaseFeed()
         let parser = XMLParser(data: data)
-        parser.delegate = entry
+        parser.delegate = feed
         parser.parse()
-        return entry.version.map { ($0, entry.html) }
+        return feed.entries
     }
 
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String] = [:]) {
-        if name == "entry" { inEntry = true }
+        if name == "entry" { inEntry = true; version = nil; date = nil; html = "" }
         if inEntry, name == "link", let href = attributes["href"], let r = href.range(of: "/releases/tag/v") {
             version = String(href[r.upperBound...])
         }
         if inEntry, name == "content" { inContent = true }
+        text = ""
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if inContent { html += string }
+        if inContent { html += string } else { text += string }
     }
 
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         if name == "content" { inContent = false }
-        if name == "entry" { parser.abortParsing() }  // only the newest release matters
+        if inEntry, name == "updated" { date = ISO8601DateFormatter().date(from: text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        if name == "entry" {
+            inEntry = false
+            if let version { entries.append((version, date, html)) }
+        }
+    }
+}
+
+/// A past release for the About page's history: its list items as plain lines.
+struct PastRelease: Identifiable {
+    var version: String
+    var date: Date?
+    var changes: [String]
+    var id: String { version }
+
+    init(version: String, date: Date?, html: String) {
+        self.version = version
+        self.date = date
+        let decode = { (s: String) in
+            s.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+                .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&quot;", with: "\"")
+                .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+                .replacingOccurrences(of: "&amp;", with: "&").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let items = html.components(separatedBy: "<li>").dropFirst().map { decode($0.components(separatedBy: "</li>")[0]) }
+        changes = items.isEmpty ? [decode(html)].filter { !$0.isEmpty } : items
     }
 }
 
