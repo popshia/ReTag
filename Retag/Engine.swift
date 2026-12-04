@@ -53,6 +53,7 @@ struct Backup: Codable, Identifiable, Hashable {
     var before: [String: [Field: String]]
     var after: [String: [Field: String]]
     var songAlbums: [String: String]? = nil  // song ID -> the album it was written as part of; missing in backups before 2.6.1
+    var failed: [String: String]? = nil      // song ID -> why its new names didn't stick; missing in backups before 2.7.1
 }
 
 /// One album's part of a write in History, which can be restored by itself.
@@ -65,7 +66,10 @@ struct HistoryAlbum: Identifiable {
     var ids: [String]
     var albumChanges: [(Field, String, String)]                // album and album artist, once
     var trackChanges: [(id: String, fields: [(Field, String, String)])]
+    var failed: [String: String]  // this album's songs that didn't stick, and why
     var id: String { backup.file + "|" + album }
+    /// Nil for backups from before failures were saved.
+    var succeeded: Bool? { backup.failed == nil ? nil : failed.isEmpty }
 }
 
 @MainActor
@@ -96,6 +100,11 @@ final class Engine: ObservableObject {
     @Published var lastRun: Date?
     @Published var lastCounts: [Int] = []  // albums checked, with changes, songs written; formatted when shown so it follows the language
     @Published var lastStopped = false             // the last run was stopped before the end
+    /// Albums whose last write didn't stick, and why. They wait in Pending review, marked Not written.
+    @Published var failures: [AlbumKey: String] = [:]
+    /// Set after a write with albums that didn't stick: how many, for the alert that offers to show them.
+    @Published var writeIssue: Int?
+    private var lastWrite: [String: String] = [:]
     @Published var kept: [AlbumRecord] = []        // "Keep current names": not suggested again, but can still be written
     @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
     @Published var recheck = false                 // settings changed since songs were checked: Run looks at every song
@@ -126,6 +135,7 @@ final class Engine: ObservableObject {
         trimLog()
         results = load("results.json") ?? []
         kept = load("kept.json") ?? []
+        failures = Dictionary((load("failures.json") as [Failure]? ?? []).map { ($0.key, $0.reason) }, uniquingKeysWith: { a, _ in a })
         lastStopped = defaults.bool(forKey: "lastStopped")
         recheck = defaults.bool(forKey: Pref.recheck)
             || results.contains { $0.members == nil }  // saved by an older version: no iCloud status to spot songs in twice
@@ -210,7 +220,8 @@ final class Engine: ObservableObject {
                                 title: change(.album)?.2 ?? (name.isEmpty ? String(localized: "Other songs") : name),
                                 artist: change(.albumArtist)?.2 ?? record?.displayArtist ?? "",
                                 artwork: record?.artworkURL(size: 200), ids: ids,
-                                albumChanges: [Field.album, .albumArtist].compactMap(change), trackChanges: tracks)
+                                albumChanges: [Field.album, .albumArtist].compactMap(change), trackChanges: tracks,
+                                failed: (b.failed ?? [:]).filter { ids.contains($0.key) })
         }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         historyGroups[b.file] = groups
         return groups
@@ -510,11 +521,15 @@ final class Engine: ObservableObject {
             let now = tracksByID[pid].map { t in after[pid]!.keys.map { "\($0.rawValue)=\(t.value($0))" }.joined(separator: ", ") } ?? "not found"
             log("  \(pid) wanted \(after[pid]!.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: ", ")), Music has \(now)")
         }
+        var notWritten = 0
         for r in records {
-            if r.changes.contains(where: { failed.contains($0.persistentID) }) {
+            if let pid = r.changes.first(where: { failed.contains($0.persistentID) })?.persistentID {
                 if !review.contains(where: { $0.key == r.key }) { addToReview(r) }  // an auto-write that didn't stick
+                failures[r.key] = Self.reason(lastWrite[pid])
+                notWritten += 1
                 continue
             }
+            failures[r.key] = nil
             if let i = results.firstIndex(where: { $0.key == r.key }) { results[i].written = true }
             else { var w = r; w.written = true; results.append(w) }  // from an earlier run: keep it listed under Written
             review.removeAll { $0.key == r.key }
@@ -523,7 +538,8 @@ final class Engine: ObservableObject {
         save(review, "review.json")
         save(kept, "kept.json")
         save(results, "results.json")
-        if !failed.isEmpty && error == nil { error = String(localized: "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split.") }
+        syncFailures()
+        if notWritten > 0 && error == nil { writeIssue = notWritten }
         return ok.count
     }
 
@@ -594,11 +610,18 @@ final class Engine: ObservableObject {
             let res = try await MusicBridge.write(after, playlists: writePlaces, progress: progressReporter(kind, total: after.count, labels: labels))
             progress?.kind = .verify
             progress?.done = after.count
-            let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(writePlaces)).map { ($0.persistentID, $0) },
+            lastWrite = res
+            // songs written in a playlist outside the sources (Favourite Songs, My Shazam Tracks) are read back there
+            let found = Set(res.values.compactMap { $0.hasPrefix("ok@") ? String($0.dropFirst(3)) : nil }).subtracting(writePlaces)
+            let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(writePlaces + found.sorted())).map { ($0.persistentID, $0) },
                                  uniquingKeysWith: { a, _ in a })
-            for (pid, r) in res where r != "ok" { log("write \(pid): \(r)") }
+            for (pid, r) in res where !r.hasPrefix("ok") { log("write \(pid): \(r)") }
             for (pid, t) in now { tracksByID[pid] = t }
-            return Set(after.filter { pid, w in now[pid].map { t in w.allSatisfy { t.value($0.key) == $0.value } } ?? false }.keys)
+            let ok = Set(after.filter { pid, w in now[pid].map { t in w.allSatisfy { t.value($0.key) == $0.value } } ?? false }.keys)
+            var done = backup  // saved again with what didn't stick, for History
+            done.failed = Dictionary(uniqueKeysWithValues: after.keys.filter { !ok.contains($0) }.map { ($0, Self.reason(res[$0])) })
+            try? enc.encode(done).write(to: historyDir.appendingPathComponent(backup.file), options: .atomic)
+            return ok
         } catch {
             report(error)
             return []
@@ -618,8 +641,8 @@ final class Engine: ObservableObject {
             for r in albums { for pid in r.memberIDs { labels[pid] = r } }
             let res = try await MusicBridge.write(before, playlists: backup.playlists,
                                                   progress: progressReporter(.restore, total: before.count, labels: labels))
-            for (pid, r) in res where r != "ok" { log("restore \(pid): \(r)") }
-            let bad = res.values.filter { $0 != "ok" }.count
+            for (pid, r) in res where !r.hasPrefix("ok") { log("restore \(pid): \(r)") }
+            let bad = res.values.filter { !$0.hasPrefix("ok") }.count
             if bad > 0 { error = String(localized: "\(bad) tracks could not be restored") }
             let restoredAlbums = album.map { Set([$0.album]) } ?? Set(backup.albums)
             for i in results.indices where restoredAlbums.contains(results[i].key.album) { results[i].written = false }
@@ -644,6 +667,7 @@ final class Engine: ObservableObject {
         review.removeAll { keys.contains($0.key) }
         save(review, "review.json")
         save(kept, "kept.json")
+        syncFailures()
     }
 
     /// Albums from earlier checks that need nothing more: written, no change or not found. Albums waiting in
@@ -679,8 +703,25 @@ final class Engine: ObservableObject {
         }
         prune(&review); prune(&kept)
         guard dropped > 0 else { return }
-        save(review, "review.json"); save(kept, "kept.json")
+        save(review, "review.json"); save(kept, "kept.json"); syncFailures()
         log("removed \(dropped) songs only in followed playlists from Pending review and Kept")
+    }
+
+    struct Failure: Codable { var key: AlbumKey; var reason: String }
+
+    /// What Music answered for a song whose new names didn't stick, in words.
+    static func reason(_ result: String?) -> String {
+        guard let r = result else { return String(localized: "Music didn't answer for this song.") }
+        if r == "not found" { return String(localized: "Music couldn't find this song in your library or your playlists.") }
+        if r.hasPrefix("error: ") { return String(localized: "Music said: \(String(r.dropFirst(7)))") }
+        return String(localized: "Music took the new names but shows the old ones. It may still be syncing; try again later.")
+    }
+
+    /// Keeps failures only for albums still waiting in Pending review, and saves them.
+    private func syncFailures() {
+        let waiting = Set(review.map(\.key))
+        failures = failures.filter { waiting.contains($0.key) }
+        save(failures.map { Failure(key: $0.key, reason: $0.value) }, "failures.json")
     }
 
     /// Undoes "Keep current names": the albums go back to Pending review with the names they were suggested.

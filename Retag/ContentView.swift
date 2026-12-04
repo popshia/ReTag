@@ -10,12 +10,13 @@ func plain(_ text: AttributedString) -> String { String(text.characters) }
 
 /// The Albums page's filters. The Deck's stat chips count with the same rules, so each number matches its list.
 enum AlbumFilter: String, CaseIterable {
-    case review, jp, tw, written, fine, notFound, kept, all
+    case review, failed, jp, tw, written, fine, notFound, kept, all
     static let key = "albumsFilter"
 
     var label: String {
         switch self {
         case .review: String(localized: "Pending review")
+        case .failed: String(localized: "Not written")
         case .jp: String(localized: "Japanese")
         case .tw: String(localized: "Taiwanese")
         case .written: String(localized: "Auto written")
@@ -36,13 +37,15 @@ enum AlbumFilter: String, CaseIterable {
         case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, not sold in the store the names come from, or in a language turned off in Sources")
         case .notFound: String(localized: "Albums ReTag couldn't find in the Apple Music catalog")
         case .kept: String(localized: "Albums you chose to keep the current names for. You can still write them.")
+        case .failed: String(localized: "Albums whose last write didn't stick. Each one says why.")
         case .all: String(localized: "Every album from the last run, plus albums from earlier runs still waiting for review or kept")
         }
     }
 
-    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>, kept: Set<AlbumKey> = []) -> Bool {
+    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>, kept: Set<AlbumKey> = [], failed: Set<AlbumKey> = []) -> Bool {
         switch self {
         case .review: inReview.contains(r.key)
+        case .failed: failed.contains(r.key)
         case .kept: kept.contains(r.key)
         case .jp: r.region == .jp && !r.changes.isEmpty
         case .tw: r.region == .tw && !r.changes.isEmpty
@@ -103,6 +106,7 @@ struct ContentView: View {
     @EnvironmentObject var updater: Updater
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
     @AppStorage(AppTheme.key) private var theme = AppTheme.classic
+    @AppStorage(AlbumFilter.key) private var albumsFilter = AlbumFilter.review
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
@@ -119,6 +123,13 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .task(id: onboarded) { if onboarded && checkUpdates { await updater.checkAtLaunch() } }  // not over setup
         .sheet(item: $updater.available) { UpdateSheet(release: $0).environmentObject(updater).environmentObject(engine) }
+        .alert(plain(AttributedString(localized: "^[\(engine.writeIssue ?? 0) album](inflect: true) didn't get the new names")),
+               isPresented: Binding(get: { engine.writeIssue != nil }, set: { if !$0 { engine.writeIssue = nil } })) {
+            Button("Show Albums") { albumsFilter = .failed; lastPane = .albums }
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("They're still in Pending review, marked Not written with the reason. Your backup is in History.")
+        }
         .alert("Something went wrong", isPresented: Binding(get: { engine.error != nil }, set: { if !$0 { engine.error = nil; engine.accessDenied = false } })) {
             if engine.accessDenied {
                 Button("Open System Settings") { MusicAccess.openSettings() }
@@ -573,8 +584,8 @@ struct AlbumListView: View {
     var inReview: Set<AlbumKey> { Set(engine.review.map(\.key)) }
 
     var shown: [AlbumRecord] {
-        let inReview = inReview, kept = Set(engine.kept.map(\.key))
-        let byFilter = records.filter { filter.matches($0, inReview: inReview, kept: kept) }
+        let inReview = inReview, kept = Set(engine.kept.map(\.key)), failed = Set(engine.failures.keys)
+        let byFilter = records.filter { filter.matches($0, inReview: inReview, kept: kept, failed: failed) }
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return byFilter }
         return byFilter.filter { r in
@@ -614,7 +625,7 @@ struct AlbumListView: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         ForEach(shown) { r in
-                            AlbumRow(record: r, selected: Binding(
+                            AlbumRow(record: r, failure: engine.failures[r.key], selected: Binding(
                                 get: { selection.contains(r.key) },
                                 set: { if $0 { selection.insert(r.key) } else { selection.remove(r.key) } }))
                         }
@@ -687,7 +698,8 @@ struct AlbumListView: View {
 
     var filterPicker: some View {
         Picker("Show", selection: $filter) {
-            ForEach(AlbumFilter.allCases, id: \.self) { Text($0.label).tag($0) }
+            // Not written is only offered while a write has left albums behind
+            ForEach(AlbumFilter.allCases.filter { $0 != .failed || !engine.failures.isEmpty || filter == .failed }, id: \.self) { Text($0.label).tag($0) }
         }
         .labelsHidden()
     }
@@ -722,6 +734,7 @@ struct AlbumListView: View {
 
 struct AlbumRow: View {
     var record: AlbumRecord
+    var failure: String? = nil
     @Binding var selected: Bool
     @State private var expanded = false
     static let collapsedTracks = 4
@@ -751,6 +764,11 @@ struct AlbumRow: View {
                     badges
                 }
                 Text(record.displayArtist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                if let failure {
+                    Label(failure, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.red).padding(.top, 6)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !record.changes.isEmpty { changes.padding(.top, 8) }
             }
         }
@@ -789,6 +807,7 @@ struct AlbumRow: View {
             if !record.changes.isEmpty && !record.isConfident && record.status != .partial {
                 Badge(text: "Check", color: .yellow).help("Weak evidence for the language; look before writing")
             }
+            if failure != nil { Badge(text: "Not written", color: .red) }
             if record.written { Badge(text: "Auto written", color: .green) }
             if record.changes.isEmpty { Text(record.status.localizedLabel).font(.caption).foregroundStyle(.secondary) }
         }
@@ -1020,10 +1039,18 @@ struct BackupRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
+            WriteStatusIcon(failed: backup.failed?.count)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title.isEmpty ? String(localized: "Changed names") : title).font(.headline).lineLimit(1)
-                Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.albums.count) album](inflect: true) · ^[\(backup.after.count) track](inflect: true)")
-                    .font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 0) {
+                    Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.albums.count) album](inflect: true) · ^[\(backup.after.count) track](inflect: true)")
+                        .foregroundStyle(.secondary)
+                    if let n = backup.failed?.count, n > 0 {
+                        Text(verbatim: " · ").foregroundStyle(.secondary)
+                        Text("^[\(n) track](inflect: true) didn't stick").foregroundStyle(.red)
+                    }
+                }
+                .font(.caption)
             }
             Spacer(minLength: 8)
             Button(expanded ? "Hide albums" : "Show albums", action: toggle).buttonStyle(.link).font(.callout)
@@ -1031,7 +1058,21 @@ struct BackupRow: View {
                 .help("Put back the names these tracks had before this write")
         }
         .padding(14)
-        .card(cornerRadius: 14)
+        .card(cornerRadius: 14, tint: WriteStatusIcon.tint(failed: backup.failed?.count))
+    }
+}
+
+/// Green when every song of a write kept its new names, red when some didn't; nothing for backups from before
+/// ReTag saved that.
+struct WriteStatusIcon: View {
+    var failed: Int?
+    static func tint(failed: Int?) -> Color? { failed.map { $0 == 0 ? .green : .red } }
+    var body: some View {
+        if let failed {
+            Image(systemName: failed == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(failed == 0 ? .green : .red).font(.title3)
+                .help(failed == 0 ? Text("Every song kept its new names") : Text("^[\(failed) song](inflect: true) didn't keep the new names"))
+        }
     }
 }
 
@@ -1046,6 +1087,10 @@ struct HistoryAlbumRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Sleeve(artwork: album.artwork, size: 44)
+                .overlay(alignment: .bottomTrailing) {
+                    WriteStatusIcon(failed: album.succeeded.map { $0 ? 0 : album.failed.count })
+                        .background(Circle().fill(.black).padding(2)).offset(x: 6, y: 6)
+                }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -1060,14 +1105,20 @@ struct HistoryAlbumRow: View {
                     Button("Restore…") { restoring = .init(backup: album.backup, album: album) }.glassButton().disabled(engine.busy)
                         .help("Put back the names this album's tracks had before this write")
                 }
+                if let reason = Set(album.failed.values).sorted().first {
+                    Label(album.failed.count == album.ids.count ? reason
+                          : String(localized: "\(album.failed.count) of \(album.ids.count) tracks didn't stick. \(reason)"),  // fewer than all, so always tracks
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
                 ForEach(album.albumChanges, id: \.0) { f, before, after in
-                    ChangeLine(label: f.localizedLabel, before: before, after: after, accent: nil)
+                    ChangeLine(label: f.localizedLabel, before: before, after: after, accent: album.succeeded == false ? .red : nil)
                 }
                 if !album.trackChanges.isEmpty {
                     if showTracks {
                         ForEach(album.trackChanges, id: \.id) { t in
                             ForEach(t.fields, id: \.0) { f, before, after in
-                                ChangeLine(label: f.localizedLabel, before: before, after: after, accent: nil)
+                                ChangeLine(label: f.localizedLabel, before: before, after: after, accent: album.failed[t.id] != nil ? .red : nil)
                             }
                         }
                     }
@@ -1079,6 +1130,6 @@ struct HistoryAlbumRow: View {
             }
         }
         .padding(14)
-        .card(cornerRadius: 14)
+        .card(cornerRadius: 14, tint: WriteStatusIcon.tint(failed: album.succeeded.map { $0 ? 0 : album.failed.count }))
     }
 }

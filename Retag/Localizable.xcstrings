@@ -195,6 +195,22 @@
         }
       }
     },
+    "%lld of %lld tracks didn't stick. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld of %2$lld tracks didn't stick. %3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld 首中有 %1$lld 首沒有寫入。%3$@"
+          }
+        }
+      }
+    },
     "%lld on": {
       "localizations": {
         "zh-Hant": {
@@ -211,16 +227,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "有 %lld 首歌無法還原"
-          }
-        }
-      }
-    },
-    "%lld tracks did not keep the new names. Restore the latest backup in History if an album looks split.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有 %lld 首歌沒有保留新名稱。如果專輯看起來被拆開了，請在「紀錄」中還原最近的備份。"
           }
         }
       }
@@ -411,6 +417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "要顯示的專輯"
+          }
+        }
+      }
+    },
+    "Albums whose last write didn't stick. Each one says why.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次寫入沒有成功的專輯，每張都會說明原因。"
           }
         }
       }
@@ -1145,6 +1161,16 @@
         }
       }
     },
+    "Every song kept its new names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每首歌曲都已改用新名稱"
+          }
+        }
+      }
+    },
     "Every song would then be listed twice in one album": {
       "localizations": {
         "zh-Hant": {
@@ -1591,6 +1617,26 @@
         }
       }
     },
+    "Music couldn't find this song in your library or your playlists.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」在你的資料庫或播放列表中找不到這首歌曲。"
+          }
+        }
+      }
+    },
+    "Music didn't answer for this song.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」沒有回應這首歌曲。"
+          }
+        }
+      }
+    },
     "Music has no playlist named %@. Choose your sources again.": {
       "localizations": {
         "zh-Hant": {
@@ -1627,6 +1673,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "如果「音樂」沒有開啟，會在背景開啟。ReTag 只會更改歌曲、藝人和專輯名稱，且每次寫入前都會先備份。"
+          }
+        }
+      }
+    },
+    "Music said: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」回覆：%@"
+          }
+        }
+      }
+    },
+    "Music took the new names but shows the old ones. It may still be syncing; try again later.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」接受了新名稱，但仍顯示舊名稱。可能還在同步，請稍後再試。"
           }
         }
       }
@@ -1827,6 +1893,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "商店未販售"
+          }
+        }
+      }
+    },
+    "Not written": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未寫入"
           }
         }
       }
@@ -2531,6 +2607,16 @@
         }
       }
     },
+    "Show Albums": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示專輯"
+          }
+        }
+      }
+    },
     "Show albums": {
       "localizations": {
         "zh-Hant": {
@@ -2915,6 +3001,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "主題"
+          }
+        }
+      }
+    },
+    "They're still in Pending review, marked Not written with the reason. Your backup is in History.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它們仍在待確認中，標示為未寫入並附上原因。備份在紀錄中。"
           }
         }
       }
@@ -3377,6 +3473,16 @@
         }
       }
     },
+    "^[%lld album](inflect: true) didn't get the new names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 張專輯沒有改用新名稱"
+          }
+        }
+      }
+    },
     "^[%lld album](inflect: true) selected": {
       "localizations": {
         "zh-Hant": {
@@ -3413,12 +3519,32 @@
         }
       }
     },
+    "^[%lld song](inflect: true) didn't keep the new names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 首歌曲沒有保留新名稱"
+          }
+        }
+      }
+    },
     "^[%lld track](inflect: true)": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld 首歌"
+          }
+        }
+      }
+    },
+    "^[%lld track](inflect: true) didn't stick": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 首沒有寫入"
           }
         }
       }

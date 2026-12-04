@@ -89,9 +89,10 @@ enum MusicBridge {
       // a song that's in neither (dragged from another playlist, outside the library) is looked for in the other
       // playlists, only when needed: one query per playlist
       let others = null;
+      const foundIn = {};  // playlist names for songs found outside the scopes, so Retag can read them back there
       const elsewhere = pid => {
         if (!others) others = M.playlists().filter(p => { try { return p.class() !== "subscriptionPlaylist" && !scopes.some(s => s.id() === p.id()) } catch (e) { return false } });
-        for (const p of others) { try { const f = p.tracks.whose({persistentID: pid})(); if (f.length) return f; } catch (e) {} }
+        for (const p of others) { try { const f = p.tracks.whose({persistentID: pid})(); if (f.length) { foundIn[pid] = p.name(); return f; } } catch (e) {} }
         return [];
       };
       const res = {};
@@ -112,7 +113,7 @@ enum MusicBridge {
         if (!hits.length) { res[pid] = "not found"; continue; }
         try {
           for (const tr of hits) for (const f in plan.writes[pid]) tr[f] = plan.writes[pid][f];
-          res[pid] = "ok";
+          res[pid] = foundIn[pid] ? "ok@" + foundIn[pid] : "ok";
         } catch (e) { res[pid] = "error: " + e.message; }
       }
       return JSON.stringify(res);
@@ -254,7 +255,7 @@ enum MusicBridge {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// persistentID -> "ok" or an error. Every copy with that ID in the library or the playlists is written.
+    /// persistentID -> "ok" ("ok@<playlist>" when it was found outside the library and these playlists) or an error. Every copy with that ID in the library or the playlists is written.
     static func write(_ writes: [String: [Field: String]], playlists: [String],
                       progress: (@Sendable (Int, String) async -> Void)? = nil) async throws -> [String: String] {
         struct Plan: Encodable { var playlists: [String]; var writes: [String: [String: String]] }
