@@ -105,6 +105,7 @@ struct ContentView: View {
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
+    @State private var backdrop: URL?  // the cover the background is tinted from
     @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
     var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
@@ -148,7 +149,14 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             // as a background it runs under the title bar while the content stays below it
-            .background(AmbientBackground(artwork: (engine.current ?? engine.results.last(where: { $0.artwork != nil }))?.artworkURL(size: 300)))
+            // a write moves through albums every moment: the background keeps the cover it had when the write began
+            .background(AmbientBackground(artwork: backdrop))
+            .onChange(of: (engine.current ?? engine.results.last(where: { $0.artwork != nil }))?.artworkURL(size: 300), initial: true) { _, url in
+                if !engine.writing || backdrop == nil { backdrop = url }
+            }
+            .onChange(of: engine.writing) { _, on in
+                if !on { backdrop = (engine.current ?? engine.results.last(where: { $0.artwork != nil }))?.artworkURL(size: 300) }
+            }
             .transparentToolbar()
             // the Deck has its own progress; every other page gets this bar while Music is being changed
             .overlay(alignment: .bottom) {
