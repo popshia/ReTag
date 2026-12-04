@@ -181,19 +181,35 @@ struct OnboardingView: View {
     @AppStorage("lastPane") private var lastPane = Pane.overview
     @State private var language = AppLanguage.chosen
     @State private var access: MusicAccess.State?
+    @State private var formHeights: [SetupStep: CGFloat] = [:]  // each step's form at its full height
+    @State private var headerHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
 
     var step: SetupStep { SetupStep(rawValue: stepRaw) ?? .welcome }
+    var chromeHeight: CGFloat { headerHeight + footerHeight }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header.padding(.horizontal, 32).padding(.top, 12).padding(.bottom, 4)
-            content
-                .scrollContentBackground(.hidden)
-                .frame(maxWidth: 620, maxHeight: .infinity)
-                .id(step)  // each step starts scrolled to the top
-            footer.padding(.horizontal, 32).padding(.vertical, 16)
+        // header, form and buttons sit together in the middle of the window; a form taller than the
+        // room left scrolls inside it
+        GeometryReader { geo in
+            let room = max(geo.size.height - chromeHeight, 140)
+            let natural = formHeights[step] ?? 0
+            VStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    header.padding(.horizontal, 32).padding(.top, 12).padding(.bottom, 4)
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
+                content
+                    .scrollContentBackground(.hidden)
+                    .naturalHeight { formHeights[step] = $0 }
+                    .frame(maxWidth: 620)
+                    .frame(height: natural > 0 ? min(natural, room) : room)
+                    .id(step)  // each step starts scrolled to the top
+                footer.padding(.horizontal, 32).padding(.vertical, 16)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AmbientBackground(artwork: nil))
         .transparentToolbar()
         .navigationTitle("")
@@ -565,6 +581,18 @@ private struct SummaryStep: View {
         case (true, false): String(localized: "When the library changes")
         case (false, true): String(localized: "Every \(scheduleHours.formatted()) hours")
         case (true, true): String(localized: "When the library changes and every \(scheduleHours.formatted()) hours")
+        }
+    }
+}
+
+private extension View {
+    /// Reports a scrolling form's full content height, so it can be sized to fit and centered.
+    /// macOS 14 has no scroll geometry: the form then fills the space, as before.
+    @ViewBuilder func naturalHeight(_ report: @escaping (CGFloat) -> Void) -> some View {
+        if #available(macOS 15.0, *) {
+            onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom } action: { _, h in report(h) }
+        } else {
+            self
         }
     }
 }
