@@ -435,7 +435,7 @@
         }
       }
     },
-    "Albums you chose Keep current names for. Forgetting one puts it back in To review.": {
+    "Albums you chose Keep current names for. Forgetting one puts it back in Pending review.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -585,7 +585,7 @@
         }
       }
     },
-    "Auto write writes complete albums with clear evidence; everything else waits in Albums → To review": {
+    "Auto write writes complete albums with clear evidence; everything else waits in Albums → Pending review": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -905,6 +905,16 @@
         }
       }
     },
+    "Classic": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "經典"
+          }
+        }
+      }
+    },
     "Clear": {
       "localizations": {
         "zh-Hant": {
@@ -955,7 +965,17 @@
         }
       }
     },
-    "Confident means a complete album with clear evidence. Everything else waits in Albums → To review, and every write is backed up in History.": {
+    "Colors for buttons, the record label and the Japanese and Taiwanese badges. Status colors stay the same: orange for Pending review, green for written.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按鈕、唱片標籤和日文、台灣標記的顏色。狀態顏色不變：待確認為橘色，已寫入為綠色。"
+          }
+        }
+      }
+    },
+    "Confident means a complete album with clear evidence. Everything else waits in Albums → Pending review, and every write is backed up in History.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -1425,7 +1445,7 @@
         }
       }
     },
-    "Keep the current names for the selected albums and take them out of To review": {
+    "Keep the current names for the selected albums and take them out of Pending review": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -1461,6 +1481,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次檢查"
+          }
+        }
+      }
+    },
+    "Lagoon": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "潟湖"
           }
         }
       }
@@ -1527,6 +1557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "把每次寫入列成一筆，或把每張專輯分開列出以便逐張還原"
+          }
+        }
+      }
+    },
+    "Midnight": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "午夜"
           }
         }
       }
@@ -2571,7 +2611,7 @@
         }
       }
     },
-    "Songs in Music don't change, and History keeps every backup. Albums in To review and Kept stay.": {
+    "Songs in Music don't change, and History keeps every backup. Albums in Pending review and Kept stay.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -2743,7 +2783,7 @@
         }
       }
     },
-    "Take written, unchanged and not-found albums off this list. Albums in To review and Kept stay.": {
+    "Take written, unchanged and not-found albums off this list. Albums in Pending review and Kept stay.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -2789,7 +2829,7 @@
         }
       }
     },
-    "The first run checks every song in your sources and writes confident changes. The rest waits in Albums → To review.": {
+    "The first run checks every song in your sources and writes confident changes. The rest waits in Albums → Pending review.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -2849,22 +2889,22 @@
         }
       }
     },
+    "Theme": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主題"
+          }
+        }
+      }
+    },
     "Title": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "名稱"
-          }
-        }
-      }
-    },
-    "To review": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待確認"
           }
         }
       }
@@ -2909,7 +2949,7 @@
         }
       }
     },
-    "Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the To review badges.": {
+    "Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the Pending review badges.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -2919,7 +2959,7 @@
         }
       }
     },
-    "Uncertain changes always wait in Albums → To review.": {
+    "Uncertain changes always wait in Albums → Pending review.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -3227,16 +3267,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在寫入新名稱"
-          }
-        }
-      }
-    },
-    "Written": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已寫入"
           }
         }
       }

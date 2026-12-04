@@ -130,6 +130,18 @@ enum MusicBridge {
     }
     """
 
+    /// Which of these songs ReTag can still change: those in the library or in a playlist of your own.
+    /// Songs only in playlists you follow can't be renamed, so they're left out.
+    static let writableJS = """
+    function run(argv){
+      const M = Application("Music"), want = new Set(JSON.parse(argv[0])), ok = new Set();
+      const take = ids => ids.forEach(x => { if (want.has(x)) ok.add(x) });
+      take(M.libraryPlaylists[0].tracks.persistentID());
+      M.userPlaylists().forEach(p => { try { if (p.class() === "userPlaylist") take(p.tracks.persistentID()) } catch (e) {} });
+      return JSON.stringify([...ok]);
+    }
+    """
+
     // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs)
     /// Removes songs from the library (and so from every playlist). Music only deletes a song asked for by its
     /// own kind (file track, shared track, URL track): a plain "track" gets an answer but stays. Each song is
@@ -219,6 +231,11 @@ enum MusicBridge {
     static func ids(_ playlists: [String]?) async throws -> [String] {
         let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
         return try JSONDecoder().decode([String].self, from: try await osa(idsJS, [arg]))
+    }
+
+    static func writable(_ ids: [String]) async throws -> Set<String> {
+        let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        return Set(try JSONDecoder().decode([String].self, from: try await osa(writableJS, [arg])))
     }
 
     /// The songs selected in Music (an album selects all of its songs) and the playlists they were selected in.

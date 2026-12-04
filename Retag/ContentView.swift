@@ -15,10 +15,10 @@ enum AlbumFilter: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .review: String(localized: "To review")
+        case .review: String(localized: "Pending review")
         case .jp: String(localized: "Japanese")
         case .tw: String(localized: "Taiwanese")
-        case .written: String(localized: "Written")
+        case .written: String(localized: "Auto written")
         case .fine: String(localized: "No change")
         case .notFound: String(localized: "Not found")
         case .kept: String(localized: "Kept")
@@ -102,6 +102,7 @@ struct ContentView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var updater: Updater
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
+    @AppStorage(AppTheme.key) private var theme = AppTheme.midnight
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
@@ -113,6 +114,7 @@ struct ContentView: View {
         Group {
             if onboarded { main } else { OnboardingView() }
         }
+        .id(theme)  // views read the theme's colors directly, so a new theme redraws them all
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
         .task(id: onboarded) { if onboarded && checkUpdates { await updater.checkAtLaunch() } }  // not over setup
@@ -421,7 +423,7 @@ struct OverviewView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            .help("Auto write writes complete albums with clear evidence; everything else waits in Albums → To review")
+            .help("Auto write writes complete albums with clear evidence; everything else waits in Albums → Pending review")
             Divider().padding(.leading, 44)
             Button { showSources.toggle() } label: {
                 OptionRow(icon: "music.note.list", title: "Sources") {
@@ -633,7 +635,7 @@ struct AlbumListView: View {
         .confirmationDialog(plain(AttributedString(localized: "Clear ^[\(engine.finished.count) finished album](inflect: true) from the list?")), isPresented: $confirmClear) {
             Button("Clear") { selection = []; engine.clearFinished() }
         } message: {
-            Text("Songs in Music don't change, and History keeps every backup. Albums in To review and Kept stay.")
+            Text("Songs in Music don't change, and History keeps every backup. Albums in Pending review and Kept stay.")
         }
         .onChange(of: filter) { pruneSelection() }
         .onChange(of: query) { pruneSelection() }
@@ -660,7 +662,7 @@ struct AlbumListView: View {
             }
             .glassButton(prominent: true).tint(.red)
             .disabled(!writable.contains { inReview.contains($0.key) })
-            .help("Keep the current names for the selected albums and take them out of To review")
+            .help("Keep the current names for the selected albums and take them out of Pending review")
             Button { confirm = true } label: {
                 Label("Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
             }
@@ -702,7 +704,7 @@ struct AlbumListView: View {
             .glassButton().disabled(selectable.isEmpty).fixedSize()
             Button("Clear Finished") { confirmClear = true }
                 .glassButton().disabled(engine.finished.isEmpty || engine.busy).fixedSize()
-                .help("Take written, unchanged and not-found albums off this list. Albums in To review and Kept stay.")
+                .help("Take written, unchanged and not-found albums off this list. Albums in Pending review and Kept stay.")
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
         .frame(maxWidth: 1000)
@@ -779,7 +781,7 @@ struct AlbumRow: View {
             if !record.changes.isEmpty && !record.isConfident && record.status != .partial {
                 Badge(text: "Check", color: .yellow).help("Weak evidence for the language; look before writing")
             }
-            if record.written { Badge(text: "Written", color: .green) }
+            if record.written { Badge(text: "Auto written", color: .green) }
             if record.changes.isEmpty { Text(record.status.localizedLabel).font(.caption).foregroundStyle(.secondary) }
         }
         .fixedSize()

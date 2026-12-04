@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     static let tabKey = "settingsTab"
     @AppStorage(tabKey) private var tab = "general"
+    @AppStorage(AppTheme.key) private var theme = AppTheme.midnight
 
     var body: some View {
         TabView(selection: $tab) {
@@ -14,6 +15,8 @@ struct SettingsView: View {
             AboutSettings().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
         .frame(width: 560, height: 460)
+        .id(theme)
+        .tint(Theme.accent)
     }
 }
 
@@ -191,10 +194,25 @@ struct GeneralSettings: View {
     @EnvironmentObject var engine: Engine
     @AppStorage(Pref.hideDock) private var hideDock = false
     @AppStorage(Pref.keepAwake) private var keepAwake = true
+    @AppStorage(AppTheme.key) private var theme = AppTheme.midnight
     @State private var language = AppLanguage.chosen
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 14) {
+                    ForEach(AppTheme.allCases) { t in
+                        ThemePreview(theme: t, selected: theme == t)
+                            .onTapGesture { theme = t }
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Theme")
+            } footer: {
+                Text("Colors for buttons, the record label and the Japanese and Taiwanese badges. Status colors stay the same: orange for Pending review, green for written.")
+                    .foregroundStyle(.secondary)
+            }
             Section {
                 Picker("Interface language", selection: $language) {
                     ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
@@ -250,7 +268,7 @@ struct AutomationSettings: View {
             } header: {
                 Text("What to do")
             } footer: {
-                Text("Uncertain changes always wait in Albums → To review.").foregroundStyle(.secondary)
+                Text("Uncertain changes always wait in Albums → Pending review.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -286,7 +304,7 @@ struct AlbumSettings: View {
             } header: {
                 Text("Albums to show")
             } footer: {
-                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the To review badges.")
+                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the Pending review badges.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -441,7 +459,7 @@ struct AdvancedSettings: View {
                     }
                 }
             } footer: {
-                Text("Albums you chose Keep current names for. Forgetting one puts it back in To review.")
+                Text("Albums you chose Keep current names for. Forgetting one puts it back in Pending review.")
                     .foregroundStyle(.secondary)
             }
         }

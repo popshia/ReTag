@@ -5,15 +5,16 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 ## How it works
 
 - The first launch walks through setup: interface language, access to Music, sources, which songs to fix and where their names come from (the Taiwan store by default, or each song's own store), writing mode and auto run. Settings → Advanced can run it again.
-- Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface. Songs in a playlist such as Favourite Songs are checked even if they aren't in your library. Playlists you follow (Apple's or other people's) aren't offered as sources: Music doesn't let apps rename their songs.
+- Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface. Songs in a playlist such as Favourite Songs are checked even if they aren't in your library. Playlists you follow (Apple's or other people's) aren't offered as sources: Music doesn't let apps rename their songs. Songs that earlier versions picked up from followed playlists are taken out of Pending review and Kept after each run.
 - Finds each album in the Apple Music catalog by the names Music shows now (trying the account's store, then the US store), then compares the JP and TW storefront names for each track to decide whether it's Japanese or Taiwanese.
 - Writes the Taiwan store's names for every song by default, or each song's own store's names (Japan for Japanese songs) if you choose that.
 - Writes a whole album or none of it, library copies included, so albums don't split in Music. While it writes, the window and the Deck show the album being written, how many songs are done and a progress bar.
 - The Split albums pane finds albums that are already split and gives them one name. When an album is in your library twice, once as your own files and once from Apple Music, it offers to delete one set of copies.
-- Changes with strong evidence can be written automatically. Everything else waits in Albums → To review, next to the full results of the last run. Every write saves a backup that History can restore.
+- Changes with strong evidence can be written automatically. Everything else waits in Albums → Pending review, next to the full results of the last run. Every write saves a backup that History can restore.
 - Drag songs or albums from Music onto ReTag's window to check just their albums. The drag only carries Music's own IDs, so ReTag reads what's selected in Music, which is what you dragged.
 - Settings → Sources → Skip songs you added yourself leaves uploaded, matched and imported files alone (needs iCloud Music Library to tell them apart).
 - Settings → Advanced → Albums to show hides Japanese, Taiwanese, other-language or not-found albums from Albums and the Deck's counts. They are still checked.
+- Settings → General → Theme switches between Midnight (violet, the default), Lagoon (teal) and Classic (coral).
 - Background checks run when the Music library changes or on a schedule, and only look at songs ReTag hasn't seen yet.
 
 ## Troubleshooting

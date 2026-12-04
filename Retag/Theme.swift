@@ -1,11 +1,110 @@
 import SwiftUI
 
 /// Visual language: a record deck. Albums are records, the run is a record playing, actions are glass.
+/// The colors come from the theme chosen in Settings → General.
 enum Theme {
-    static let accent = Color(red: 0.95, green: 0.42, blue: 0.33)    // needle-tip coral
-    static let jp = Color(red: 0.93, green: 0.32, blue: 0.47)
-    static let tw = Color(red: 0.25, green: 0.52, blue: 0.95)
+    static var accent: Color { AppTheme.current.accent }
+    static var jp: Color { AppTheme.current.jp }
+    static var tw: Color { AppTheme.current.tw }
+    static var backdrop: Color { AppTheme.current.backdrop }
     static let vinyl = Color(white: 0.07)
+}
+
+/// A color theme. The accent stays clear of the status colors (orange for Pending review, green for written,
+/// red for destructive buttons), and Japanese and Taiwanese stay apart from the accent and each other.
+enum AppTheme: String, CaseIterable, Identifiable {
+    case midnight, lagoon, classic
+    static let key = "theme"
+    static var current: AppTheme { AppTheme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .midnight }
+    var id: String { rawValue }
+
+    var name: LocalizedStringKey {
+        switch self {
+        case .midnight: "Midnight"
+        case .lagoon: "Lagoon"
+        case .classic: "Classic"
+        }
+    }
+
+    var accent: Color {
+        switch self {
+        case .midnight: Color(red: 0.49, green: 0.42, blue: 0.98)  // violet
+        case .lagoon: Color(red: 0.08, green: 0.64, blue: 0.58)    // teal
+        case .classic: Color(red: 0.95, green: 0.42, blue: 0.33)   // needle-tip coral
+        }
+    }
+    var jp: Color {
+        switch self {
+        case .midnight: Color(red: 0.95, green: 0.36, blue: 0.48)
+        case .lagoon: Color(red: 1.0, green: 0.42, blue: 0.51)
+        case .classic: Color(red: 0.93, green: 0.32, blue: 0.47)
+        }
+    }
+    var tw: Color {
+        switch self {
+        case .midnight: Color(red: 0.22, green: 0.66, blue: 0.96)
+        case .lagoon: Color(red: 0.30, green: 0.49, blue: 1.0)
+        case .classic: Color(red: 0.25, green: 0.52, blue: 0.95)
+        }
+    }
+    /// The top of the window background, under the artwork glow.
+    var backdrop: Color {
+        switch self {
+        case .midnight: Color(red: 0.09, green: 0.075, blue: 0.16)
+        case .lagoon: Color(red: 0.05, green: 0.11, blue: 0.12)
+        case .classic: Color(red: 0.16, green: 0.10, blue: 0.14)
+        }
+    }
+}
+
+/// A small picture of a theme for Settings: the window background, a record with the accent label,
+/// the Japanese and Taiwanese badges and a Write button.
+struct ThemePreview: View {
+    var theme: AppTheme
+    var selected: Bool
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                LinearGradient(colors: [theme.backdrop, Color(white: 0.05)], startPoint: .top, endPoint: .bottom)
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle().fill(Theme.vinyl)
+                        Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.6).padding(5)
+                        Circle().stroke(Color.white.opacity(0.08), lineWidth: 0.6).padding(9)
+                        Circle().fill(theme.accent).frame(width: 15)
+                    }
+                    .frame(width: 44, height: 44)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 4) {
+                            chip("JP", theme.jp)
+                            chip("TW", theme.tw)
+                        }
+                        Text("Write").font(.system(size: 9, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 3)
+                            .background(theme.accent, in: Capsule())
+                    }
+                }
+            }
+            .frame(height: 76)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? theme.accent : Color.white.opacity(0.12), lineWidth: selected ? 2 : 1))
+            HStack(spacing: 4) {
+                if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.accent) }
+                Text(theme.name).font(.callout)
+            }
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(theme.name))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    func chip(_ text: String, _ color: Color) -> some View {
+        Text(verbatim: text).font(.system(size: 8, weight: .bold)).foregroundStyle(.white)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(color, in: Capsule())
+    }
 }
 
 // MARK: - Liquid Glass with a pre-macOS 26 fallback
@@ -270,7 +369,7 @@ struct AmbientBackground: View {
     var artwork: URL?
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.16, green: 0.10, blue: 0.14), Color(white: 0.06)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [Theme.backdrop, Color(white: 0.06)], startPoint: .top, endPoint: .bottom)
             CachedImage(url: artwork) { Color.clear }
                 .blur(radius: 90)
                 .opacity(0.55)

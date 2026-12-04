@@ -138,6 +138,11 @@ final class Engine: ObservableObject {
         if defaults.object(forKey: Pref.onboarded) == nil, lastRun != nil || !review.isEmpty || !results.isEmpty || !history.isEmpty {
             defaults.set(true, forKey: Pref.onboarded)
         }
+        // clean up after earlier versions, but don't open Music just for that
+        if defaults.bool(forKey: Pref.onboarded), !review.isEmpty || !kept.isEmpty,
+           NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.apple.Music" }) {
+            Task { await pruneUnwritable() }
+        }
         rules = currentRules
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rulesMayHaveChanged() }
@@ -470,6 +475,7 @@ final class Engine: ObservableObject {
             defaults.set(lastRun, forKey: "lastRun")
             defaults.set(lastCounts, forKey: "lastCounts")
             if background && (written > 0 || changes > 0) { notify(title: reason ?? "ReTag", body: lastSummary) }
+            await pruneUnwritable()
         }
     }
 
@@ -630,7 +636,7 @@ final class Engine: ObservableObject {
         return results + waiting + kept.filter { listed.insert($0.key).inserted }
     }
 
-    /// "Keep current names": out of To review, listed under Kept, where they can still be written.
+    /// "Keep current names": out of Pending review, listed under Kept, where they can still be written.
     func dismissFromReview(_ records: [AlbumRecord]) {
         let keys = Set(records.map(\.key))
         kept.removeAll { keys.contains($0.key) }
@@ -641,7 +647,7 @@ final class Engine: ObservableObject {
     }
 
     /// Albums from earlier checks that need nothing more: written, no change or not found. Albums waiting in
-    /// To review and kept albums stay.
+    /// Pending review and kept albums stay.
     var finished: [AlbumRecord] {
         let waiting = Set(review.map(\.key)), keptKeys = Set(kept.map(\.key))
         return results.filter { !waiting.contains($0.key) && !keptKeys.contains($0.key) }
@@ -655,7 +661,29 @@ final class Engine: ObservableObject {
         log("cleared \(gone.count) finished albums from the list")
     }
 
-    /// Undoes "Keep current names": the albums go back to To review with the names they were suggested.
+    /// Takes songs ReTag can't rename (only in playlists you follow) out of Pending review and Kept. They got
+    /// there from earlier versions, which also read followed playlists.
+    func pruneUnwritable() async {
+        let ids = Array(Set((review + kept).flatMap { $0.changes.map(\.persistentID) }))
+        guard !ids.isEmpty, let ok = try? await MusicBridge.writable(ids) else { return }
+        var dropped = 0
+        let prune = { (list: inout [AlbumRecord]) in
+            for i in list.indices {
+                let before = list[i].changes.count
+                list[i].changes.removeAll { !ok.contains($0.persistentID) }
+                dropped += before - list[i].changes.count
+                list[i].memberIDs.removeAll { !ok.contains($0) }
+                list[i].members?.removeAll { !ok.contains($0.id) }
+            }
+            list.removeAll { $0.changes.isEmpty }
+        }
+        prune(&review); prune(&kept)
+        guard dropped > 0 else { return }
+        save(review, "review.json"); save(kept, "kept.json")
+        log("removed \(dropped) songs only in followed playlists from Pending review and Kept")
+    }
+
+    /// Undoes "Keep current names": the albums go back to Pending review with the names they were suggested.
     func forgetKept(_ records: [AlbumRecord]) {
         let keys = Set(records.map(\.key))
         let back = kept.filter { keys.contains($0.key) && !$0.written && !$0.changes.isEmpty }
