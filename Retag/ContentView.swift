@@ -620,27 +620,14 @@ struct AlbumListView: View {
         }
         .navigationTitle("Albums")
         .searchable(text: $query, placement: .toolbar, prompt: "Album, artist or new name")
-        .toolbar {
-            ToolbarItem {
-                Button { engine.dismissFromReview(writable); selection = [] } label: {
-                    Label("Keep current names", systemImage: "xmark.circle")
-                }
-                .labelStyle(.titleAndIcon)
-                .glassButton(prominent: true).tint(.red)
-                .disabled(!writable.contains { inReview.contains($0.key) })
-                .help("Keep the current names for the selected albums and take them out of To review")
-            }
-            if #available(macOS 26.0, *) { ToolbarSpacer(.fixed) }  // two separate glass buttons, not one group
-            ToolbarItem {
-                Button { confirm = true } label: {
-                    Label(writable.isEmpty ? "Write" : "Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
-                }
-                    .labelStyle(.titleAndIcon)
-                    .glassButton(prominent: true).disabled(writable.isEmpty || engine.busy)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .help(engine.busy ? "Wait for the current run or write to finish" : "Write the selected albums to Music (⌘↩)")
+        // the actions sit with the selection, at the bottom; the window's top only has the search field
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !writable.isEmpty && engine.progress == nil {
+                actionBar.padding(.horizontal, 20).padding(.bottom, 16).padding(.top, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.easeOut(duration: 0.2), value: writable.isEmpty)
         .confirmationDialog(plain(AttributedString(localized: "Write new names to ^[\(trackCount) track](inflect: true) in ^[\(writable.count) album](inflect: true)?")), isPresented: $confirm) {
             Button("Write") { let w = writable; selection = []; Task { await engine.write(w) } }
         } message: {
@@ -655,6 +642,35 @@ struct AlbumListView: View {
     func pruneSelection() {
         let keys = Set(shown.map(\.key))
         selection = selection.filter(keys.contains)
+    }
+
+    /// Shown while albums are selected: what will be written, and the two things to do with it.
+    var actionBar: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("^[\(writable.count) album](inflect: true) selected").font(.callout.weight(.semibold))
+                Text("^[\(trackCount) track](inflect: true) will get new names").font(.caption).foregroundStyle(.secondary)
+            }
+            .monospacedDigit().lineLimit(1)
+            Spacer(minLength: 12)
+            Button { engine.dismissFromReview(writable); selection = [] } label: {
+                Label("Keep current names", systemImage: "xmark.circle")
+            }
+            .glassButton(prominent: true).tint(.red)
+            .disabled(!writable.contains { inReview.contains($0.key) })
+            .help("Keep the current names for the selected albums and take them out of To review")
+            Button { confirm = true } label: {
+                Label("Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
+            }
+            .glassButton(prominent: true).disabled(engine.busy)
+            .keyboardShortcut(.return, modifiers: .command)
+            .help(engine.busy ? "Wait for the current run or write to finish" : "Write the selected albums to Music (⌘↩)")
+        }
+        .labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: 960)
+        .glassPanel(cornerRadius: 14)
+        .frame(maxWidth: .infinity)
     }
 
     var filterPicker: some View {

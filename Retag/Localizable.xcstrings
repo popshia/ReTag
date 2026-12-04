@@ -3201,6 +3201,16 @@
         }
       }
     },
+    "^[%lld album](inflect: true) selected": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已選取 %lld 張專輯"
+          }
+        }
+      }
+    },
     "^[%lld album](inflect: true) to review": {
       "localizations": {
         "zh-Hant": {
@@ -3233,6 +3243,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 首歌"
+          }
+        }
+      }
+    },
+    "^[%lld track](inflect: true) will get new names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 首歌曲將改用新名稱"
           }
         }
       }
