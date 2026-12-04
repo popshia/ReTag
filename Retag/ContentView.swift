@@ -20,6 +20,19 @@ enum AlbumFilter: String, CaseIterable {
         }
     }
 
+    /// What a Deck stat chip counts, shown on hover.
+    var detail: String {
+        switch self {
+        case .review: "Albums with new names waiting for you to write them or keep the current names"
+        case .jp: "Albums getting their names back from the Japanese store"
+        case .tw: "Albums getting their names back from the Taiwanese store"
+        case .written: "Albums whose new names were written to Music"
+        case .fine: "Albums whose names are already right"
+        case .notFound: "Albums Retag couldn't find in the Apple Music catalog"
+        case .all: "Every album from the last run, plus albums from earlier runs still waiting for review"
+        }
+    }
+
     func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>) -> Bool {
         switch self {
         case .review: inReview.contains(r.key)
@@ -267,6 +280,7 @@ struct OverviewView: View {
             albumsFilter = filter
             pane = .albums
         }
+        .help("\(filter.detail). Click to see them in Albums.")
     }
 
     var stats: some View {

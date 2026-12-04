@@ -183,7 +183,8 @@ struct DeckRecord: View {
     var size: CGFloat  // cover side
     @State private var armDown = false
 
-    static let widthRatio: CGFloat = 2.13   // total width ÷ cover side, for layout
+    static let widthRatio: CGFloat = 2.05   // total width ÷ cover side, for layout
+    static let tuck: CGFloat = 0.08         // how much further the record overlaps the cover, in cover sides
     static let heightRatio: CGFloat = 1
 
     var body: some View {
@@ -200,6 +201,7 @@ struct DeckRecord: View {
             .clipShape(RoundedRectangle(cornerRadius: u * 0.012))
             .overlay(RoundedRectangle(cornerRadius: u * 0.012).stroke(.white.opacity(0.12), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.4), radius: u * 0.035, y: u * 0.015)
+            .rotationEffect(.degrees(-3))  // a sleeve set down by hand, not squared up
             TimelineView(.animation(paused: !playing)) { ctx in
                 RecordDisc(artwork: nil, size: disc, label: label)
                     // 33⅓ rpm = one turn every 1.8 s
@@ -207,15 +209,15 @@ struct DeckRecord: View {
             }
             .frame(width: disc, height: disc)
             .shadow(color: .black.opacity(0.5), radius: u * 0.03, x: -u * 0.01, y: u * 0.015)
-            .offset(x: u * 1.421 - disc / 2, y: u * 0.5 - disc / 2)
+            .offset(x: u * (1.421 - Self.tuck) - disc / 2, y: u * 0.5 - disc / 2)
             RoundedRectangle(cornerRadius: u * 0.1)  // recessed plate the tonearm is mounted in
                 .fill(.black.opacity(0.18))
                 .overlay(RoundedRectangle(cornerRadius: u * 0.1).stroke(.white.opacity(0.08), lineWidth: 1))
                 .frame(width: u * 0.2, height: u * 0.38)
-                .offset(x: u * 1.92, y: 0)
+                .offset(x: u * (1.92 - Self.tuck), y: 0)
             Tonearm(unit: u)
                 .rotationEffect(.degrees(armDown ? 18 : 0), anchor: Tonearm.pivot)
-                .offset(x: u * 1.92, y: 0)
+                .offset(x: u * (1.92 - Self.tuck), y: 0)
         }
         .frame(width: u * Self.widthRatio, height: u * Self.heightRatio, alignment: .topLeading)
         .onChange(of: playing, initial: true) { _, on in withAnimation(.spring(duration: 1.1, bounce: 0.15)) { armDown = on } }
