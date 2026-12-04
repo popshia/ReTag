@@ -25,10 +25,15 @@ final class Updater: ObservableObject {
     @Published var releases: [PastRelease] = []  // newest first, for the About page
     @Published var historyError: String?
 
+    /// The releases feed, always fetched fresh: release notes can be edited after a release.
+    static var feedRequest: URLRequest {
+        URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom")!, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData)
+    }
+
     /// The release history for the About page, without the update prompt a check can bring up.
     func loadReleases() async {
         do {
-            let (data, _) = try await URLSession.shared.data(from: URL(string: "https://github.com/\(Self.repo)/releases.atom")!)
+            let (data, _) = try await URLSession.shared.data(for: Self.feedRequest)
             releases = ReleaseFeed.parse(data).map { PastRelease(version: $0.version, date: $0.date, html: $0.html) }
             historyError = releases.isEmpty ? String(localized: "No releases found.") : nil
         } catch {
@@ -50,7 +55,7 @@ final class Updater: ObservableObject {
         checking = true
         defer { checking = false }
         do {
-            let (data, _) = try await URLSession.shared.data(from: URL(string: "https://github.com/\(Self.repo)/releases.atom")!)
+            let (data, _) = try await URLSession.shared.data(for: Self.feedRequest)
             let feed = ReleaseFeed.parse(data)
             releases = feed.map { PastRelease(version: $0.version, date: $0.date, html: $0.html) }
             guard let latest = feed.first else { status = String(localized: "No releases found."); return }
@@ -93,14 +98,9 @@ final class Updater: ObservableObject {
             guard version == r.version else { throw UpdateError(String(localized: "The downloaded app is version \(version ?? "?"), not \(r.version).")) }
             try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet")
 
-            // waits for this process to quit, swaps the bundle, reopens it
-            let swap = Process()
-            swap.executableURL = URL(fileURLWithPath: "/bin/sh")
             // installed under the new name, so an older Retag.app becomes ReTag.app
             let target = app.deletingLastPathComponent().appendingPathComponent("ReTag.app")
-            swap.arguments = ["-c", #"while kill -0 "$0" 2>/dev/null; do sleep 0.2; done; rm -rf "$1" && mv "$2" "$3" && open "$3""#,
-                              "\(ProcessInfo.processInfo.processIdentifier)", app.path, staged.path, target.path]
-            try swap.run()
+            try Self.relauncher(pid: ProcessInfo.processInfo.processIdentifier, old: app, staged: staged, target: target).run()
             available = nil  // AppKit won't quit while the sheet is up
             try? await Task.sleep(for: .milliseconds(400))
             NSApp.terminate(nil)
@@ -109,6 +109,31 @@ final class Updater: ObservableObject {
             status = String(localized: "Update failed: \(error.localizedDescription)")
             available = nil
         }
+    }
+
+    /// A helper that outlives ReTag: it waits for this process to quit, swaps the new bundle in and opens it.
+    /// If the swap fails it still opens whichever copy is there, so the app always comes back. It logs to
+    /// update.log in ReTag's support folder.
+    nonisolated static func relauncher(pid: Int32, old: URL, staged: URL, target: URL) throws -> Process {
+        let script = #"""
+        echo "$(date -u +%FT%TZ) waiting for $0 to quit"
+        while kill -0 "$0" 2>/dev/null; do sleep 0.2; done
+        if rm -rf "$1" && mv "$2" "$3"; then echo "installed $3"; else echo "couldn't replace $1"; fi
+        for app in "$3" "$1" "$2"; do
+          [ -d "$app" ] || continue
+          for try in 1 2 3; do /usr/bin/open "$app" && { echo "opened $app"; exit 0; }; sleep 1; done
+        done
+        echo "couldn't open ReTag"
+        """#
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Retag")
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let log = support.appendingPathComponent("update.log")
+        FileManager.default.createFile(atPath: log.path, contents: nil)
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", script, "\(pid)", old.path, staged.path, target.path]
+        if let h = try? FileHandle(forWritingTo: log) { p.standardOutput = h; p.standardError = h }
+        return p
     }
 
     private func run(_ tool: String, _ args: String...) async throws {

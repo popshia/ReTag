@@ -751,16 +751,6 @@
         }
       }
     },
-    "Check at launch": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "開啟時檢查"
-          }
-        }
-      }
-    },
     "Check every song in your library instead of only the playlists below": {
       "localizations": {
         "zh-Hant": {
@@ -797,6 +787,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "啟動時檢查更新項目"
+          }
+        }
+      }
+    },
+    "Check for updates when ReTag opens": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟 ReTag 時檢查更新"
           }
         }
       }

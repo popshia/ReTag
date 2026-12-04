@@ -319,30 +319,32 @@ struct AboutSettings: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            HStack(spacing: 14) {
+            HStack(alignment: .center, spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("ReTag").font(.title2.bold())
                     Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
                     if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary) }
                 }
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 6) {
-                    Button {
-                        Task {
-                            await updater.check(userInitiated: true)
-                            if updater.available != nil {  // the update sheet opens on the main window
-                                openWindow(id: "main")
-                                NSApp.activate(ignoringOtherApps: true)
-                            }
+                Spacer(minLength: 12)
+                Button {
+                    Task {
+                        await updater.check(userInitiated: true)
+                        if updater.available != nil {  // the update sheet opens on the main window
+                            openWindow(id: "main")
+                            NSApp.activate(ignoringOtherApps: true)
                         }
-                    } label: {
-                        if updater.checking { ProgressView().controlSize(.small) } else { Text("Check for Updates") }
                     }
-                    .disabled(updater.checking)
-                    Toggle("Check at launch", isOn: $checkUpdates).toggleStyle(.checkbox).font(.callout)
+                } label: {
+                    Text("Check for Updates").opacity(updater.checking ? 0 : 1)
+                        .overlay { if updater.checking { ProgressView().controlSize(.small) } }  // keeps the button's width
                 }
+                .disabled(updater.checking)
             }
+            Toggle("Check for updates when ReTag opens", isOn: $checkUpdates)
+                .toggleStyle(.checkbox)
+                .padding(.leading, 64 + 14)  // under the name, not the icon
+                .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
                 Text("What's new").font(.headline)
                 ScrollView {
@@ -380,7 +382,7 @@ struct AboutSettings: View {
             }
         }
         .padding(20)
-        .task { if updater.releases.isEmpty { await updater.loadReleases() } }
+        .task { await updater.loadReleases() }  // fresh each time: notes can change after a release
     }
 }
 
