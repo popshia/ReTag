@@ -22,7 +22,7 @@ cd RetagCore && swift test      # matcher tests (RETAG_LIVE=1 adds live catalog 
 
 ## Releases
 
-Every GitHub release has a `.dmg`: open it and drag Retag to Applications. Retag checks for a newer release at launch (and from Settings → About), shows its notes, and can download and install it in place. To publish one, set `MARKETING_VERSION` in `project.yml`, commit, then run `scripts/release.sh`. It builds the dmg, tags the commit `v<version>` and creates the release with `gh`.
+Every GitHub release has a `.dmg`: open it and drag Retag to Applications. Retag checks for a newer release at launch (and from Settings → About), shows its notes, and can download and install it in place. The app is ad-hoc signed, not notarized: if macOS blocks the first launch, open System Settings → Privacy & Security and click Open Anyway. To publish one, set `MARKETING_VERSION` in `project.yml`, commit, then run `scripts/release.sh`. It builds the dmg, tags the commit `v<version>` and creates the release with `gh`.
 
 To reinstall automatically after every commit, run `git config core.hooksPath scripts/git-hooks` once. The hook runs `scripts/install.sh` in the background and logs to `build/install.log`.
 

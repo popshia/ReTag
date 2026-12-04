@@ -25,9 +25,7 @@ NOTES=build/release-notes.md
 {
   echo "## What's new"
   git log --no-merges --format='- %s' ${PREV:+"$PREV..HEAD"}
-  echo
-  echo "Open the dmg and drag Retag to Applications, or click Update when Retag offers it. The app is ad-hoc signed, not notarized: if macOS blocks it the first time, open System Settings → Privacy & Security and click Open Anyway."
-} > "$NOTES"
+} > "$NOTES"  # changes only; installing is in the README
 
 git tag -a "$TAG" -m "Retag $VERSION"
 git push -q origin "$TAG"
