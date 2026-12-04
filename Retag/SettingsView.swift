@@ -3,15 +3,32 @@ import SwiftUI
 
 struct SettingsView: View {
     static let tabKey = "settingsTab"
-    @AppStorage(tabKey) private var tab = "automation"
+    @AppStorage(tabKey) private var tab = "general"
 
     var body: some View {
         TabView(selection: $tab) {
+            GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
             AutomationSettings().tabItem { Label("Automation", systemImage: "clock") }.tag("automation")
+            AlbumSettings().tabItem { Label("Albums", systemImage: "square.stack") }.tag("albums")
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }.tag("advanced")
             AboutSettings().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
-        .frame(width: 520, height: 420)
+        .frame(width: 560, height: 460)
+    }
+}
+
+/// A settings row with a title, a line or two saying what it does, and its button on the right.
+struct ActionRow<Action: View>: View {
+    var title: LocalizedStringKey
+    var detail: LocalizedStringKey
+    @ViewBuilder var action: Action
+    var body: some View {
+        LabeledContent {
+            action
+        } label: {
+            Text(title)
+            Text(detail)
+        }
     }
 }
 
@@ -167,14 +184,47 @@ struct SourcesPanel: View {
     }
 }
 
+struct GeneralSettings: View {
+    @EnvironmentObject var engine: Engine
+    @AppStorage(Pref.hideDock) private var hideDock = false
+    @AppStorage(Pref.keepAwake) private var keepAwake = true
+    @State private var language = AppLanguage.chosen
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Interface language", selection: $language) {
+                    ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
+                }
+                .onChange(of: language) { AppLanguage.chosen = language }
+                if language.needsRelaunch {
+                    ActionRow(title: "Relaunch to switch", detail: "Takes effect when ReTag reopens.") {
+                        Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.busy)
+                    }
+                }
+            } header: {
+                Text("Language")
+            } footer: {
+                Text("The language of ReTag's own windows and menus. Song names come from the store chosen under Albums.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("App") {
+                Toggle("Start at login", isOn: Binding(get: { engine.startAtLogin }, set: { engine.startAtLogin = $0 }))
+                Toggle("Hide Dock icon while no window is open", isOn: $hideDock)
+                Toggle("Keep Mac awake while checking", isOn: $keepAwake)
+            }
+        }
+        .formStyle(.grouped)
+        .onChange(of: hideDock) { engine.applySettings() }
+    }
+}
+
 struct AutomationSettings: View {
     @EnvironmentObject var engine: Engine
     @AppStorage(Pref.scheduleOn) private var scheduleOn = false
     @AppStorage(Pref.scheduleHours) private var scheduleHours = 6.0
     @AppStorage(Pref.watchLibrary) private var watchLibrary = false
     @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite = true
-    @AppStorage(Pref.hideDock) private var hideDock = false
-    @AppStorage(Pref.keepAwake) private var keepAwake = true
     @AppStorage(Pref.notify) private var notify = true
 
     var body: some View {
@@ -186,23 +236,58 @@ struct AutomationSettings: View {
                 if scheduleOn {
                     Stepper("Every \(scheduleHours.formatted()) hours", value: $scheduleHours, in: 1...48, step: 1)
                 }
+            } header: {
+                Text("When to check")
+            } footer: {
+                Text("Background checks only look at songs ReTag has not seen before.").foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
                 Toggle("Notify me when a background check finds changes", isOn: $notify)
-            } header: { Text("Background checks") } footer: {
-                Text("Background checks only look at songs ReTag has not seen before. Uncertain changes always wait in Albums → To review.")
-                    .foregroundStyle(.secondary)
-            }
-            Section("App") {
-                Toggle("Start at login", isOn: Binding(get: { engine.startAtLogin }, set: { engine.startAtLogin = $0 }))
-                Toggle("Hide Dock icon while no window is open", isOn: $hideDock)
-                Toggle("Keep Mac awake while checking", isOn: $keepAwake)
+            } header: {
+                Text("What to do")
+            } footer: {
+                Text("Uncertain changes always wait in Albums → To review.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .onChange(of: scheduleOn) { engine.applySettings() }
         .onChange(of: scheduleHours) { engine.applySettings() }
         .onChange(of: watchLibrary) { engine.applySettings() }
-        .onChange(of: hideDock) { engine.applySettings() }
+    }
+}
+
+struct AlbumSettings: View {
+    @AppStorage(Pref.names) private var names = NameSource.taiwan
+    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
+
+    var body: some View {
+        Form {
+            Section {
+                NamesPicker()
+            } header: {
+                Text("Names")
+            } footer: {
+                Text(names.detail).foregroundStyle(.secondary)
+            }
+            Section {
+                ForEach(AlbumOrigin.allCases) { origin in
+                    Toggle(origin.label, isOn: Binding(
+                        get: { !AlbumOrigin.set(hiddenOrigins).contains(origin) },
+                        set: { show in
+                            var hidden = AlbumOrigin.set(hiddenOrigins)
+                            if show { hidden.remove(origin) } else { hidden.insert(origin) }
+                            hiddenOrigins = AlbumOrigin.raw(hidden)
+                        }))
+                }
+            } header: {
+                Text("Albums to show")
+            } footer: {
+                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the To review badges.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
@@ -232,20 +317,17 @@ struct AboutSettings: View {
             if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             Link("Release notes on GitHub", destination: URL(string: "https://github.com/\(Updater.repo)/releases")!).font(.callout)
         }
-        .padding(30)
+        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
 struct AdvancedSettings: View {
     @EnvironmentObject var engine: Engine
-    @AppStorage(Pref.names) private var names = NameSource.taiwan
     @AppStorage(Pref.onboarded) private var onboarded = true
     @AppStorage(Pref.onboardingStep) private var onboardingStep = 0
     @Environment(\.openWindow) private var openWindow
     @State private var done: String?
-    @State private var language = AppLanguage.chosen
-    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     /// Asks where to save the debug report, then writes it there.
     func exportReport() async {
@@ -261,67 +343,32 @@ struct AdvancedSettings: View {
 
     var body: some View {
         Form {
-            Section {
-                Picker("Interface language", selection: $language) {
-                    ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
-                }
-                .onChange(of: language) { AppLanguage.chosen = language }
-                if language.needsRelaunch {
-                    HStack {
-                        Text("Takes effect when ReTag reopens.").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.busy)
-                    }
-                }
-            }
-            Section {
-                ForEach(AlbumOrigin.allCases) { origin in
-                    Toggle(origin.label, isOn: Binding(
-                        get: { !AlbumOrigin.set(hiddenOrigins).contains(origin) },
-                        set: { show in
-                            var hidden = AlbumOrigin.set(hiddenOrigins)
-                            if show { hidden.remove(origin) } else { hidden.insert(origin) }
-                            hiddenOrigins = AlbumOrigin.raw(hidden)
-                        }))
-                }
-            } header: {
-                Text("Albums to show")
-            } footer: {
-                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the To review badges.")
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                LabeledContent {
+            Section("Troubleshooting") {
+                ActionRow(title: "Debug report", detail: "A text file with ReTag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.") {
                     Button("Export…") { Task { await exportReport() } }
-                } label: {
-                    Text("Debug report")
-                    Text("A text file with ReTag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.")
+                }
+            }
+            Section {
+                ActionRow(title: "Checked songs", detail: "The next run looks at every song again, not only new ones.") {
+                    Button("Forget") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
+                }
+                ActionRow(title: "Catalog cache", detail: "Album lookups saved on this Mac. The next run asks Apple's store again, so it's slower.") {
+                    Button("Clear Cache", role: .destructive) { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
+                        .buttonStyle(.borderedProminent).tint(.red)
+                }
+                ActionRow(title: "Setup", detail: "Walks through access to Music, sources, store and automation again. Your albums and history are kept.") {
+                    Button("Set Up Again…") {
+                        onboardingStep = 0
+                        onboarded = false
+                        openWindow(id: "main")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                    .disabled(engine.busy)
                 }
             } header: {
-                Text("Troubleshooting")
-            }
-            Section {
-                NamesPicker()
+                Text("Start over")
             } footer: {
-                Text(names.detail).foregroundStyle(.secondary)
-            }
-            Section {
-                Button("Forget checked songs") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
-                Button("Clear catalog cache", role: .destructive) { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
-                    .buttonStyle(.borderedProminent).tint(.red)
                 if let done { Text(done).foregroundStyle(.secondary) }
-            }
-            Section {
-                Button("Set Up ReTag Again…") {
-                    onboardingStep = 0
-                    onboarded = false
-                    openWindow(id: "main")
-                    NSApp.activate(ignoringOtherApps: true)
-                }
-                .disabled(engine.busy)
-            } footer: {
-                Text("Walks through access to Music, sources, store and automation again. Your albums and history are kept.")
-                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

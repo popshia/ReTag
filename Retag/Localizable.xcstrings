@@ -53,18 +53,18 @@
         }
       }
     },
-    "%@ · ^[%lld track](inflect: true)": {
+    "%@ · ^[%lld album](inflect: true) · ^[%lld track](inflect: true)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "%1$@ · ^[%2$lld track](inflect: true)"
+            "value": "%1$@ · ^[%2$lld album](inflect: true) · ^[%3$lld track](inflect: true)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$lld 首歌"
+            "value": "%1$@ · %2$lld 張專輯 · %3$lld 首歌"
           }
         }
       }
@@ -315,6 +315,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "專輯藝人：%@"
+          }
+        }
+      }
+    },
+    "Album lookups saved on this Mac. The next run asks Apple's store again, so it's slower.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存在這台 Mac 上的專輯查詢結果。清除後下次執行會重新向 Apple 商店查詢，速度較慢。"
           }
         }
       }
@@ -579,22 +589,12 @@
         }
       }
     },
-    "Background checks": {
+    "Background checks only look at songs ReTag has not seen before.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景檢查"
-          }
-        }
-      }
-    },
-    "Background checks only look at songs ReTag has not seen before. Uncertain changes always wait in Albums → To review.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "背景檢查只會查看 ReTag 還沒看過的歌曲。不確定的變更一律留在「專輯」→「待確認」。"
+            "value": "背景檢查只會看 ReTag 還沒看過的歌曲。"
           }
         }
       }
@@ -605,6 +605,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "背景檢查只會查看 ReTag 尚未看過的歌曲。"
+          }
+        }
+      }
+    },
+    "By album": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依專輯"
+          }
+        }
+      }
+    },
+    "By write": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依寫入"
           }
         }
       }
@@ -625,6 +645,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已清除快取。"
+          }
+        }
+      }
+    },
+    "Catalog cache": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目錄快取"
           }
         }
       }
@@ -749,6 +779,16 @@
         }
       }
     },
+    "Checked songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已檢查的歌曲"
+          }
+        }
+      }
+    },
     "Checking": {
       "localizations": {
         "zh-Hant": {
@@ -819,12 +859,12 @@
         }
       }
     },
-    "Clear catalog cache": {
+    "Clear Cache": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除目錄快取"
+            "value": "清除快取"
           }
         }
       }
@@ -1049,12 +1089,22 @@
         }
       }
     },
-    "Forget checked songs": {
+    "Forget": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "忘記已檢查的歌曲"
+            "value": "忘記"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一般"
           }
         }
       }
@@ -1119,12 +1169,22 @@
         }
       }
     },
-    "Hide changes": {
+    "Hide albums": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "隱藏變更"
+            "value": "隱藏專輯"
+          }
+        }
+      }
+    },
+    "Hide track changes": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱藏歌曲變更"
           }
         }
       }
@@ -1289,6 +1349,16 @@
         }
       }
     },
+    "Language": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語言"
+          }
+        }
+      }
+    },
     "Last run %@ · %@": {
       "localizations": {
         "en": {
@@ -1331,6 +1401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "資料庫已變更"
+          }
+        }
+      }
+    },
+    "List each write as a whole, or every album on its own to restore one at a time": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把每次寫入列成一筆，或把每張專輯分開列出以便逐張還原"
           }
         }
       }
@@ -1421,6 +1501,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在寫入"
+          }
+        }
+      }
+    },
+    "Names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱"
           }
         }
       }
@@ -1675,6 +1765,16 @@
         }
       }
     },
+    "Other songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他歌曲"
+          }
+        }
+      }
+    },
     "Partial": {
       "localizations": {
         "zh-Hant": {
@@ -1705,6 +1805,16 @@
         }
       }
     },
+    "Put back the names %@ had before this change?": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要把「%@」改回這次變更前的名稱嗎？"
+          }
+        }
+      }
+    },
     "Put back the names saved before this change?": {
       "localizations": {
         "zh-Hant": {
@@ -1721,6 +1831,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "還原這些歌曲在此次寫入前的名稱"
+          }
+        }
+      }
+    },
+    "Put back the names this album's tracks had before this write": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把這張專輯的歌曲改回這次寫入前的名稱"
           }
         }
       }
@@ -1955,6 +2075,16 @@
         }
       }
     },
+    "Relaunch to switch": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新開啟以切換"
+          }
+        }
+      }
+    },
     "Release notes on GitHub": {
       "localizations": {
         "zh-Hant": {
@@ -1971,6 +2101,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除"
+          }
+        }
+      }
+    },
+    "Restore All…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部還原⋯"
           }
         }
       }
@@ -2145,12 +2285,12 @@
         }
       }
     },
-    "Set Up ReTag Again…": {
+    "Set Up Again…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新設定 ReTag⋯"
+            "value": "重新設定⋯"
           }
         }
       }
@@ -2175,6 +2315,16 @@
         }
       }
     },
+    "Setup": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定流程"
+          }
+        }
+      }
+    },
     "Setup takes about a minute.": {
       "localizations": {
         "zh-Hant": {
@@ -2195,6 +2345,16 @@
         }
       }
     },
+    "Show albums": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示專輯"
+          }
+        }
+      }
+    },
     "Show all %lld tracks": {
       "localizations": {
         "zh-Hant": {
@@ -2205,22 +2365,22 @@
         }
       }
     },
-    "Show changes": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示變更"
-          }
-        }
-      }
-    },
     "Show changes for review first": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "先顯示變更供你確認"
+          }
+        }
+      }
+    },
+    "Show changes to ^[%lld track](inflect: true)": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示 %lld 首歌的變更"
           }
         }
       }
@@ -2331,6 +2491,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "登入時啟動：%@"
+          }
+        }
+      }
+    },
+    "Start over": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新開始"
           }
         }
       }
@@ -2503,6 +2673,26 @@
         }
       }
     },
+    "The language of ReTag's own windows and menus. Song names come from the store chosen under Albums.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 自己的視窗和選單使用的語言。歌曲名稱來自「專輯」中選擇的商店。"
+          }
+        }
+      }
+    },
+    "The next run looks at every song again, not only new ones.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次執行會重新檢查每首歌，不只新歌。"
+          }
+        }
+      }
+    },
     "The next run will look at every song again.": {
       "localizations": {
         "zh-Hant": {
@@ -2589,6 +2779,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "關閉的專輯仍會被檢查，「自動寫入」也仍會寫入它們，只是不會出現在「專輯」、唱盤的數字和「待確認」標記中。"
+          }
+        }
+      }
+    },
+    "Uncertain changes always wait in Albums → To review.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不確定的變更一律留在「專輯 → 待確認」。"
           }
         }
       }
@@ -2709,6 +2909,16 @@
         }
       }
     },
+    "What to do": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要做什麼"
+          }
+        }
+      }
+    },
     "When the library changes": {
       "localizations": {
         "zh-Hant": {
@@ -2725,6 +2935,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "資料庫變更時，以及每 %@ 小時"
+          }
+        }
+      }
+    },
+    "When to check": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "何時檢查"
           }
         }
       }

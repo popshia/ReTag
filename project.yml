@@ -39,6 +39,9 @@ targets:
           - UTTypeIdentifier: com.apple.Music.Oidl
             UTTypeConformsTo: [public.data]
             UTTypeDescription: Music items
+          - UTTypeIdentifier: com.apple.Music.Ospc   # the same, dragged from inside a playlist
+            UTTypeConformsTo: [public.data]
+            UTTypeDescription: Music playlist items
     settings:
       base:
         PRODUCT_NAME: ReTag

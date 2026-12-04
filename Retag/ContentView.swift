@@ -159,7 +159,7 @@ struct ContentView: View {
             .animation(.easeOut(duration: 0.2), value: engine.progress == nil)
         }
         // songs and albums dragged from Music: Retag checks just their albums
-        .onDrop(of: [.musicItems], isTargeted: $dropping) { _ in
+        .onDrop(of: [.musicItems, .musicPlaylistItems], isTargeted: $dropping) { _ in
             guard !engine.busy else { return false }
             lastPane = .overview  // the Deck shows the check
             engine.fixDropped()
@@ -173,6 +173,8 @@ struct ContentView: View {
 extension UTType {
     /// What Music puts on the pasteboard when you drag songs, albums or playlists (declared in Info.plist).
     static let musicItems = UTType(importedAs: "com.apple.Music.Oidl")
+    /// The same from inside a playlist, such as Favourite Songs.
+    static let musicPlaylistItems = UTType(importedAs: "com.apple.Music.Ospc")
 }
 
 /// Covers the window while songs from Music are dragged over it.
@@ -903,8 +905,13 @@ struct SplitGroupCard: View {
 // MARK: - History
 
 struct HistoryView: View {
+    enum Layout: String { case writes, albums }
+    struct Target { var backup: Backup; var album: HistoryAlbum? }
+
     @EnvironmentObject var engine: Engine
-    @State private var restoring: Backup?
+    @AppStorage("historyLayout") private var layout = Layout.writes
+    @State private var expanded: Set<String> = []
+    @State private var restoring: Target?
 
     var body: some View {
         Group {
@@ -912,9 +919,24 @@ struct HistoryView: View {
                 ContentUnavailableView("No changes yet", systemImage: "clock", description: Text("Every write saves the old names here first."))
             } else {
                 ScrollView {
+                    // every album is its own row of the lazy stack, so a big write only lays out what's on screen
                     LazyVStack(spacing: 10) {
-                        ForEach(engine.history) { b in
-                            BackupRow(backup: b, restoring: $restoring)
+                        switch layout {
+                        case .writes:
+                            ForEach(engine.history) { b in
+                                BackupRow(backup: b, expanded: expanded.contains(b.id), restoring: $restoring) {
+                                    if expanded.remove(b.id) == nil { expanded.insert(b.id) }
+                                }
+                                if expanded.contains(b.id) {
+                                    ForEach(engine.historyAlbums(b)) { a in
+                                        HistoryAlbumRow(album: a, showDate: false, restoring: $restoring).padding(.leading, 24)
+                                    }
+                                }
+                            }
+                        case .albums:
+                            ForEach(engine.history) { b in
+                                ForEach(engine.historyAlbums(b)) { a in HistoryAlbumRow(album: a, showDate: true, restoring: $restoring) }
+                            }
                         }
                     }
                     .padding(20)
@@ -924,46 +946,97 @@ struct HistoryView: View {
             }
         }
         .navigationTitle("History")
-        .confirmationDialog("Put back the names saved before this change?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
-            Button(plain(AttributedString(localized: "Restore ^[\(restoring?.before.count ?? 0) track](inflect: true)"))) { if let b = restoring { Task { await engine.restore(b) } } }
+        .toolbar {
+            ToolbarItem {
+                Picker("Show", selection: $layout) {
+                    Text("By write").tag(Layout.writes)
+                    Text("By album").tag(Layout.albums)
+                }
+                .pickerStyle(.segmented)
+                .help("List each write as a whole, or every album on its own to restore one at a time")
+            }
+        }
+        .confirmationDialog(restoring?.album.map { String(localized: "Put back the names \($0.title) had before this change?") }
+                                ?? String(localized: "Put back the names saved before this change?"),
+                            isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } })) {
+            let count = restoring.map { $0.album?.ids.count ?? $0.backup.before.count } ?? 0
+            Button(plain(AttributedString(localized: "Restore ^[\(count) track](inflect: true)"))) {
+                if let t = restoring { Task { await engine.restore(t.backup, album: t.album) } }
+            }
         }
     }
 }
 
-/// One write in History: what it changed, and a way to put the old names back.
+/// One write in History: when, how much, and a way to put all of its old names back.
 struct BackupRow: View {
     @EnvironmentObject var engine: Engine
     var backup: Backup
-    @Binding var restoring: Backup?
-    @State private var expanded = false
+    var expanded: Bool
+    @Binding var restoring: HistoryView.Target?
+    var toggle: () -> Void
 
     var title: String {
         backup.albums.prefix(2).joined(separator: ", ") + (backup.albums.count > 2 ? " +\(backup.albums.count - 2)" : "")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title.isEmpty ? String(localized: "Changed names") : title).font(.headline).lineLimit(1)
-                    Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.after.count) track](inflect: true)")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Button(expanded ? "Hide changes" : "Show changes") { withAnimation(.snappy) { expanded.toggle() } }
-                    .buttonStyle(.link).font(.callout)
-                Button("Restore…") { restoring = backup }.glassButton().disabled(engine.busy)
-                    .help("Put back the names these tracks had before this write")
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title.isEmpty ? String(localized: "Changed names") : title).font(.headline).lineLimit(1)
+                Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.albums.count) album](inflect: true) · ^[\(backup.after.count) track](inflect: true)")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            if expanded {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(backup.after.keys.sorted(), id: \.self) { id in
-                        ForEach(Field.allCases.filter { backup.after[id]?[$0] != nil }, id: \.self) { f in
-                            ChangeLine(label: f.localizedLabel, before: backup.before[id]?[f] ?? "", after: backup.after[id]?[f] ?? "", accent: nil)
+            Spacer(minLength: 8)
+            Button(expanded ? "Hide albums" : "Show albums", action: toggle).buttonStyle(.link).font(.callout)
+            Button("Restore All…") { restoring = .init(backup: backup) }.glassButton().disabled(engine.busy)
+                .help("Put back the names these tracks had before this write")
+        }
+        .padding(14)
+        .card(cornerRadius: 14)
+    }
+}
+
+/// One album of a write: its name changes, its songs on request, and a restore for just this album.
+struct HistoryAlbumRow: View {
+    @EnvironmentObject var engine: Engine
+    var album: HistoryAlbum
+    var showDate: Bool
+    @Binding var restoring: HistoryView.Target?
+    @State private var showTracks = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Sleeve(artwork: album.artwork, size: 44)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(album.title).font(.headline).lineLimit(1)
+                        Text([album.artist.isEmpty ? nil : album.artist,
+                              showDate ? album.backup.date.formatted(date: .abbreviated, time: .shortened) : nil,
+                              String(AttributedString(localized: "^[\(album.ids.count) track](inflect: true)").characters)]
+                                .compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Restore…") { restoring = .init(backup: album.backup, album: album) }.glassButton().disabled(engine.busy)
+                        .help("Put back the names this album's tracks had before this write")
+                }
+                ForEach(album.albumChanges, id: \.0) { f, before, after in
+                    ChangeLine(label: f.localizedLabel, before: before, after: after, accent: nil)
+                }
+                if !album.trackChanges.isEmpty {
+                    if showTracks {
+                        ForEach(album.trackChanges, id: \.id) { t in
+                            ForEach(t.fields, id: \.0) { f, before, after in
+                                ChangeLine(label: f.localizedLabel, before: before, after: after, accent: nil)
+                            }
                         }
                     }
+                    Button { showTracks.toggle() } label: {
+                        Text(showTracks ? "Hide track changes" : "Show changes to ^[\(album.trackChanges.count) track](inflect: true)")
+                    }
+                        .buttonStyle(.link).font(.caption)
                 }
-                .padding(.top, 2)
             }
         }
         .padding(14)

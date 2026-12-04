@@ -52,6 +52,20 @@ struct Backup: Codable, Identifiable, Hashable {
     var albums: [String]
     var before: [String: [Field: String]]
     var after: [String: [Field: String]]
+    var songAlbums: [String: String]? = nil  // song ID -> the album it was written as part of; missing in backups before 2.6.1
+}
+
+/// One album's part of a write in History, which can be restored by itself.
+struct HistoryAlbum: Identifiable {
+    var backup: Backup
+    var album: String            // the album's name when it was checked, as in Backup.albums
+    var title: String            // the name it was given
+    var artist: String
+    var artwork: URL?
+    var ids: [String]
+    var albumChanges: [(Field, String, String)]                // album and album artist, once
+    var trackChanges: [(id: String, fields: [(Field, String, String)])]
+    var id: String { backup.file + "|" + album }
 }
 
 @MainActor
@@ -161,6 +175,40 @@ final class Engine: ObservableObject {
         history = files.filter { $0.pathExtension == "json" }
             .compactMap { (try? Data(contentsOf: $0)).flatMap { try? dec.decode(Backup.self, from: $0) } }
             .sorted { $0.date > $1.date }
+        historyGroups = [:]
+    }
+
+    private var historyGroups: [String: [HistoryAlbum]] = [:]
+
+    /// A write split into its albums, worked out once per backup. Older backups don't say which album each
+    /// song belonged to: those songs are matched to the albums ReTag knows now, then by the album name written.
+    func historyAlbums(_ b: Backup) -> [HistoryAlbum] {
+        if let cached = historyGroups[b.file] { return cached }
+        var known: [String: AlbumRecord] = [:]
+        for r in albums { for pid in r.memberIDs { known[pid] = r } }
+        var byAlbum: [String: [String]] = [:]
+        for pid in b.after.keys {
+            let name = b.songAlbums?[pid] ?? known[pid]?.key.album ?? b.before[pid]?[.album] ?? b.after[pid]?[.album] ?? ""
+            byAlbum[name, default: []].append(pid)
+        }
+        let groups = byAlbum.map { name, ids -> HistoryAlbum in
+            let ids = ids.sorted()
+            let record = ids.lazy.compactMap { known[$0] }.first
+            let change = { (f: Field) -> (Field, String, String)? in
+                ids.lazy.compactMap { pid in b.after[pid]?[f].map { (f, b.before[pid]?[f] ?? "", $0) } }.first
+            }
+            let tracks = ids.compactMap { pid -> (id: String, fields: [(Field, String, String)])? in
+                let fields = Field.allCases.filter { !$0.isAlbumLevel }.compactMap { f in b.after[pid]?[f].map { (f, b.before[pid]?[f] ?? "", $0) } }
+                return fields.isEmpty ? nil : (pid, fields)
+            }
+            return HistoryAlbum(backup: b, album: name,
+                                title: change(.album)?.2 ?? (name.isEmpty ? String(localized: "Other songs") : name),
+                                artist: change(.albumArtist)?.2 ?? record?.displayArtist ?? "",
+                                artwork: record?.artworkURL(size: 200), ids: ids,
+                                albumChanges: [Field.album, .albumArtist].compactMap(change), trackChanges: tracks)
+        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        historyGroups[b.file] = groups
+        return groups
     }
 
     // MARK: settings side effects
@@ -530,7 +578,7 @@ final class Engine: ObservableObject {
     private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String],
                        labels: [String: AlbumRecord], kind: WriteProgress.Kind) async -> Set<String> {
         let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: sources,
-                            albums: albums, before: before, after: after)
+                            albums: albums, before: before, after: after, songAlbums: labels.mapValues(\.key.album))
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
         defer { loadHistory(); phase = String(localized: "Ready"); endProgress() }
         do {
@@ -550,20 +598,23 @@ final class Engine: ObservableObject {
         }
     }
 
-    func restore(_ backup: Backup) async {
+    /// Puts back the names saved before a write: all of it, or only one album's songs.
+    func restore(_ backup: Backup, album: HistoryAlbum? = nil) async {
         guard !writing else { return }
         writing = true
         defer { writing = false; phase = String(localized: "Ready"); endProgress() }
         do {
-            phase = String(localized: "Restoring \(backup.before.count) tracks…")
+            let only = album.map { Set($0.ids) }
+            let before = only.map { ids in backup.before.filter { ids.contains($0.key) } } ?? backup.before
+            phase = String(localized: "Restoring \(before.count) tracks…")
             var labels: [String: AlbumRecord] = [:]
             for r in albums { for pid in r.memberIDs { labels[pid] = r } }
-            let res = try await MusicBridge.write(backup.before, playlists: backup.playlists,
-                                                  progress: progressReporter(.restore, total: backup.before.count, labels: labels))
+            let res = try await MusicBridge.write(before, playlists: backup.playlists,
+                                                  progress: progressReporter(.restore, total: before.count, labels: labels))
             for (pid, r) in res where r != "ok" { log("restore \(pid): \(r)") }
             let bad = res.values.filter { $0 != "ok" }.count
             if bad > 0 { error = String(localized: "\(bad) tracks could not be restored") }
-            let restoredAlbums = Set(backup.albums)
+            let restoredAlbums = album.map { Set([$0.album]) } ?? Set(backup.albums)
             for i in results.indices where restoredAlbums.contains(results[i].key.album) { results[i].written = false }
             save(results, "results.json")  // or the albums show as Written again after a relaunch
         } catch {
