@@ -32,9 +32,39 @@ struct SourcesPanel: View {
         return k == "favorite songs" ? "favourite songs" : k
     }
 
-    func toggle(_ p: MusicBridge.PlaylistInfo) -> some View {
-        Toggle(isOn: Binding(
-            get: { Pref.sourceList.contains { key($0) == key(p.name) } },
+    /// The chosen sources, read from the observed setting so every row and chip redraws together.
+    var selected: Set<String> {
+        Set(((try? JSONDecoder().decode([String].self, from: Data(sourcesJSON.utf8))) ?? []).map(key))
+    }
+
+    func children(_ folder: MusicBridge.PlaylistInfo) -> [MusicBridge.PlaylistInfo] {
+        playlists.filter { $0.parent == folder.name }
+    }
+
+    /// The folder this playlist sits in, if that folder (or one above it) is on: a run reads all of it.
+    func includingFolder(_ p: MusicBridge.PlaylistInfo, _ selected: Set<String>) -> MusicBridge.PlaylistInfo? {
+        var parent = playlists.first { $0.name == p.parent && $0.kind == "folderPlaylist" }
+        var found: MusicBridge.PlaylistInfo?
+        while let f = parent {
+            if selected.contains(key(f.name)) { found = f }
+            parent = playlists.first { $0.name == f.parent && $0.kind == "folderPlaylist" }
+        }
+        return found
+    }
+
+    /// Playlists inside a folder that a run will read: picked one by one, or all of them when the folder is on.
+    func includedInside(_ folder: MusicBridge.PlaylistInfo, _ selected: Set<String>, folderOn: Bool) -> Int {
+        let on = folderOn || selected.contains(key(folder.name))
+        return children(folder).reduce(0) { n, child in
+            child.kind == "folderPlaylist" ? n + includedInside(child, selected, folderOn: on)
+                                           : n + (on || selected.contains(key(child.name)) ? 1 : 0)
+        }
+    }
+
+    func toggle(_ p: MusicBridge.PlaylistInfo, _ selected: Set<String>) -> some View {
+        let byFolder = includingFolder(p, selected)
+        return Toggle(isOn: Binding(
+            get: { byFolder != nil || selected.contains(key(p.name)) },
             set: { on in
                 var list = Pref.sourceList.filter { key($0) != key(p.name) }
                 if on { list.append(p.name.trimmingCharacters(in: .whitespaces)) }
@@ -44,29 +74,24 @@ struct SourcesPanel: View {
             HStack {
                 Image(systemName: p.kind == "folderPlaylist" ? "folder" : "music.note.list").foregroundStyle(.secondary)
                 Text(p.name.trimmingCharacters(in: .whitespaces))
-                if p.kind == "folderPlaylist", case let on = selectedInside(p), on > 0 {
+                if p.kind == "folderPlaylist", case let on = includedInside(p, selected, folderOn: byFolder != nil), on > 0 {
                     Text("\(on) on").font(.caption).foregroundStyle(.tint)  // visible while the folder is collapsed
                 }
                 Spacer()
                 Text("\(p.count)").foregroundStyle(.secondary).monospacedDigit()
             }
         }
-        .disabled(wholeLibrary)
-    }
-
-    func selectedInside(_ folder: MusicBridge.PlaylistInfo) -> Int {
-        playlists.filter { $0.parent == folder.name }.reduce(0) { n, child in
-            n + (Pref.sourceList.contains { key($0) == key(child.name) } ? 1 : 0) + (child.kind == "folderPlaylist" ? selectedInside(child) : 0)
-        }
+        .disabled(wholeLibrary || byFolder != nil)
+        .help(byFolder.map { String(localized: "Included with the folder \($0.name.trimmingCharacters(in: .whitespaces))") } ?? "")
     }
 
     /// A folder is a collapsed row (its own toggle selects the whole folder) with its playlists inside.
-    func node(_ p: MusicBridge.PlaylistInfo) -> AnyView {
-        guard p.kind == "folderPlaylist" else { return AnyView(toggle(p)) }
+    func node(_ p: MusicBridge.PlaylistInfo, _ selected: Set<String>) -> AnyView {
+        guard p.kind == "folderPlaylist" else { return AnyView(toggle(p, selected)) }
         return AnyView(DisclosureGroup {
-            ForEach(playlists.filter { $0.parent == p.name }) { child in node(child) }
+            ForEach(children(p)) { child in node(child, selected) }
         } label: {
-            toggle(p)
+            toggle(p, selected)
         })
     }
 
@@ -89,7 +114,8 @@ struct SourcesPanel: View {
                     }
                 }
                 if playlists.isEmpty && loadError == nil { ProgressView().frame(maxWidth: .infinity) }
-                ForEach(playlists.filter { $0.parent.isEmpty }) { p in node(p) }
+                let selected = selected
+                ForEach(playlists.filter { $0.parent.isEmpty }) { p in node(p, selected) }
             } header: {
                 Text("Playlists and folders")
             } footer: {

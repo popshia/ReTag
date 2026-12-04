@@ -999,6 +999,16 @@
         }
       }
     },
+    "Included with the folder %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已隨資料夾「%@」一併包含"
+          }
+        }
+      }
+    },
     "Installing…": {
       "localizations": {
         "zh-Hant": {
