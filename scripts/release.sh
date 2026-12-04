@@ -19,8 +19,17 @@ ln -s /Applications "$STAGE/Applications"  # drag-to-install target
 hdiutil create -volname "Retag $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 hdiutil verify "$DMG" >/dev/null
 
+# Release notes (also shown in the app's update prompt): every commit subject since the previous release.
+PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+NOTES=build/release-notes.md
+{
+  echo "## What's new"
+  git log --no-merges --format='- %s' ${PREV:+"$PREV..HEAD"}
+  echo
+  echo "Open the dmg and drag Retag to Applications, or click Update when Retag offers it. The app is ad-hoc signed, not notarized: if macOS blocks it the first time, open System Settings → Privacy & Security and click Open Anyway."
+} > "$NOTES"
+
 git tag -a "$TAG" -m "Retag $VERSION"
 git push -q origin "$TAG"
-gh release create "$TAG" "$DMG" --title "Retag $VERSION" --generate-notes \
-  --notes "Open the dmg and drag Retag to Applications. The app is ad-hoc signed, not notarized: if macOS blocks it the first time, open System Settings → Privacy & Security and click Open Anyway."
+gh release create "$TAG" "$DMG" --title "Retag $VERSION" --notes-file "$NOTES"
 echo "Released $TAG with $DMG"

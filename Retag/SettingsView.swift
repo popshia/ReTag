@@ -9,6 +9,7 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             AutomationSettings().tabItem { Label("Automation", systemImage: "clock") }.tag("automation")
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }.tag("advanced")
+            AboutSettings().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
         .frame(width: 520, height: 420)
     }
@@ -136,6 +137,35 @@ struct AutomationSettings: View {
         .onChange(of: scheduleHours) { engine.applySettings() }
         .onChange(of: watchLibrary) { engine.applySettings() }
         .onChange(of: hideDock) { engine.applySettings() }
+    }
+}
+
+struct AboutSettings: View {
+    @EnvironmentObject var updater: Updater
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
+            Text("Retag").font(.title2.bold())
+            Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
+            Button {
+                Task {
+                    await updater.check(userInitiated: true)
+                    if updater.available != nil {  // the update sheet opens on the main window
+                        openWindow(id: "main")
+                        NSApp.activate(ignoringOtherApps: true)
+                    }
+                }
+            } label: {
+                if updater.checking { ProgressView().controlSize(.small) } else { Text("Check for Updates") }
+            }
+            .disabled(updater.checking).padding(.top, 6)
+            if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            Link("Release notes on GitHub", destination: URL(string: "https://github.com/\(Updater.repo)/releases")!).font(.callout)
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

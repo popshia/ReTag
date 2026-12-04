@@ -15,11 +15,13 @@
 		872FF57638063E40C1E7B09C /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBE7F04F7A5303063D542B69 /* Engine.swift */; };
 		A7AE22E78FA213BE7BB3E268 /* RetagApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E769AD400C72BF26307BA7 /* RetagApp.swift */; };
 		B09BC7638525DFB7AAD0A2EE /* RetagCore in Frameworks */ = {isa = PBXBuildFile; productRef = CA978AE4C34F5BB360C82F6B /* RetagCore */; };
+		C8E23AF36108F61F44D6B859 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34612410C43DB761D9D305B5 /* Updater.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		18E769AD400C72BF26307BA7 /* RetagApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetagApp.swift; sourceTree = "<group>"; };
 		213BDBA7A5227FEA8CBB0327 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		34612410C43DB761D9D305B5 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		49BA2CC3102AE39FB517D1B1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		759F53A0F7AA8D5BD845C1CB /* MusicBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicBridge.swift; sourceTree = "<group>"; };
 		8111AC753C08EEB0047CE2FA /* RetagCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = RetagCore; path = RetagCore; sourceTree = SOURCE_ROOT; };
@@ -62,6 +64,7 @@
 				18E769AD400C72BF26307BA7 /* RetagApp.swift */,
 				213BDBA7A5227FEA8CBB0327 /* SettingsView.swift */,
 				8445C5EACB40EB81EE41EB99 /* Theme.swift */,
+				34612410C43DB761D9D305B5 /* Updater.swift */,
 			);
 			path = Retag;
 			sourceTree = "<group>";
@@ -164,6 +167,7 @@
 				A7AE22E78FA213BE7BB3E268 /* RetagApp.swift in Sources */,
 				23997EA14EE34E8225E525F5 /* SettingsView.swift in Sources */,
 				72B7A66D04ACC486DDDA2E99 /* Theme.swift in Sources */,
+				C8E23AF36108F61F44D6B859 /* Updater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

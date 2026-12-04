@@ -48,6 +48,7 @@ enum AlbumFilter: String, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var updater: Updater
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
     var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
@@ -78,6 +79,8 @@ struct ContentView: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
+        .task { await updater.checkAtLaunch() }
+        .sheet(item: $updater.available) { UpdateSheet(release: $0).environmentObject(updater).environmentObject(engine) }
         .alert("Something went wrong", isPresented: Binding(get: { engine.error != nil }, set: { if !$0 { engine.error = nil } })) {
             Button("OK") { engine.error = nil }
         } message: {
