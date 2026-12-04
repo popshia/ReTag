@@ -148,11 +148,12 @@ struct SourcesPanel: View {
         let all: [MusicBridge.PlaylistInfo]
         do { all = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription; return }
         // playlists you follow (Apple Music's or other people's) can't be changed: leave them out, and folders left empty
-        var shown = all.filter { $0.kind != "subscriptionPlaylist" }
+        // a constant to look through: reading the list while removeAll changes it crashes the app
+        let editable = all.filter { $0.kind != "subscriptionPlaylist" }
         func hasPlaylists(_ folder: MusicBridge.PlaylistInfo) -> Bool {
-            shown.contains { $0.parent == folder.name && ($0.kind != "folderPlaylist" || hasPlaylists($0)) }
+            editable.contains { $0.parent == folder.name && ($0.kind != "folderPlaylist" || hasPlaylists($0)) }
         }
-        shown.removeAll { $0.kind == "folderPlaylist" && !hasPlaylists($0) }
+        let shown = editable.filter { $0.kind != "folderPlaylist" || hasPlaylists($0) }
         playlists = shown
         let gone = Set(all.filter { p in !shown.contains { $0.name == p.name } }.map { key($0.name) })
         if Pref.sourceList.contains(where: { gone.contains(key($0)) }) {
