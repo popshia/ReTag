@@ -1,7 +1,37 @@
 import RetagCore
 import SwiftUI
 
-enum Pane: String, Hashable { case overview, review, results, splits, history }
+enum Pane: String, Hashable { case overview, albums, splits, history }
+
+/// The Albums page's filters. The Deck's stat chips count with the same rules, so each number matches its list.
+enum AlbumFilter: String, CaseIterable {
+    case review, jp, tw, written, fine, notFound, all
+    static let key = "albumsFilter"
+
+    var label: String {
+        switch self {
+        case .review: "To review"
+        case .jp: "Japanese"
+        case .tw: "Taiwanese"
+        case .written: "Written"
+        case .fine: "Already fine"
+        case .notFound: "Not found"
+        case .all: "All"
+        }
+    }
+
+    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>) -> Bool {
+        switch self {
+        case .review: inReview.contains(r.key)
+        case .jp: r.region == .jp && !r.changes.isEmpty
+        case .tw: r.region == .tw && !r.changes.isEmpty
+        case .written: r.written
+        case .fine: r.status == .noChange || r.status == .notJPTW
+        case .notFound: r.status == .notFound
+        case .all: true
+        }
+    }
+}
 
 struct ContentView: View {
     @EnvironmentObject var engine: Engine
@@ -13,8 +43,7 @@ struct ContentView: View {
             List(selection: pane) {
                 Label("Deck", systemImage: "opticaldisc").tag(Pane.overview)
                 Section("Library") {
-                    Label("Review", systemImage: "checklist").badge(engine.review.count).tag(Pane.review)
-                    Label("Last run", systemImage: "list.bullet.rectangle").tag(Pane.results)
+                    Label("Albums", systemImage: "square.stack").badge(engine.review.count).tag(Pane.albums)
                     Label("Split albums", systemImage: "square.split.2x1").badge(Planner.splitAlbums(engine.results).count).tag(Pane.splits)
                     Label("History", systemImage: "clock.arrow.circlepath").tag(Pane.history)
                 }
@@ -24,8 +53,7 @@ struct ContentView: View {
             Group {
                 switch lastPane {
                 case .overview: OverviewView(pane: pane)
-                case .review: AlbumListView(title: "Review", records: engine.review, reviewMode: true)
-                case .results: AlbumListView(title: "Last run", records: engine.results, reviewMode: false)
+                case .albums: AlbumListView()
                 case .splits: SplitsView()
                 case .history: HistoryView()
                 }
@@ -59,8 +87,7 @@ struct OverviewView: View {
     @AppStorage(SettingsView.tabKey) private var settingsTab = "automation"
     @Environment(\.openSettings) private var openSettings
     @State private var showSources = false
-    @AppStorage(AlbumListView.reviewFilterKey) private var reviewFilter = "default"
-    @AppStorage(AlbumListView.lastRunFilterKey) private var lastRunFilter = "default"
+    @AppStorage(AlbumFilter.key) private var albumsFilter = AlbumFilter.review
 
     var shown: AlbumRecord? { engine.current ?? engine.results.last(where: { $0.artwork != nil }) }
 
@@ -184,7 +211,7 @@ struct OverviewView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            .help("Auto write writes complete albums with clear evidence; everything else still goes to Review")
+            .help("Auto write writes complete albums with clear evidence; everything else waits in Albums → To review")
             Divider().padding(.leading, 44)
             Button { showSources.toggle() } label: { OptionRow(icon: "music.note.list", title: "Sources") { disclosure(sourcesText) } }
                 .buttonStyle(.plain).help("Choose languages, playlists and folders")
@@ -233,19 +260,22 @@ struct OverviewView: View {
         }
     }
 
-    /// Opens a list on the filter a stat chip counts, so the numbers match.
-    func open(_ target: Pane, _ filter: String) {
-        if target == .review { reviewFilter = filter } else { lastRunFilter = filter }
-        pane = target
+    /// A chip with the number of albums a filter shows; clicking it opens Albums on that filter.
+    func chip(_ filter: AlbumFilter, _ label: String, tint: Color = .primary) -> some View {
+        let inReview = Set(engine.review.map(\.key))
+        return StatChip(value: engine.albums.filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
+            albumsFilter = filter
+            pane = .albums
+        }
     }
 
     var stats: some View {
         HStack(spacing: 0) {
-            StatChip(value: engine.results.count, label: "Checked") { open(.results, "all") }
-            StatChip(value: engine.results.filter { $0.region == .jp && !$0.changes.isEmpty }.count, label: "Japanese", tint: Theme.jp) { open(.results, "jp") }
-            StatChip(value: engine.results.filter { $0.region == .tw && !$0.changes.isEmpty }.count, label: "Taiwanese", tint: Theme.tw) { open(.results, "tw") }
-            StatChip(value: engine.results.filter(\.written).count, label: "Written", tint: .green) { open(.results, "written") }
-            StatChip(value: engine.review.count, label: "In Review", tint: .orange) { open(.review, "default") }
+            chip(.all, "Albums")
+            chip(.jp, "Japanese", tint: Theme.jp)
+            chip(.tw, "Taiwanese", tint: Theme.tw)
+            chip(.written, "Written", tint: .green)
+            chip(.review, "To review", tint: .orange)
         }
         .padding(4)
         .glassPanel(cornerRadius: 14)
@@ -295,42 +325,21 @@ struct StatChip: View {
     }
 }
 
-// MARK: - Album list (review sheet)
+// MARK: - Albums: the last run plus everything still waiting in Review
 
 struct AlbumListView: View {
     @EnvironmentObject var engine: Engine
-    var title: String
-    var records: [AlbumRecord]
-    var reviewMode: Bool
     @State private var selection = Set<AlbumKey>()
-    @AppStorage private var filter: String  // set by the Deck's stat chips, so a chip opens the list its number counts
+    @AppStorage(AlbumFilter.key) private var filter = AlbumFilter.review  // the Deck's stat chips set it
     @State private var query = ""
     @State private var confirm = false
 
-    static let reviewFilterKey = "reviewFilter", lastRunFilterKey = "lastRunFilter"
-
-    init(title: String, records: [AlbumRecord], reviewMode: Bool) {
-        self.title = title; self.records = records; self.reviewMode = reviewMode
-        _filter = AppStorage(wrappedValue: "default", reviewMode ? Self.reviewFilterKey : Self.lastRunFilterKey)
-    }
-
-    var filters: [(tag: String, label: String)] {
-        reviewMode ? [("default", "All"), ("jp", "Japanese"), ("tw", "Taiwanese"), ("check", "Needs a look")]
-                   : [("default", "Changes"), ("jp", "Japanese"), ("tw", "Taiwanese"), ("written", "Written"),
-                      ("fine", "Already fine"), ("notfound", "Not found"), ("all", "All")]
-    }
+    var records: [AlbumRecord] { engine.albums }
+    var inReview: Set<AlbumKey> { Set(engine.review.map(\.key)) }
 
     var shown: [AlbumRecord] {
-        let byFilter: [AlbumRecord] = switch filter {
-        case "default": reviewMode ? records : records.filter { !$0.changes.isEmpty }
-        case "jp": records.filter { $0.region == .jp && !$0.changes.isEmpty }
-        case "tw": records.filter { $0.region == .tw && !$0.changes.isEmpty }
-        case "written": records.filter(\.written)
-        case "check": records.filter { !$0.isConfident }
-        case "fine": records.filter { $0.status == .noChange || $0.status == .notJPTW }
-        case "notfound": records.filter { $0.status == .notFound }
-        default: records
-        }
+        let inReview = inReview
+        let byFilter = records.filter { filter.matches($0, inReview: inReview) }
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return byFilter }
         return byFilter.filter { r in
@@ -351,11 +360,11 @@ struct AlbumListView: View {
                     ContentUnavailableView.search(text: query)
                 } else {
                     ContentUnavailableView {
-                        Label(reviewMode ? "Nothing to review" : "No albums here", systemImage: "opticaldisc")
+                        Label(filter == .review ? "Nothing to review" : "No albums here", systemImage: "opticaldisc")
                     } description: {
-                        Text(reviewMode ? "Changes that need a look land here after a run." : "Albums from the last run show up here.")
+                        Text(filter == .review ? "Changes that need a look land here after a run." : "Albums from the last run show up here.")
                     } actions: {
-                        if filter == "default" {
+                        if filter == .review || filter == .all {
                             Button { engine.runNow() } label: { Label("Run", systemImage: "play.fill") }
                                 .glassButton(prominent: true).disabled(engine.running)
                         }
@@ -376,20 +385,19 @@ struct AlbumListView: View {
                 }
             }
         }
-        .navigationTitle(title)
+        .navigationTitle("Albums")
         .searchable(text: $query, placement: .toolbar, prompt: "Album, artist or new name")
         .toolbar {
-            if reviewMode {
-                ToolbarItem {
-                    Button { engine.dismissFromReview(records.filter { selection.contains($0.key) }); selection = [] } label: {
-                        Label("Keep current names", systemImage: "xmark.circle")
-                    }
-                    .labelStyle(.titleAndIcon)
-                    .glassButton(prominent: true).tint(.red)
-                    .disabled(selection.isEmpty).help("Keep the current names for the selected albums and remove them from Review")
+            ToolbarItem {
+                Button { engine.dismissFromReview(writable); selection = [] } label: {
+                    Label("Keep current names", systemImage: "xmark.circle")
                 }
-                if #available(macOS 26.0, *) { ToolbarSpacer(.fixed) }  // two separate glass buttons, not one group
+                .labelStyle(.titleAndIcon)
+                .glassButton(prominent: true).tint(.red)
+                .disabled(!writable.contains { inReview.contains($0.key) })
+                .help("Keep the current names for the selected albums and take them out of To review")
             }
+            if #available(macOS 26.0, *) { ToolbarSpacer(.fixed) }  // two separate glass buttons, not one group
             ToolbarItem {
                 Button { confirm = true } label: {
                     Label(writable.isEmpty ? "Write" : "Write ^[\(trackCount) track](inflect: true)", systemImage: "square.and.pencil")
@@ -410,7 +418,7 @@ struct AlbumListView: View {
 
     var filterPicker: some View {
         Picker("Show", selection: $filter) {
-            ForEach(filters, id: \.tag) { Text($0.label).tag($0.tag) }
+            ForEach(AlbumFilter.allCases, id: \.self) { Text($0.label).tag($0) }
         }
         .labelsHidden()
     }

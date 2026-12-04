@@ -122,7 +122,7 @@ struct AutomationSettings: View {
                 }
                 Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
             } header: { Text("Background checks") } footer: {
-                Text("Background checks only look at songs Retag has not seen before. Uncertain changes always wait in Review.")
+                Text("Background checks only look at songs Retag has not seen before. Uncertain changes always wait in Albums → To review.")
                     .foregroundStyle(.secondary)
             }
             Section("App") {

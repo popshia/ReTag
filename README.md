@@ -7,7 +7,7 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 - Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface.
 - Finds each album in the Apple Music catalog, then compares the JP and TW storefront names for each track to decide which region's names are the original.
 - Writes a whole album or none of it, library copies included, so albums don't split in Music. The Split albums pane finds albums that are already split and merges them.
-- Changes with strong evidence can be written automatically. Everything else waits in Review. Every write saves a backup that History can restore.
+- Changes with strong evidence can be written automatically. Everything else waits in Albums → To review, next to the full results of the last run. Every write saves a backup that History can restore.
 - Background checks run when the Music library changes or on a schedule, and only look at songs Retag hasn't seen yet.
 
 ## Build

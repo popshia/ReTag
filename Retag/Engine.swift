@@ -345,6 +345,12 @@ final class Engine: ObservableObject {
         }
     }
 
+    /// What the Albums page lists: the last run, plus albums from earlier runs still waiting in Review.
+    var albums: [AlbumRecord] {
+        let fromRun = Set(results.map(\.key))
+        return results + review.filter { !fromRun.contains($0.key) }
+    }
+
     func dismissFromReview(_ records: [AlbumRecord]) {
         review.removeAll { r in records.contains { $0.key == r.key } }
         save(review, "review.json")
