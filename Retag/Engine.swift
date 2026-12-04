@@ -18,6 +18,10 @@ enum Pref {
     static let keepAwake = "keepAwake"
     static let sourceStore = "sourceStore"
     static let ignoreCache = "ignoreCache"         // Run looks at every song in the sources, not only new ones
+    static let onboarded = "onboarded"             // first-launch setup finished (not registered: unset means "decide at launch")
+    static let onboardingStep = "onboardingStep"   // where setup resumes, e.g. after a relaunch for the interface language
+    static let checkUpdates = "checkUpdates"
+    static let notify = "notifyBackground"
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
 
@@ -25,7 +29,8 @@ enum Pref {
         UserDefaults.standard.register(defaults: [
             sources: (try? String(decoding: JSONEncoder().encode(defaultSources), as: UTF8.self)) ?? "[]",
             jp: true, tw: true, autoWrite: false, scheduleOn: false, scheduleHours: 6.0,
-            watchLibrary: false, backgroundAutoWrite: true, hideDock: false, keepAwake: true, sourceStore: "gb",
+            watchLibrary: false, backgroundAutoWrite: true, hideDock: false, keepAwake: true, sourceStore: "tw",
+            checkUpdates: true, notify: true,
         ])
     }
 
@@ -59,6 +64,7 @@ final class Engine: ObservableObject {
     @Published var startedAt: Date?
     @Published var results: [AlbumRecord] = []     // last run
     @Published var error: String?
+    @Published var accessDenied = false             // the error is missing Music access; the alert offers System Settings
     // persisted
     @Published var review: [AlbumRecord] = []      // changes waiting for a human
     @Published var history: [Backup] = []
@@ -93,6 +99,10 @@ final class Engine: ObservableObject {
             // builds before 2.1 saved an English sentence; keep its numbers
             ?? (defaults.string(forKey: "lastSummary") ?? "").matches(of: #/\d+/#).prefix(3).compactMap { Int($0.output) }
         loadHistory()
+        // people updating from before setup existed already chose their settings
+        if defaults.object(forKey: Pref.onboarded) == nil, lastRun != nil || !review.isEmpty || !results.isEmpty || !history.isEmpty {
+            defaults.set(true, forKey: Pref.onboarded)
+        }
         applySettings()
     }
 
@@ -220,7 +230,7 @@ final class Engine: ObservableObject {
             var regions = Set<Region>()
             if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
             if defaults.bool(forKey: Pref.tw) { regions.insert(.tw) }
-            let planner = Planner(catalog: catalog, sourceStore: defaults.string(forKey: Pref.sourceStore) ?? "gb", regions: regions)
+            let planner = Planner(catalog: catalog, sourceStore: defaults.string(forKey: Pref.sourceStore) ?? "tw", regions: regions)
 
             var toWrite: [AlbumRecord] = []
             for start in stride(from: 0, to: groups.count, by: 10) {
@@ -252,6 +262,7 @@ final class Engine: ObservableObject {
             finish(toWrite: [], background: background, reason: reason)
         } catch {
             self.error = error.localizedDescription
+            accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
             finish(toWrite: [], background: background, reason: reason)  // still records the run and saves what was checked
         }
     }
@@ -374,7 +385,31 @@ final class Engine: ObservableObject {
 
     func clearCache() async { await catalog.clearCache() }
 
+    /// The store whose names match the library's: a few songs from the sources are looked up in each candidate
+    /// store, and the first store that finds them all (or else the one that finds the most) wins.
+    func detectStore(candidates: [String], checking: @escaping @MainActor (String) -> Void) async throws -> String? {
+        let tracks = try await defaults.bool(forKey: Pref.wholeLibrary) ? MusicBridge.tracks(nil) : MusicBridge.tracks(sources)
+        let usable = tracks.filter { !$0.album.isEmpty && !$0.artist.isEmpty && !Matcher.isCJK($0.name) }
+        // Western songs read the same in most stores; the songs Retag works on tell the stores apart
+        let asian = usable.filter { Matcher.isAsianGenre($0.genre) }
+        let sample = Array((asian.count >= 3 ? asian : usable).shuffled().prefix(4))
+        guard !sample.isEmpty else { return nil }
+        var best: (store: String, hits: Int)?
+        for store in candidates {
+            checking(store)
+            var hits = 0
+            for t in sample {
+                let found = try await catalog.searchSong("\(t.name) \(t.artist)", store: store)
+                if Matcher.findCollection(t, in: found) != nil { hits += 1 }
+            }
+            if hits > (best?.hits ?? 0) { best = (store, hits) }
+            if hits == sample.count { break }
+        }
+        return best?.store
+    }
+
     private func notify(title: String, body: String) {
+        guard defaults.bool(forKey: Pref.notify) else { return }
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert]) { granted, _ in
             guard granted else { return }

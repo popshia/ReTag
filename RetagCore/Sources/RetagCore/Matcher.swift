@@ -6,6 +6,12 @@ public enum Matcher {
     static let jpGenres = ["j-pop", "j-rock", "anime", "enka", "kayokyoku", "japanese", "j-hip-hop", "vocaloid"]
     static let zhGenres = ["mandopop", "cantopop", "c-pop", "taiwanese", "chinese", "hokkien"]
 
+    /// A Japanese or Chinese-language genre, the songs Retag works on.
+    public static func isAsianGenre(_ genre: String) -> Bool {
+        let g = norm(genre)
+        return (jpGenres + zhGenres).contains(where: g.contains)
+    }
+
     // MARK: script tests
 
     public static func has(_ s: String, _ ranges: [ClosedRange<UInt32>]) -> Bool {

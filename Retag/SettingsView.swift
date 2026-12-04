@@ -18,6 +18,8 @@ struct SettingsView: View {
 /// Languages, whole library and the playlists and folders to check. Shown from the Deck's Sources row.
 struct SourcesPanel: View {
     @EnvironmentObject var engine: Engine
+    var languages = true       // setup asks about languages on its own page
+    var pruneMissing = false   // setup drops sources this library doesn't have (the defaults are examples)
     @AppStorage(Pref.sources) private var sourcesJSON = "[]"
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
@@ -70,9 +72,11 @@ struct SourcesPanel: View {
 
     var body: some View {
         Form {
-            Section("Languages") {
-                Toggle("Japanese (from the JP store)", isOn: $jp)
-                Toggle("Taiwanese (from the TW store)", isOn: $tw)
+            if languages {
+                Section("Languages") {
+                    Toggle("Japanese (from the JP store)", isOn: $jp)
+                    Toggle("Taiwanese (from the TW store)", isOn: $tw)
+                }
             }
             Section {
                 Toggle("Whole library", isOn: $wholeLibrary)
@@ -99,7 +103,11 @@ struct SourcesPanel: View {
 
     func load() async {
         loadError = nil
-        do { playlists = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription }
+        do { playlists = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription; return }
+        if pruneMissing {
+            Pref.sourceList = Pref.sourceList.filter { s in playlists.contains { key($0.name) == key(s) } }
+            sourcesJSON = UserDefaults.standard.string(forKey: Pref.sources) ?? "[]"
+        }
     }
 }
 
@@ -111,6 +119,7 @@ struct AutomationSettings: View {
     @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite = true
     @AppStorage(Pref.hideDock) private var hideDock = false
     @AppStorage(Pref.keepAwake) private var keepAwake = true
+    @AppStorage(Pref.notify) private var notify = true
 
     var body: some View {
         Form {
@@ -122,6 +131,7 @@ struct AutomationSettings: View {
                     Stepper("Every \(scheduleHours.formatted()) hours", value: $scheduleHours, in: 1...48, step: 1)
                 }
                 Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
+                Toggle("Notify me when a background check finds changes", isOn: $notify)
             } header: { Text("Background checks") } footer: {
                 Text("Background checks only look at songs Retag has not seen before. Uncertain changes always wait in Albums → To review.")
                     .foregroundStyle(.secondary)
@@ -143,6 +153,7 @@ struct AutomationSettings: View {
 struct AboutSettings: View {
     @EnvironmentObject var updater: Updater
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(Pref.checkUpdates) private var checkUpdates = true
 
     var body: some View {
         VStack(spacing: 10) {
@@ -161,6 +172,7 @@ struct AboutSettings: View {
                 if updater.checking { ProgressView().controlSize(.small) } else { Text("Check for Updates") }
             }
             .disabled(updater.checking).padding(.top, 6)
+            Toggle("Check for updates at launch", isOn: $checkUpdates).toggleStyle(.checkbox).font(.callout)
             if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             Link("Release notes on GitHub", destination: URL(string: "https://github.com/\(Updater.repo)/releases")!).font(.callout)
         }
@@ -171,21 +183,50 @@ struct AboutSettings: View {
 
 struct AdvancedSettings: View {
     @EnvironmentObject var engine: Engine
-    @AppStorage(Pref.sourceStore) private var sourceStore = "gb"
+    @AppStorage(Pref.sourceStore) private var sourceStore = "tw"
+    @AppStorage(Pref.onboarded) private var onboarded = true
+    @AppStorage(Pref.onboardingStep) private var onboardingStep = 0
+    @Environment(\.openWindow) private var openWindow
     @State private var done: String?
+    @State private var language = AppLanguage.chosen
 
     var body: some View {
         Form {
             Section {
-                TextField("Library store", text: $sourceStore)
+                Picker("Interface language", selection: $language) {
+                    ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
+                }
+                .onChange(of: language) { AppLanguage.chosen = language }
+                if language.needsRelaunch {
+                    HStack {
+                        Text("Takes effect when Retag reopens.").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.running)
+                    }
+                }
+            }
+            Section {
+                StorePicker(store: $sourceStore)
             } footer: {
-                Text("Two-letter Apple Music country your library names currently come from (gb, us…). Used to find each song in the catalog.")
+                Text("The Apple Music country your library's names come from. Retag finds each song there first, so this must match what Music shows.")
                     .foregroundStyle(.secondary)
             }
             Section {
                 Button("Forget checked songs") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
                 Button("Clear catalog cache") { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
                 if let done { Text(done).foregroundStyle(.secondary) }
+            }
+            Section {
+                Button("Set Up Retag Again…") {
+                    onboardingStep = 0
+                    onboarded = false
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .disabled(engine.running)
+            } footer: {
+                Text("Walks through access to Music, sources, store and automation again. Your albums and history are kept.")
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

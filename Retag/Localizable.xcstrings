@@ -1,12 +1,38 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ""
+          }
+        }
+      }
+    },
     "%@": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "%@"
+          }
+        }
+      }
+    },
+    "%@ (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ (%2$@)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（%2$@）"
           }
         }
       }
@@ -243,6 +269,16 @@
         }
       }
     },
+    "Access to Music is turned off": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」的取用權限已關閉"
+          }
+        }
+      }
+    },
     "Advanced": {
       "localizations": {
         "zh-Hant": {
@@ -383,6 +419,46 @@
         }
       }
     },
+    "Allow Retag to use Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許 Retag 使用「音樂」"
+          }
+        }
+      }
+    },
+    "Allow access to Music to detect the store from your library.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許取用「音樂」後，即可從資料庫偵測商店。"
+          }
+        }
+      }
+    },
+    "Allowed": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已允許"
+          }
+        }
+      }
+    },
+    "Allow…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許⋯"
+          }
+        }
+      }
+    },
     "Already fine": {
       "localizations": {
         "zh-Hant": {
@@ -463,6 +539,16 @@
         }
       }
     },
+    "Back": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一步"
+          }
+        }
+      }
+    },
     "Background checks": {
       "localizations": {
         "zh-Hant": {
@@ -479,6 +565,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "背景檢查只會查看 Retag 還沒看過的歌曲。不確定的變更一律留在「專輯」→「待確認」。"
+          }
+        }
+      }
+    },
+    "Background checks only look at songs Retag hasn't seen before.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景檢查只會查看 Retag 尚未看過的歌曲。"
           }
         }
       }
@@ -573,6 +669,16 @@
         }
       }
     },
+    "Check for updates at launch": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟動時檢查更新項目"
+          }
+        }
+      }
+    },
     "Check new songs in the background when the library changes or on a schedule": {
       "localizations": {
         "zh-Hant": {
@@ -633,12 +739,32 @@
         }
       }
     },
+    "Choose how changes are written and whether Retag checks new songs by itself.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇變更的寫入方式，以及 Retag 是否自動檢查新歌曲。"
+          }
+        }
+      }
+    },
     "Choose languages, playlists and folders": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "選擇語言、播放列表和資料夾"
+          }
+        }
+      }
+    },
+    "Choose what to check": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇要檢查的項目"
           }
         }
       }
@@ -653,12 +779,52 @@
         }
       }
     },
+    "Click Allow, then OK when macOS asks whether Retag may control Music.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按一下「允許」，macOS 詢問是否允許 Retag 控制「音樂」時，按一下「好」。"
+          }
+        }
+      }
+    },
+    "Confident means a complete album with clear evidence. Everything else waits in Albums → To review, and every write is backed up in History.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有把握是指專輯完整且證據明確。其他變更會留在「專輯」→「待確認」，每次寫入都會在「紀錄」中備份。"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繼續"
+          }
+        }
+      }
+    },
     "Couldn't check for updates: %@": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "無法檢查更新項目：%@"
+          }
+        }
+      }
+    },
+    "Couldn't detect the store: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法偵測商店：%@"
           }
         }
       }
@@ -673,12 +839,32 @@
         }
       }
     },
+    "Couldn't tell from your library. Pick the country your Apple Music account uses.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法從資料庫判斷。請選擇你的 Apple Music 帳號所在的國家或地區。"
+          }
+        }
+      }
+    },
     "Deck": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "唱盤"
+          }
+        }
+      }
+    },
+    "Detect from Library": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從資料庫偵測"
           }
         }
       }
@@ -743,6 +929,26 @@
         }
       }
     },
+    "Go back and allow access to Music to see your playlists.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請返回上一步允許取用「音樂」，才能看到你的播放列表。"
+          }
+        }
+      }
+    },
+    "Go back to allow access to Music before the first run.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次執行前，請返回允許取用「音樂」。"
+          }
+        }
+      }
+    },
     "Go to Deck": {
       "localizations": {
         "zh-Hant": {
@@ -799,6 +1005,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在安裝⋯"
+          }
+        }
+      }
+    },
+    "Interface language": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "介面語言"
           }
         }
       }
@@ -883,6 +1099,26 @@
         }
       }
     },
+    "Languages and store": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "語言和商店"
+          }
+        }
+      }
+    },
+    "Languages to restore": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要還原的語言"
+          }
+        }
+      }
+    },
     "Last run %@ · %@": {
       "localizations": {
         "en": {
@@ -939,12 +1175,42 @@
         }
       }
     },
+    "Looking up songs from your library in the %@ store…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在「%@」商店中查詢你資料庫裡的歌曲⋯"
+          }
+        }
+      }
+    },
     "Mode": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "模式"
+          }
+        }
+      }
+    },
+    "Music access": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「音樂」取用權限"
+          }
+        }
+      }
+    },
+    "Music opens in the background if it isn't running. Retag only changes song, artist and album names, and saves a backup before every write.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果「音樂」沒有開啟，會在背景開啟。Retag 只會更改歌曲、藝人和專輯名稱，且每次寫入前都會先備份。"
           }
         }
       }
@@ -1029,6 +1295,26 @@
         }
       }
     },
+    "Not Now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稍後再說"
+          }
+        }
+      }
+    },
+    "Not allowed yet": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未允許"
+          }
+        }
+      }
+    },
     "Not found": {
       "localizations": {
         "zh-Hant": {
@@ -1049,12 +1335,32 @@
         }
       }
     },
+    "Notify me when a background check finds changes": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景檢查找到變更時通知我"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "好"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉"
           }
         }
       }
@@ -1079,12 +1385,32 @@
         }
       }
     },
+    "Open System Settings": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開系統設定"
+          }
+        }
+      }
+    },
     "Partial": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "部分"
+          }
+        }
+      }
+    },
+    "Pick the playlists and folders with your Japanese and Taiwanese songs, or check the whole library.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇放有日文和中文歌曲的播放列表和資料夾，或檢查整個資料庫。"
           }
         }
       }
@@ -1169,6 +1495,26 @@
         }
       }
     },
+    "Relaunch Now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重新開啟"
+          }
+        }
+      }
+    },
+    "Relaunch in %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新開啟（%@）"
+          }
+        }
+      }
+    },
     "Release notes on GitHub": {
       "localizations": {
         "zh-Hant": {
@@ -1249,6 +1595,76 @@
         }
       }
     },
+    "Retag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 會詢問「音樂」的取用權限、要檢查的歌曲，以及變更的寫入方式。在你同意之前，不會寫入任何內容。"
+          }
+        }
+      }
+    },
+    "Retag can use Music": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 可以使用「音樂」"
+          }
+        }
+      }
+    },
+    "Retag finds each song in the Apple Music catalog, then reads its names from the Japanese or Taiwanese store.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 會在 Apple Music 目錄中找到每首歌曲，再從日本或台灣商店讀取名稱。"
+          }
+        }
+      }
+    },
+    "Retag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 讓 Apple Music 中的日文和中文歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
+          }
+        }
+      }
+    },
+    "Retag isn't allowed to control Music. Turn on Music under Retag in System Settings → Privacy & Security → Automation.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 未獲准控制「音樂」。請到「系統設定」→「隱私權與安全性」→「自動化」，在 Retag 下方開啟「音樂」。"
+          }
+        }
+      }
+    },
+    "Retag reads your playlists and writes names through the Music app. macOS asks you once.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 透過「音樂」App 讀取播放列表並寫入名稱。macOS 只會詢問你一次。"
+          }
+        }
+      }
+    },
+    "Retag reopens in the new language and continues setup.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 會以新語言重新開啟並繼續設定。"
+          }
+        }
+      }
+    },
     "Review first": {
       "localizations": {
         "zh-Hant": {
@@ -1265,6 +1681,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "執行"
+          }
+        }
+      }
+    },
+    "Run Now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即執行"
           }
         }
       }
@@ -1295,6 +1721,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止中"
+          }
+        }
+      }
+    },
+    "Same as macOS": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "與 macOS 相同"
           }
         }
       }
@@ -1339,12 +1775,32 @@
         }
       }
     },
+    "Set Up Retag Again…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新設定 Retag⋯"
+          }
+        }
+      }
+    },
     "Settings…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "設定⋯"
+          }
+        }
+      }
+    },
+    "Setup takes about a minute.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定大約需要一分鐘。"
           }
         }
       }
@@ -1379,6 +1835,16 @@
         }
       }
     },
+    "Show changes for review first": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先顯示變更供你確認"
+          }
+        }
+      }
+    },
     "Show fewer": {
       "localizations": {
         "zh-Hant": {
@@ -1395,6 +1861,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "略過此版本"
+          }
+        }
+      }
+    },
+    "Skip for Now": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫時略過"
           }
         }
       }
@@ -1459,6 +1935,22 @@
         }
       }
     },
+    "Step %lld of %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Step %1$lld of %2$lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld 步，共 %2$lld 步"
+          }
+        }
+      }
+    },
     "Stop": {
       "localizations": {
         "zh-Hant": {
@@ -1519,6 +2011,26 @@
         }
       }
     },
+    "Takes effect when Retag reopens.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 重新開啟後生效。"
+          }
+        }
+      }
+    },
+    "The Apple Music country your library's names come from. Retag finds each song there first, so this must match what Music shows.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你資料庫中名稱所來自的 Apple Music 國家或地區。Retag 會先在這裡尋找每首歌曲，所以必須與「音樂」顯示的名稱一致。"
+          }
+        }
+      }
+    },
     "The download for %@ isn't there.": {
       "localizations": {
         "zh-Hant": {
@@ -1541,6 +2053,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "下載的 App 版本是 %1$@，不是 %2$@。"
+          }
+        }
+      }
+    },
+    "The first run checks every song in your sources and writes confident changes. The rest waits in Albums → To review.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次執行會檢查來源中的每首歌曲，並寫入有把握的變更。其餘會留在「專輯」→「待確認」。"
+          }
+        }
+      }
+    },
+    "The first run checks every song in your sources. Nothing is written until you review it in Albums.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第一次執行會檢查來源中的每首歌曲。在你於「專輯」中確認之前，不會寫入任何內容。"
+          }
+        }
+      }
+    },
+    "The language of Retag's own windows and menus. Song names are covered next.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 視窗和選單的語言。歌曲名稱稍後設定。"
           }
         }
       }
@@ -1585,12 +2127,22 @@
         }
       }
     },
-    "Two-letter Apple Music country your library names currently come from (gb, us…). Used to find each song in the catalog.": {
+    "Turn on Music under Retag in System Settings → Privacy & Security → Automation, then come back.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你資料庫目前名稱所來自的 Apple Music 國家／地區代碼（兩個字母，如 gb、us⋯），用來在目錄中尋找每一首歌。"
+            "value": "請到「系統設定」→「隱私權與安全性」→「自動化」，在 Retag 下方開啟「音樂」，然後回到這裡。"
+          }
+        }
+      }
+    },
+    "Turn on at least one language, or Retag has nothing to do.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請至少開啟一種語言，否則 Retag 沒有事可做。"
           }
         }
       }
@@ -1651,12 +2203,62 @@
         }
       }
     },
+    "Walks through access to Music, sources, store and automation again. Your albums and history are kept.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新設定「音樂」取用權限、來源、商店和自動化。你的專輯和紀錄會保留。"
+          }
+        }
+      }
+    },
     "Weak evidence for the language; look before writing": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "語言的證據不足，寫入前請先確認"
+          }
+        }
+      }
+    },
+    "Welcome to Retag": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歡迎使用 Retag"
+          }
+        }
+      }
+    },
+    "When the library changes": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫變更時"
+          }
+        }
+      }
+    },
+    "When the library changes and every %@ hours": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫變更時，以及每 %@ 小時"
+          }
+        }
+      }
+    },
+    "When you run Retag": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "執行 Retag 時"
           }
         }
       }
@@ -1687,6 +2289,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "寫入 %lld 首歌"
+          }
+        }
+      }
+    },
+    "Write confident changes automatically": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動寫入有把握的變更"
           }
         }
       }
@@ -1727,12 +2339,32 @@
         }
       }
     },
+    "Writing": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫入"
+          }
+        }
+      }
+    },
     "Writing %lld tracks…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "正在寫入 %lld 首歌⋯"
+          }
+        }
+      }
+    },
+    "Writing and automation": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫入和自動化"
           }
         }
       }
@@ -1747,12 +2379,52 @@
         }
       }
     },
+    "You can change any of this later on the Deck and in Settings.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之後都可以在「唱盤」和「設定」中更改。"
+          }
+        }
+      }
+    },
     "You have %@. Your settings and review list are kept.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "你目前使用 %@。你的設定和待確認清單都會保留。"
+          }
+        }
+      }
+    },
+    "You're all set": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定完成"
+          }
+        }
+      }
+    },
+    "You're ready to choose what to check.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以開始選擇要檢查的項目了。"
+          }
+        }
+      }
+    },
+    "Your library's names match the %@ store.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你資料庫中的名稱與「%@」商店相符。"
           }
         }
       }

@@ -50,9 +50,29 @@ struct ContentView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var updater: Updater
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
+    @AppStorage(Pref.onboarded) private var onboarded = false
+    @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
     var body: some View {
+        Group {
+            if onboarded { main } else { OnboardingView() }
+        }
+        .tint(Theme.accent)
+        .preferredColorScheme(.dark)
+        .task(id: onboarded) { if onboarded && checkUpdates { await updater.checkAtLaunch() } }  // not over setup
+        .sheet(item: $updater.available) { UpdateSheet(release: $0).environmentObject(updater).environmentObject(engine) }
+        .alert("Something went wrong", isPresented: Binding(get: { engine.error != nil }, set: { if !$0 { engine.error = nil; engine.accessDenied = false } })) {
+            if engine.accessDenied {
+                Button("Open System Settings") { MusicAccess.openSettings() }
+            }
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(engine.error ?? "")
+        }
+    }
+
+    var main: some View {
         NavigationSplitView {
             List(selection: pane) {
                 Label("Deck", systemImage: "opticaldisc").tag(Pane.overview)
@@ -76,15 +96,6 @@ struct ContentView: View {
             // as a background it runs under the title bar while the content stays below it
             .background(AmbientBackground(artwork: (engine.current ?? engine.results.last(where: { $0.artwork != nil }))?.artworkURL(size: 300)))
             .transparentToolbar()
-        }
-        .tint(Theme.accent)
-        .preferredColorScheme(.dark)
-        .task { await updater.checkAtLaunch() }
-        .sheet(item: $updater.available) { UpdateSheet(release: $0).environmentObject(updater).environmentObject(engine) }
-        .alert("Something went wrong", isPresented: Binding(get: { engine.error != nil }, set: { if !$0 { engine.error = nil } })) {
-            Button("OK") { engine.error = nil }
-        } message: {
-            Text(engine.error ?? "")
         }
     }
 }

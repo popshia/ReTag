@@ -4,6 +4,7 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 
 ## How it works
 
+- The first launch walks through setup: interface language, access to Music, sources, languages and library store (Taiwan by default), writing mode and auto run. Settings → Advanced can run it again.
 - Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface.
 - Finds each album in the Apple Music catalog, then compares the JP and TW storefront names for each track to decide which region's names are the original.
 - Writes a whole album or none of it, library copies included, so albums don't split in Music. The Split albums pane finds albums that are already split and merges them.

@@ -18,6 +18,7 @@
 		AFC7E5DF3E7703439AC03C2D /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 38E506A0BFA3B03613054036 /* InfoPlist.xcstrings */; };
 		B09BC7638525DFB7AAD0A2EE /* RetagCore in Frameworks */ = {isa = PBXBuildFile; productRef = CA978AE4C34F5BB360C82F6B /* RetagCore */; };
 		C8E23AF36108F61F44D6B859 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34612410C43DB761D9D305B5 /* Updater.swift */; };
+		EBDE223A62C5C7AFD1633174 /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBCC436AE6FB14E98C87A284 /* Onboarding.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -32,6 +33,7 @@
 		8445C5EACB40EB81EE41EB99 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		B4B7B248C41BB869D132EA07 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BA0DF929EB42440BE9F5D0C1 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		CBCC436AE6FB14E98C87A284 /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
 		F916213A48D3C0B65BE7C505 /* Retag.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Retag.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FBE7F04F7A5303063D542B69 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -67,6 +69,7 @@
 				38E506A0BFA3B03613054036 /* InfoPlist.xcstrings */,
 				66A5F731FE281FBC8717D14D /* Localizable.xcstrings */,
 				759F53A0F7AA8D5BD845C1CB /* MusicBridge.swift */,
+				CBCC436AE6FB14E98C87A284 /* Onboarding.swift */,
 				18E769AD400C72BF26307BA7 /* RetagApp.swift */,
 				213BDBA7A5227FEA8CBB0327 /* SettingsView.swift */,
 				8445C5EACB40EB81EE41EB99 /* Theme.swift */,
@@ -173,6 +176,7 @@
 				211E028FDAD5B96543B8E347 /* ContentView.swift in Sources */,
 				872FF57638063E40C1E7B09C /* Engine.swift in Sources */,
 				616B87A8D76E7CEFF28D588A /* MusicBridge.swift in Sources */,
+				EBDE223A62C5C7AFD1633174 /* Onboarding.swift in Sources */,
 				A7AE22E78FA213BE7BB3E268 /* RetagApp.swift in Sources */,
 				23997EA14EE34E8225E525F5 /* SettingsView.swift in Sources */,
 				72B7A66D04ACC486DDDA2E99 /* Theme.swift in Sources */,

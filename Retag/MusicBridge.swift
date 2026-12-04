@@ -14,7 +14,13 @@ enum MusicBridge {
 
     enum BridgeError: LocalizedError {
         case script(String)
-        var errorDescription: String? { if case .script(let s) = self { return "Music.app: \(s)" }; return nil }
+        case notAuthorized  // macOS Privacy & Security → Automation has Music turned off for Retag
+        var errorDescription: String? {
+            switch self {
+            case .script(let s): "Music.app: \(s)"
+            case .notAuthorized: String(localized: "Retag isn't allowed to control Music. Turn on Music under Retag in System Settings → Privacy & Security → Automation.")
+            }
+        }
     }
 
     // names match ignoring surrounding spaces ("中 ") and either spelling of Favo(u)rite Songs
@@ -98,8 +104,8 @@ enum MusicBridge {
                     let errData = err.fileHandleForReading.readDataToEndOfFile()
                     p.waitUntilExit()
                     if p.terminationStatus != 0 {
-                        cont.resume(throwing: BridgeError.script(String(decoding: errData, as: UTF8.self)
-                            .trimmingCharacters(in: .whitespacesAndNewlines)))
+                        let message = String(decoding: errData, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                        cont.resume(throwing: message.contains("-1743") ? BridgeError.notAuthorized : BridgeError.script(message))
                     } else {
                         cont.resume(returning: data)
                     }
