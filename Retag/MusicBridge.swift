@@ -1,0 +1,128 @@
+import Foundation
+import RetagCore
+
+/// Talks to Music.app through JavaScript for Automation, run by /usr/bin/osascript off the main thread.
+/// macOS asks the user once to allow Retag to control Music.
+enum MusicBridge {
+    struct PlaylistInfo: Codable, Hashable, Identifiable {
+        var name: String
+        var kind: String     // userPlaylist, subscriptionPlaylist, folderPlaylist
+        var parent: String
+        var count: Int
+        var id: String { name }
+    }
+
+    enum BridgeError: LocalizedError {
+        case script(String)
+        var errorDescription: String? { if case .script(let s) = self { return "Music.app: \(s)" }; return nil }
+    }
+
+    // names match ignoring surrounding spaces ("中 ") and either spelling of Favo(u)rite Songs
+    static let find = """
+      const key = n => n.trim().toLowerCase().replace(/^favorite songs$/, "favourite songs");
+      const all = M.playlists();
+      const find = n => all.find(p => key(p.name()) === key(n));
+    """
+
+    static let readJS = """
+    function run(argv){
+      const M = Application("Music");
+      \(find)
+      const names = JSON.parse(argv[0]);
+      const F = ["persistentID","name","artist","album","albumArtist","trackNumber","discNumber","duration","genre"];
+      const srcs = names === null ? [M.libraryPlaylists[0]] : names.map(find).filter(p => p);
+      const out = [], seen = new Set();
+      for (const src of srcs) {
+        const t = src.tracks, cols = {};
+        F.forEach(f => cols[f] = t[f]());
+        for (let i = 0; i < cols.persistentID.length; i++) {
+          if (seen.has(cols.persistentID[i])) continue;
+          seen.add(cols.persistentID[i]);
+          const r = {}; F.forEach(f => r[f] = cols[f][i] ?? (f === "duration" || f.endsWith("Number") ? 0 : "")); out.push(r);
+        }
+      }
+      return JSON.stringify(out);
+    }
+    """
+
+    static let listJS = """
+    function run(){
+      const M = Application("Music");
+      return JSON.stringify(M.playlists().filter(p => ["none", "folder"].includes(p.specialKind())).map(p => {
+        let parent = ""; try { parent = p.parent.name() } catch (e) {}
+        let count = 0; try { count = p.tracks.length } catch (e) {}
+        return { name: p.name(), kind: p.class(), parent, count };
+      }));
+    }
+    """
+
+    static let writeJS = """
+    ObjC.import("Foundation");
+    function run(argv){
+      const M = Application("Music");
+      \(find)
+      const plan = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js);
+      const scopes = [M.libraryPlaylists[0]].concat(plan.playlists.map(find).filter(p => p));
+      const res = {};
+      for (const pid in plan.writes) {
+        let hits = [];
+        for (const s of scopes) hits = hits.concat(s.tracks.whose({persistentID: pid})());
+        if (!hits.length) { res[pid] = "not found"; continue; }
+        try {
+          for (const tr of hits) for (const f in plan.writes[pid]) tr[f] = plan.writes[pid][f];
+          res[pid] = "ok";
+        } catch (e) { res[pid] = "error: " + e.message; }
+      }
+      return JSON.stringify(res);
+    }
+    """
+
+    static func osa(_ script: String, _ args: [String]) async throws -> Data {
+        try await withCheckedThrowingContinuation { cont in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                p.arguments = ["-l", "JavaScript", "-e", script] + args
+                let out = Pipe(), err = Pipe()
+                p.standardOutput = out
+                p.standardError = err
+                do {
+                    try p.run()
+                    let data = out.fileHandleForReading.readDataToEndOfFile()
+                    let errData = err.fileHandleForReading.readDataToEndOfFile()
+                    p.waitUntilExit()
+                    if p.terminationStatus != 0 {
+                        cont.resume(throwing: BridgeError.script(String(decoding: errData, as: UTF8.self)
+                            .trimmingCharacters(in: .whitespacesAndNewlines)))
+                    } else {
+                        cont.resume(returning: data)
+                    }
+                } catch {
+                    cont.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    /// Tracks of these playlists/folders (deduplicated), or of the whole library when nil.
+    static func tracks(_ playlists: [String]?) async throws -> [LocalTrack] {
+        let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
+        return try JSONDecoder().decode([LocalTrack].self, from: try await osa(readJS, [arg]))
+    }
+
+    static func playlists() async throws -> [PlaylistInfo] {
+        try JSONDecoder().decode([PlaylistInfo].self, from: try await osa(listJS, []))
+    }
+
+    /// persistentID -> "ok" or an error. Every copy with that ID in the library or the playlists is written.
+    static func write(_ writes: [String: [Field: String]], playlists: [String]) async throws -> [String: String] {
+        struct Plan: Encodable { var playlists: [String]; var writes: [String: [String: String]] }
+        let plan = Plan(playlists: playlists, writes: writes.mapValues { w in
+            Dictionary(uniqueKeysWithValues: w.map { ($0.key.rawValue, $0.value) })
+        })
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("retag-\(UUID().uuidString).json")
+        try JSONEncoder().encode(plan).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try JSONDecoder().decode([String: String].self, from: try await osa(writeJS, [file.path]))
+    }
+}

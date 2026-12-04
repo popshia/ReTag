@@ -1,0 +1,55 @@
+# Generates Retag.xcodeproj: `xcodegen` (brew install xcodegen). Edit this file, not the project.
+name: Retag
+options:
+  bundleIdPrefix: local.retag
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  RetagCore:
+    path: RetagCore
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Retag:
+    type: application
+    platform: macOS
+    sources:
+      - Retag
+    dependencies:
+      - package: RetagCore
+        product: RetagCore
+    info:
+      path: Retag/Info.plist
+      properties:
+        CFBundleDisplayName: Retag
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSAppleEventsUsageDescription: Retag reads your Music playlists and writes original-language song, artist and album names.
+        NSHighResolutionCapable: true
+    settings:
+      base:
+        PRODUCT_NAME: Retag
+        PRODUCT_BUNDLE_IDENTIFIER: local.retag.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Signed to run locally; no sandbox so it can script Music.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        COMBINE_HIDPI_IMAGES: YES
+schemes:
+  Retag:
+    build:
+      targets:
+        Retag: all
+    run:
+      config: Debug
+    archive:
+      config: Release

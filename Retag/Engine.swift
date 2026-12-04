@@ -1,0 +1,367 @@
+import AppKit
+import CoreServices
+import Foundation
+import RetagCore
+import ServiceManagement
+@preconcurrency import UserNotifications
+
+/// Settings keys shared by the engine and @AppStorage in the views.
+enum Pref {
+    static let sources = "sources"                 // JSON array of playlist/folder names
+    static let wholeLibrary = "wholeLibrary"
+    static let jp = "regionJP", tw = "regionTW"
+    static let autoWrite = "autoWrite"
+    static let scheduleOn = "scheduleOn", scheduleHours = "scheduleHours"
+    static let watchLibrary = "watchLibrary"
+    static let backgroundAutoWrite = "backgroundAutoWrite"
+    static let hideDock = "hideDock"
+    static let keepAwake = "keepAwake"
+    static let sourceStore = "sourceStore"
+
+    static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
+
+    static func register() {
+        UserDefaults.standard.register(defaults: [
+            sources: (try? String(decoding: JSONEncoder().encode(defaultSources), as: UTF8.self)) ?? "[]",
+            jp: true, tw: true, autoWrite: false, scheduleOn: false, scheduleHours: 6.0,
+            watchLibrary: false, backgroundAutoWrite: true, hideDock: false, keepAwake: true, sourceStore: "gb",
+        ])
+    }
+
+    static var sourceList: [String] {
+        get { (try? JSONDecoder().decode([String].self, from: Data((UserDefaults.standard.string(forKey: sources) ?? "[]").utf8))) ?? [] }
+        set { UserDefaults.standard.set(String(decoding: (try? JSONEncoder().encode(newValue)) ?? Data("[]".utf8), as: UTF8.self), forKey: sources) }
+    }
+}
+
+struct Backup: Codable, Identifiable, Hashable {
+    var id: String { file }
+    var file: String
+    var date: Date
+    var playlists: [String]
+    var albums: [String]
+    var before: [String: [Field: String]]
+    var after: [String: [Field: String]]
+}
+
+@MainActor
+final class Engine: ObservableObject {
+    enum Mode { case newOnly, full }
+
+    // live run
+    @Published var running = false
+    @Published var stopping = false
+    @Published var phase = "Ready"
+    @Published var current: AlbumRecord?
+    @Published var done = 0
+    @Published var total = 0
+    @Published var startedAt: Date?
+    @Published var results: [AlbumRecord] = []     // last run
+    @Published var error: String?
+    // persisted
+    @Published var review: [AlbumRecord] = []      // changes waiting for a human
+    @Published var history: [Backup] = []
+    @Published var lastRun: Date?
+    @Published var lastSummary = ""
+
+    private var task: Task<Void, Never>?
+    private var tracksByID: [String: LocalTrack] = [:]
+    private var seen: Set<String> = []
+    private var schedule: Timer?
+    private var watcher: FSEventStreamRef?
+    private var lastWatchRun = Date.distantPast
+    private let defaults = UserDefaults.standard
+
+    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Retag")
+    lazy var catalog = Catalog(cacheDir: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Retag"))
+    var historyDir: URL { support.appendingPathComponent("History") }
+
+    init() {
+        Pref.register()
+        try? FileManager.default.createDirectory(at: historyDir, withIntermediateDirectories: true)
+        seen = load("seen.json") ?? []
+        review = load("review.json") ?? []
+        results = load("results.json") ?? []
+        lastRun = defaults.object(forKey: "lastRun") as? Date
+        lastSummary = defaults.string(forKey: "lastSummary") ?? ""
+        loadHistory()
+        applySettings()
+    }
+
+    // MARK: persistence
+
+    private func load<T: Decodable>(_ name: String) -> T? {
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        return (try? Data(contentsOf: support.appendingPathComponent(name))).flatMap { try? dec.decode(T.self, from: $0) }
+    }
+
+    private func save<T: Encodable>(_ value: T, _ name: String) {
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+        try? enc.encode(value).write(to: support.appendingPathComponent(name), options: .atomic)
+    }
+
+    func loadHistory() {
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        let files = (try? FileManager.default.contentsOfDirectory(at: historyDir, includingPropertiesForKeys: nil)) ?? []
+        history = files.filter { $0.pathExtension == "json" }
+            .compactMap { (try? Data(contentsOf: $0)).flatMap { try? dec.decode(Backup.self, from: $0) } }
+            .sorted { $0.date > $1.date }
+    }
+
+    // MARK: settings side effects
+
+    func applySettings() {
+        NSApp?.setActivationPolicy(defaults.bool(forKey: Pref.hideDock) ? .accessory : .regular)
+        schedule?.invalidate()
+        schedule = nil
+        if defaults.bool(forKey: Pref.scheduleOn) {
+            let hours = max(0.25, defaults.double(forKey: Pref.scheduleHours))
+            schedule = Timer.scheduledTimer(withTimeInterval: hours * 3600, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.backgroundRun(reason: "Scheduled run") }
+            }
+        }
+        defaults.bool(forKey: Pref.watchLibrary) ? startWatching() : stopWatching()
+    }
+
+    var startAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            do { newValue ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() }
+            catch { self.error = "Start at login: \(error.localizedDescription)" }
+            objectWillChange.send()
+        }
+    }
+
+    // MARK: library change detection
+
+    /// Music rewrites its library database whenever songs are added (and on play counts, so runs only
+    /// look at songs never seen before, which makes most wake-ups a cheap no-op).
+    private func startWatching() {
+        guard watcher == nil else { return }
+        let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Music/Music/Music Library.musiclibrary").path
+        var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
+        let cb: FSEventStreamCallback = { _, info, _, _, _, _ in
+            guard let info else { return }
+            let engine = Unmanaged<Engine>.fromOpaque(info).takeUnretainedValue()
+            Task { @MainActor in engine.libraryChanged() }
+        }
+        guard let stream = FSEventStreamCreate(nil, cb, &ctx, [path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
+                                               60, FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents)) else { return }
+        FSEventStreamSetDispatchQueue(stream, .main)
+        FSEventStreamStart(stream)
+        watcher = stream
+    }
+
+    private func stopWatching() {
+        guard let stream = watcher else { return }
+        FSEventStreamStop(stream)
+        FSEventStreamInvalidate(stream)
+        FSEventStreamRelease(stream)
+        watcher = nil
+    }
+
+    private func libraryChanged() {
+        guard Date().timeIntervalSince(lastWatchRun) > 120 else { return }  // debounce bursts of writes
+        lastWatchRun = Date()
+        backgroundRun(reason: "Library changed")
+    }
+
+    func backgroundRun(reason: String) {
+        guard !running else { return }
+        start(.newOnly, autoWrite: defaults.bool(forKey: Pref.backgroundAutoWrite), background: true, reason: reason)
+    }
+
+    // MARK: runs
+
+    var sources: [String] { Pref.sourceList }
+
+    func start(_ mode: Mode, autoWrite: Bool? = nil, limit: Int? = nil, background: Bool = false, reason: String? = nil) {
+        guard !running else { return }
+        let autoWrite = autoWrite ?? defaults.bool(forKey: Pref.autoWrite)
+        task = Task { await run(mode, autoWrite: autoWrite, limit: limit, background: background, reason: reason) }
+    }
+
+    func stop() {
+        stopping = true
+        task?.cancel()
+    }
+
+    private func run(_ mode: Mode, autoWrite: Bool, limit: Int?, background: Bool, reason: String?) async {
+        running = true; stopping = false; error = nil; done = 0; total = 0; current = nil
+        startedAt = Date()
+        if mode == .full || !background { results = [] }
+        let activity = defaults.bool(forKey: Pref.keepAwake)
+            ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Retag run") : nil
+        defer {
+            if let activity { ProcessInfo.processInfo.endActivity(activity) }
+            running = false; stopping = false; current = nil
+            phase = "Ready"
+        }
+        do {
+            phase = "Reading Music library…"
+            let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
+            let library = try await MusicBridge.tracks(nil)
+            let source = wholeLibrary ? library : try await MusicBridge.tracks(sources)
+            tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
+            let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
+            var groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
+            if let limit { groups = Array(groups.prefix(limit)) }
+            total = groups.count
+            var regions = Set<Region>()
+            if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
+            if defaults.bool(forKey: Pref.tw) { regions.insert(.tw) }
+            let planner = Planner(catalog: catalog, sourceStore: defaults.string(forKey: Pref.sourceStore) ?? "gb", regions: regions)
+
+            var toWrite: [AlbumRecord] = []
+            for start in stride(from: 0, to: groups.count, by: 10) {
+                try Task.checkCancellation()
+                let batch = Array(groups[start..<min(start + 10, groups.count)])
+                let recs = try await planner.resolve(batch) { key, artwork in
+                    await MainActor.run {
+                        self.phase = "Checking \(key.album)"
+                        var cur = AlbumRecord(key: key, displayArtist: key.albumArtist, status: .notFound)
+                        cur.artwork = artwork ?? self.current?.artwork  // keep the last label until the new one is known
+                        self.current = cur
+                    }
+                }
+                for (g, rec) in zip(batch, recs) {
+                    results.append(rec)
+                    if !rec.changes.isEmpty {
+                        if autoWrite && rec.isConfident { toWrite.append(rec) } else { addToReview(rec) }
+                    }
+                    seen.formUnion(g.members.map(\.persistentID))
+                    done += 1
+                }
+                save(seen, "seen.json")
+                save(results, "results.json")
+            }
+            if limit == nil { seen.formUnion(source.map(\.persistentID)) }  // songs without an album are not revisited either
+            finish(toWrite: toWrite, background: background, reason: reason)
+        } catch is CancellationError {
+            phase = "Stopped"
+            finish(toWrite: [], background: background, reason: reason)
+        } catch {
+            self.error = error.localizedDescription
+            save(seen, "seen.json")
+        }
+    }
+
+    private func finish(toWrite: [AlbumRecord], background: Bool, reason: String?) {
+        save(seen, "seen.json")
+        save(results, "results.json")
+        Task {
+            var written = 0
+            if !toWrite.isEmpty { written = await write(toWrite) }
+            let changes = results.filter { !$0.changes.isEmpty }.count
+            lastRun = Date()
+            lastSummary = "\(results.count) albums checked · \(changes) with changes · \(written) written · \(review.count) to review"
+            defaults.set(lastRun, forKey: "lastRun")
+            defaults.set(lastSummary, forKey: "lastSummary")
+            if background && (written > 0 || changes > 0) { notify(title: reason ?? "Retag", body: lastSummary) }
+        }
+    }
+
+    private func addToReview(_ rec: AlbumRecord) {
+        review.removeAll { $0.key == rec.key }
+        review.append(rec)
+        save(review, "review.json")
+    }
+
+    // MARK: writing
+
+    /// Writes whole albums, after saving a backup. Returns the number of tracks that kept the new values.
+    @discardableResult
+    func write(_ records: [AlbumRecord]) async -> Int {
+        var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
+        for r in records { for c in r.changes { after[c.persistentID] = c.after; before[c.persistentID] = c.before } }
+        guard !after.isEmpty else { return 0 }
+        let ok = await apply(after: after, before: before, albums: records.map(\.key.album))
+        let failed = Set(after.keys).subtracting(ok)
+        for r in records where !r.changes.contains(where: { failed.contains($0.persistentID) }) {
+            if let i = results.firstIndex(where: { $0.key == r.key }) { results[i].written = true }
+            review.removeAll { $0.key == r.key }
+        }
+        save(review, "review.json")
+        save(results, "results.json")
+        if !failed.isEmpty { error = "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split." }
+        return ok.count
+    }
+
+    /// Give every album in a split group the names of `keep`, so Music shows one album again.
+    func merge(_ group: [AlbumRecord], keep: AlbumRecord) async {
+        if tracksByID.isEmpty, let lib = try? await MusicBridge.tracks(nil) {
+            tracksByID = Dictionary(lib.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
+            for t in (try? await MusicBridge.tracks(sources)) ?? [] { tracksByID[t.persistentID] = t }
+        }
+        var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
+        for r in group where r.key != keep.key {
+            for pid in r.memberIDs {
+                guard let t = tracksByID[pid] else { continue }
+                after[pid] = [.album: keep.key.album, .albumArtist: keep.key.albumArtist]
+                before[pid] = [.album: t.album, .albumArtist: t.albumArtist]
+            }
+        }
+        _ = await apply(after: after, before: before, albums: group.map(\.key.album))
+        results.removeAll { r in group.contains { $0.key == r.key } && r.key != keep.key }
+        save(results, "results.json")
+    }
+
+    /// Backup, write, read back. Returns IDs whose values stuck.
+    private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String]) async -> Set<String> {
+        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970)).json", date: Date(), playlists: sources,
+                            albums: albums, before: before, after: after)
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
+        do {
+            try enc.encode(backup).write(to: historyDir.appendingPathComponent(backup.file), options: .atomic)  // before any write
+            phase = "Writing \(after.count) tracks…"
+            _ = try await MusicBridge.write(after, playlists: sources)
+            let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)).map { ($0.persistentID, $0) },
+                                 uniquingKeysWith: { a, _ in a })
+            for (pid, t) in now { tracksByID[pid] = t }
+            loadHistory()
+            phase = "Ready"
+            return Set(after.filter { pid, w in now[pid].map { t in w.allSatisfy { t.value($0.key) == $0.value } } ?? false }.keys)
+        } catch {
+            self.error = error.localizedDescription
+            loadHistory()
+            return []
+        }
+    }
+
+    func restore(_ backup: Backup) async {
+        do {
+            phase = "Restoring \(backup.before.count) tracks…"
+            let res = try await MusicBridge.write(backup.before, playlists: backup.playlists)
+            let bad = res.values.filter { $0 != "ok" }.count
+            phase = "Ready"
+            if bad > 0 { error = "\(bad) tracks could not be restored" }
+            let restoredAlbums = Set(backup.albums)
+            for i in results.indices where restoredAlbums.contains(results[i].key.album) { results[i].written = false }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func dismissFromReview(_ records: [AlbumRecord]) {
+        review.removeAll { r in records.contains { $0.key == r.key } }
+        save(review, "review.json")
+    }
+
+    func forgetSeen() {
+        seen = []
+        save(seen, "seen.json")
+    }
+
+    func clearCache() async { await catalog.clearCache() }
+
+    private func notify(title: String, body: String) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
+    }
+}

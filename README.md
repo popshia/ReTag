@@ -1,0 +1,28 @@
+# Retag
+
+A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, artist and album names back in the original language. It works on playlist songs (Favourite Songs and others), not just library songs.
+
+## How it works
+
+- Reads songs from the playlists and folders you choose in Settings, through Music's scripting interface.
+- Finds each album in the Apple Music catalog, then compares the JP and TW storefront names for each track to decide which region's names are the original.
+- Writes a whole album or none of it, library copies included, so albums don't split in Music. The Split albums pane finds albums that are already split and merges them.
+- Changes with strong evidence can be written automatically. Everything else waits in Review. Every write saves a backup that History can restore.
+- Background checks run when the Music library changes or on a schedule, and only look at songs Retag hasn't seen yet.
+
+## Build
+
+Requirements: macOS 14 or later. Liquid Glass styling needs macOS 26.
+
+```sh
+open Retag.xcodeproj            # build and run the Retag scheme
+scripts/install.sh              # Release build into /Applications
+cd RetagCore && swift test      # matcher tests (RETAG_LIVE=1 adds live catalog tests)
+```
+
+`Retag.xcodeproj` is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After changing `project.yml` or adding files, run `xcodegen`. The app icon is drawn by `swift scripts/make-icon.swift`.
+
+## Layout
+
+- `Retag/`: the SwiftUI app (deck, review, settings, Music bridge, background engine)
+- `RetagCore/`: a Swift package with catalog lookup, matching and planning, plus its tests

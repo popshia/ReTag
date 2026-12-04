@@ -1,0 +1,151 @@
+import RetagCore
+import SwiftUI
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            SourcesSettings().tabItem { Label("Sources", systemImage: "music.note.list") }
+            AutomationSettings().tabItem { Label("Automation", systemImage: "clock") }
+            AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }
+        }
+        .frame(width: 520, height: 460)
+    }
+}
+
+struct SourcesSettings: View {
+    @EnvironmentObject var engine: Engine
+    @AppStorage(Pref.sources) private var sourcesJSON = "[]"
+    @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
+    @AppStorage(Pref.jp) private var jp = true
+    @AppStorage(Pref.tw) private var tw = true
+    @State private var playlists: [MusicBridge.PlaylistInfo] = []
+    @State private var loadError: String?
+
+    func key(_ s: String) -> String {
+        let k = s.trimmingCharacters(in: .whitespaces).lowercased()
+        return k == "favorite songs" ? "favourite songs" : k
+    }
+
+    func toggle(_ p: MusicBridge.PlaylistInfo) -> some View {
+        Toggle(isOn: Binding(
+            get: { Pref.sourceList.contains { key($0) == key(p.name) } },
+            set: { on in
+                var list = Pref.sourceList.filter { key($0) != key(p.name) }
+                if on { list.append(p.name.trimmingCharacters(in: .whitespaces)) }
+                Pref.sourceList = list
+                sourcesJSON = UserDefaults.standard.string(forKey: Pref.sources) ?? "[]"
+            })) {
+            HStack {
+                Image(systemName: p.kind == "folderPlaylist" ? "folder" : "music.note.list").foregroundStyle(.secondary)
+                Text(p.name.trimmingCharacters(in: .whitespaces))
+                if p.kind == "folderPlaylist", case let on = selectedInside(p), on > 0 {
+                    Text("\(on) on").font(.caption).foregroundStyle(.tint)  // visible while the folder is collapsed
+                }
+                Spacer()
+                Text("\(p.count)").foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+        .disabled(wholeLibrary)
+    }
+
+    func selectedInside(_ folder: MusicBridge.PlaylistInfo) -> Int {
+        playlists.filter { $0.parent == folder.name }.reduce(0) { n, child in
+            n + (Pref.sourceList.contains { key($0) == key(child.name) } ? 1 : 0) + (child.kind == "folderPlaylist" ? selectedInside(child) : 0)
+        }
+    }
+
+    /// A folder is a collapsed row (its own toggle selects the whole folder) with its playlists inside.
+    func node(_ p: MusicBridge.PlaylistInfo) -> AnyView {
+        guard p.kind == "folderPlaylist" else { return AnyView(toggle(p)) }
+        return AnyView(DisclosureGroup {
+            ForEach(playlists.filter { $0.parent == p.name }) { child in node(child) }
+        } label: {
+            toggle(p)
+        })
+    }
+
+    var body: some View {
+        Form {
+            Section("Languages") {
+                Toggle("Japanese (from the JP store)", isOn: $jp)
+                Toggle("Taiwanese (from the TW store)", isOn: $tw)
+            }
+            Section {
+                Toggle("Whole library", isOn: $wholeLibrary)
+                    .help("Check every song in your library instead of only the playlists below")
+                if let loadError { Text(loadError).foregroundStyle(.red) }
+                if playlists.isEmpty && loadError == nil { ProgressView().frame(maxWidth: .infinity) }
+                ForEach(playlists.filter { $0.parent.isEmpty }) { p in node(p) }
+            } header: {
+                Text("Playlists and folders")
+            } footer: {
+                Text("A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .task {
+            do { playlists = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription }
+        }
+    }
+}
+
+struct AutomationSettings: View {
+    @EnvironmentObject var engine: Engine
+    @AppStorage(Pref.scheduleOn) private var scheduleOn = false
+    @AppStorage(Pref.scheduleHours) private var scheduleHours = 6.0
+    @AppStorage(Pref.watchLibrary) private var watchLibrary = false
+    @AppStorage(Pref.backgroundAutoWrite) private var backgroundAutoWrite = true
+    @AppStorage(Pref.hideDock) private var hideDock = false
+    @AppStorage(Pref.keepAwake) private var keepAwake = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Check when the Music library changes", isOn: $watchLibrary)
+                    .help("Runs a quick check of new songs a couple of minutes after Music saves its library")
+                Toggle("Check on a schedule", isOn: $scheduleOn)
+                if scheduleOn {
+                    Stepper("Every \(scheduleHours.formatted()) hours", value: $scheduleHours, in: 1...48, step: 1)
+                }
+                Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
+            } header: { Text("Background checks") } footer: {
+                Text("Background checks only look at songs Retag has not seen before. Uncertain changes always wait in Review.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("App") {
+                Toggle("Start at login", isOn: Binding(get: { engine.startAtLogin }, set: { engine.startAtLogin = $0 }))
+                Toggle("Hide Dock icon (use the menu bar)", isOn: $hideDock)
+                Toggle("Keep Mac awake while checking", isOn: $keepAwake)
+            }
+        }
+        .formStyle(.grouped)
+        .onChange(of: scheduleOn) { engine.applySettings() }
+        .onChange(of: scheduleHours) { engine.applySettings() }
+        .onChange(of: watchLibrary) { engine.applySettings() }
+        .onChange(of: hideDock) { engine.applySettings() }
+    }
+}
+
+struct AdvancedSettings: View {
+    @EnvironmentObject var engine: Engine
+    @AppStorage(Pref.sourceStore) private var sourceStore = "gb"
+    @State private var done: String?
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Library store", text: $sourceStore)
+            } footer: {
+                Text("Two-letter Apple Music country your library names currently come from (gb, us…). Used to find each song in the catalog.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Button("Forget checked songs") { engine.forgetSeen(); done = "“Check new songs” will look at everything again." }
+                Button("Clear catalog cache") { Task { await engine.clearCache(); done = "Cache cleared." } }
+                if let done { Text(done).foregroundStyle(.secondary) }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
