@@ -24,6 +24,7 @@ enum Pref {
     static let checkUpdates = "checkUpdates"
     static let notify = "notifyBackground"
     static let hiddenOrigins = "hiddenOrigins"     // AlbumOrigin raw values, comma-separated: left out of lists and counts
+    static let skipOwn = "skipOwnFiles"            // leave songs you added yourself (uploaded, matched, imported) alone
     static let recheck = "recheckAll"              // languages or name source changed: the next Run checks every song again
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
@@ -69,9 +70,10 @@ final class Engine: ObservableObject {
     @Published var total = 0
     @Published var startedAt: Date?
     @Published var results: [AlbumRecord] = []     // last run
-    @Published var error: String?
+    @Published var error: String? { didSet { if let error { log("alert: \(error)") } } }
     @Published var accessDenied = false             // the error is missing Music access; the alert offers System Settings
     @Published var writing = false                  // a write, merge or restore is changing Music
+    @Published var progress: WriteProgress?         // where that write is, for the progress bar
     /// One thing at a time touches Music: no run during a write, no write during a run or another write.
     var busy: Bool { running || writing }
     // persisted
@@ -107,6 +109,7 @@ final class Engine: ObservableObject {
         try? FileManager.default.createDirectory(at: historyDir, withIntermediateDirectories: true)
         seen = load("seen.json") ?? []
         review = load("review.json") ?? []
+        trimLog()
         results = load("results.json") ?? []
         kept = load("kept.json") ?? []
         lastStopped = defaults.bool(forKey: "lastStopped")
@@ -130,7 +133,7 @@ final class Engine: ObservableObject {
 
     /// What decides an album's new names. Songs already checked under other rules need another look.
     private var currentRules: String {
-        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.string(forKey: Pref.names) ?? "")"
+        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.string(forKey: Pref.names) ?? "") \(defaults.bool(forKey: Pref.skipOwn))"
     }
 
     private func rulesMayHaveChanged() {
@@ -263,6 +266,23 @@ final class Engine: ObservableObject {
     }
 
     /// Shows the error; missing Music access also gets the alert's Open System Settings button.
+    /// Appends a line to retag.log, which the debug report includes. Trimmed at launch to stay near 1 MB.
+    func log(_ line: String) {
+        let data = Data("\(Date().formatted(.iso8601)) \(line)\n".utf8)
+        if let h = try? FileHandle(forWritingTo: logFile) {
+            _ = try? h.seekToEnd(); try? h.write(contentsOf: data); try? h.close()
+        } else {
+            try? data.write(to: logFile)
+        }
+    }
+
+    var logFile: URL { support.appendingPathComponent("retag.log") }
+
+    private func trimLog() {
+        guard let data = try? Data(contentsOf: logFile), data.count > 1_000_000 else { return }
+        try? data.suffix(500_000).write(to: logFile, options: .atomic)
+    }
+
     private func report(_ error: Error) {
         self.error = switch (error as? URLError)?.code {
         case nil: error.localizedDescription
@@ -270,6 +290,7 @@ final class Engine: ObservableObject {
         default: String(localized: "Apple's store didn't answer. It limits how often apps can search, so try again in a few minutes.")
         }
         accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
+        log("error detail: \(error)")
     }
 
     func stop() {
@@ -293,9 +314,11 @@ final class Engine: ObservableObject {
         do {
             phase = String(localized: "Reading Music library…")
             let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
-            let library = try await MusicBridge.tracks(nil)
-            let source: [LocalTrack]
+            var library = try await MusicBridge.tracks(nil)
+            var source: [LocalTrack]
+            var dropped = false
             if case .songs(let ids) = mode {
+                dropped = true
                 source = library.filter { ids.contains($0.persistentID) }
                 guard !source.isEmpty else {
                     error = String(localized: "The songs you dragged aren't in your library. Add them to your library in Music first.")
@@ -313,11 +336,29 @@ final class Engine: ObservableObject {
                     return
                 }
             }
+            var outsideLibrary = 0
+            if !dropped {  // songs only in a followed playlist or in Favourites: Music won't let any app change them
+                let inLibrary = Set(library.map(\.persistentID))
+                outsideLibrary = source.count
+                source.removeAll { !inLibrary.contains($0.persistentID) }
+                outsideLibrary -= source.count
+            }
+            let allSource = source
+            if defaults.bool(forKey: Pref.skipOwn) && !dropped {  // songs you drag in are checked anyway
+                library.removeAll(where: \.isOwnFile)
+                source.removeAll(where: \.isOwnFile)
+                let ownOnly = { (r: AlbumRecord) in r.members.map { !$0.isEmpty && $0.allSatisfy(\.isOwnFile) } ?? false }
+                review.removeAll(where: ownOnly); kept.removeAll(where: ownOnly)
+            }
             if mode == .full || (mode == .newOnly && !background) { results = [] }  // a drop or background check adds to the list
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
             total = groups.count
+            log("run \(dropped ? "dropped songs" : mode == .full ? "every song" : "new songs")\(background ? " in the background (\(reason ?? ""))" : ""): "
+                + "\(library.count) library songs, \(source.count) to check of \(allSource.count), \(groups.count) albums, "
+                + "\(outsideLibrary) skipped as not in the library"
+                + (missingSources.isEmpty ? "" : ", missing sources: \(missingSources)"))
             var regions = Set<Region>()
             if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
             if defaults.bool(forKey: Pref.tw) { regions.insert(.tw) }
@@ -351,10 +392,11 @@ final class Engine: ObservableObject {
                 save(seen, "seen.json")
                 save(results, "results.json")
             }
-            seen.formUnion(source.map(\.persistentID))  // songs without an album are not revisited either
+            seen.formUnion(allSource.map(\.persistentID))  // songs without an album, and skipped songs, are not revisited either
             if mode == .full && recheck { recheck = false; defaults.set(false, forKey: Pref.recheck) }
             finish(toWrite: toWrite, background: background, reason: reason)
         } catch is CancellationError {
+            log("stopped after \(done) of \(total) albums")
             lastStopped = true
             defaults.set(true, forKey: "lastStopped")
             toWrite.forEach(addToReview)  // their songs count as checked, so they'd never come back otherwise
@@ -375,6 +417,7 @@ final class Engine: ObservableObject {
             let changes = results.filter { !$0.changes.isEmpty }.count
             lastRun = Date()
             lastCounts = [results.count, changes, written]  // Review's count is live on the Deck
+            log("finished: \(results.count) albums checked, \(changes) with changes, \(written) songs written")
             defaults.set(lastRun, forKey: "lastRun")
             defaults.set(lastCounts, forKey: "lastCounts")
             if background && (written > 0 || changes > 0) { notify(title: reason ?? "Retag", body: lastSummary) }
@@ -403,8 +446,15 @@ final class Engine: ObservableObject {
         guard !after.isEmpty, !writing else { return 0 }
         writing = true
         defer { writing = false }
-        let ok = await apply(after: after, before: before, albums: records.map(\.key.album))
+        var labels: [String: AlbumRecord] = [:]
+        for r in records { for c in r.changes { labels[c.persistentID] = r } }
+        let ok = await apply(after: after, before: before, albums: records.map(\.key.album), labels: labels, kind: .write)
         let failed = Set(after.keys).subtracting(ok)
+        log("write: \(ok.count) of \(after.count) songs in \(records.count) albums kept the new names")
+        for pid in failed.prefix(20) {
+            let now = tracksByID[pid].map { t in after[pid]!.keys.map { "\($0.rawValue)=\(t.value($0))" }.joined(separator: ", ") } ?? "not found"
+            log("  \(pid) wanted \(after[pid]!.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: ", ")), Music has \(now)")
+        }
         for r in records {
             if r.changes.contains(where: { failed.contains($0.persistentID) }) {
                 if !review.contains(where: { $0.key == r.key }) { addToReview(r) }  // an auto-write that didn't stick
@@ -428,9 +478,10 @@ final class Engine: ObservableObject {
         writing = true
         defer { writing = false }
         do {
-            let gone = try await MusicBridge.delete(ids)
-            if gone.count < ids.count {
-                error = String(localized: "\(ids.count - gone.count) songs couldn't be deleted. Music may have changed them since the last run: run again and retry.")
+            let (gone, failed) = try await MusicBridge.delete(ids)
+            log("delete: \(gone.count) of \(ids.count) songs gone" + failed.map { "\n  \($0.key): \($0.value)" }.joined())
+            if let reason = failed.values.first {
+                error = plain(AttributedString(localized: "^[\(failed.count) song](inflect: true) couldn't be deleted. Music said: \(reason)"))
             }
             let prune = { (list: inout [AlbumRecord]) in
                 for i in list.indices {
@@ -466,7 +517,8 @@ final class Engine: ObservableObject {
                 before[pid] = [.album: t.album, .albumArtist: t.albumArtist]
             }
         }
-        _ = await apply(after: after, before: before, albums: group.map(\.key.album))
+        let ok = await apply(after: after, before: before, albums: group.map(\.key.album), labels: after.mapValues { _ in keep }, kind: .merge)
+        log("merge into \(keep.key.album) / \(keep.key.albumArtist): \(ok.count) of \(after.count) songs")
         let merged = { (r: AlbumRecord) in group.contains { $0.key == r.key } && r.key != keep.key }
         results.removeAll(where: merged)
         review.removeAll(where: merged)  // split copies from earlier runs are listed from Review too
@@ -475,17 +527,21 @@ final class Engine: ObservableObject {
     }
 
     /// Backup, write, read back. Returns IDs whose values stuck.
-    private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String]) async -> Set<String> {
+    private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String],
+                       labels: [String: AlbumRecord], kind: WriteProgress.Kind) async -> Set<String> {
         let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: sources,
                             albums: albums, before: before, after: after)
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
-        defer { loadHistory(); phase = String(localized: "Ready") }
+        defer { loadHistory(); phase = String(localized: "Ready"); endProgress() }
         do {
             try enc.encode(backup).write(to: historyDir.appendingPathComponent(backup.file), options: .atomic)  // before any write
             phase = String(localized: "Writing \(after.count) tracks…")
-            _ = try await MusicBridge.write(after, playlists: sources)
+            let res = try await MusicBridge.write(after, playlists: sources, progress: progressReporter(kind, total: after.count, labels: labels))
+            progress?.kind = .verify
+            progress?.done = after.count
             let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)).map { ($0.persistentID, $0) },
                                  uniquingKeysWith: { a, _ in a })
+            for (pid, r) in res where r != "ok" { log("write \(pid): \(r)") }
             for (pid, t) in now { tracksByID[pid] = t }
             return Set(after.filter { pid, w in now[pid].map { t in w.allSatisfy { t.value($0.key) == $0.value } } ?? false }.keys)
         } catch {
@@ -497,10 +553,14 @@ final class Engine: ObservableObject {
     func restore(_ backup: Backup) async {
         guard !writing else { return }
         writing = true
-        defer { writing = false; phase = String(localized: "Ready") }
+        defer { writing = false; phase = String(localized: "Ready"); endProgress() }
         do {
             phase = String(localized: "Restoring \(backup.before.count) tracks…")
-            let res = try await MusicBridge.write(backup.before, playlists: backup.playlists)
+            var labels: [String: AlbumRecord] = [:]
+            for r in albums { for pid in r.memberIDs { labels[pid] = r } }
+            let res = try await MusicBridge.write(backup.before, playlists: backup.playlists,
+                                                  progress: progressReporter(.restore, total: backup.before.count, labels: labels))
+            for (pid, r) in res where r != "ok" { log("restore \(pid): \(r)") }
             let bad = res.values.filter { $0 != "ok" }.count
             if bad > 0 { error = String(localized: "\(bad) tracks could not be restored") }
             let restoredAlbums = Set(backup.albums)
@@ -528,6 +588,58 @@ final class Engine: ObservableObject {
         save(kept, "kept.json")
     }
 
+    /// A text report for whoever helps debug Retag: versions, settings, what's saved, split albums with every
+    /// character of their names spelled out, and the recent log.
+    func debugReport() async -> String {
+        var out = ["Retag \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
+        out.append("Music " + ((try? await MusicBridge.musicVersion()) ?? "unknown"))
+        out += ["", "== settings =="]
+        for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.skipOwn,
+                  Pref.watchLibrary, Pref.scheduleOn, Pref.scheduleHours, Pref.backgroundAutoWrite, Pref.hiddenOrigins,
+                  Pref.sourceStore, Pref.recheck] {
+            out.append("\(k) = \(defaults.object(forKey: k).map { "\($0)" } ?? "unset")")
+        }
+        out += ["", "== saved ==",
+                "results \(results.count), to review \(review.count), kept \(kept.count), songs seen \(seen.count), backups \(history.count)",
+                "last run \(lastRun.map { $0.formatted(.iso8601) } ?? "never")\(lastStopped ? " (stopped)" : ""): \(lastCounts)",
+                "missing sources: \(missingSources)"]
+        let spell = { (s: String) in "\"\(s)\" [\(s.unicodeScalars.map { String($0.value, radix: 16) }.joined(separator: " "))]" }
+        let groups = Planner.splitAlbums(albums)
+        out += ["", "== split albums (\(groups.count)) =="]
+        for g in groups {
+            let dup = Planner.duplicates(g)
+            out.append("collection \(g[0].collectionId ?? 0)" + (dup.map { ": same songs twice, \($0.own.count) own + \($0.appleMusic.count) Apple Music" } ?? ""))
+            for r in g {
+                let clouds = Dictionary(grouping: r.members ?? [], by: { $0.cloud ?? "unknown" }).mapValues(\.count)
+                out.append("  album \(spell(r.key.album)) albumArtist \(spell(r.key.albumArtist)) \(r.status.rawValue) "
+                           + "songs \(r.memberIDs.count) \(r.members == nil ? "(no iCloud status)" : "\(clouds)") ids \(r.memberIDs.prefix(3))")
+            }
+        }
+        let log = (try? String(contentsOf: logFile, encoding: .utf8)) ?? ""
+        out += ["", "== recent log =="] + log.split(separator: "\n", omittingEmptySubsequences: false).suffix(400).map(String.init)
+        return out.joined(separator: "\n")
+    }
+
+    /// Starts the progress bar and returns what the write calls for each song it reaches.
+    private func progressReporter(_ kind: WriteProgress.Kind, total: Int, labels: [String: AlbumRecord]) -> @Sendable (Int, String) async -> Void {
+        progress = WriteProgress(kind: kind, done: 0, total: total, album: nil)
+        return { [weak self] n, pid in
+            await MainActor.run {
+                guard let self, self.progress != nil else { return }
+                self.progress?.done = n
+                if let r = labels[pid] {
+                    self.progress?.album = r
+                    if !self.running { self.current = r }  // the Deck's record shows the album being written
+                }
+            }
+        }
+    }
+
+    private func endProgress() {
+        progress = nil
+        if !running { current = nil }
+    }
+
     func forgetSeen() {
         seen = []
         save(seen, "seen.json")
@@ -546,4 +658,32 @@ final class Engine: ObservableObject {
             center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
         }
     }
+}
+
+/// Where a write to Music is: shown as a bar on every page and on the Deck.
+struct WriteProgress: Equatable {
+    enum Kind { case write, merge, restore, verify }
+    var kind: Kind
+    var done: Int
+    var total: Int
+    var album: AlbumRecord?
+
+    var title: String {
+        switch kind {
+        case .write: String(localized: "Writing new names")
+        case .merge: String(localized: "Giving the albums one name")
+        case .restore: String(localized: "Restoring names")
+        case .verify: String(localized: "Checking what Music kept")
+        }
+    }
+}
+
+extension LocalTrack {
+    /// A song you added yourself: uploaded, matched or only on this Mac. Apple Music and iTunes Store songs aren't.
+    /// Unknown (no iCloud Music Library) counts as not yours, so nothing is skipped by guesswork.
+    var isOwnFile: Bool { cloud.map { !["subscription", "purchased"].contains($0) } ?? false }
+}
+
+extension Member {
+    var isOwnFile: Bool { cloud.map { !["subscription", "purchased"].contains($0) } ?? false }
 }

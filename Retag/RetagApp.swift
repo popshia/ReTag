@@ -21,7 +21,7 @@ struct RetagApp: App {
         MenuBarExtra {
             MenuContent().environmentObject(engine)
         } label: {
-            Image(systemName: engine.running ? "music.note.list" : "music.note")
+            Image(systemName: engine.busy ? "music.note.list" : "music.note")
         }
     }
 }
@@ -33,7 +33,11 @@ struct MenuContent: View {
     @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     var body: some View {
-        Text(engine.running ? "\(engine.phase) (\(engine.done)/\(engine.total))" : (engine.lastSummary.isEmpty ? String(localized: "Ready") : engine.lastSummary))
+        if let p = engine.progress, !engine.running {
+            Text("\(p.title) (\(p.done)/\(p.total))")
+        } else {
+            Text(engine.running ? "\(engine.phase) (\(engine.done)/\(engine.total))" : (engine.lastSummary.isEmpty ? String(localized: "Ready") : engine.lastSummary))
+        }
         if case let n = engine.reviewCount(hiding: hiddenOrigins), n > 0 { Text(plain(AttributedString(localized: "^[\(n) album](inflect: true) to review"))) }
         Divider()
         if engine.running {

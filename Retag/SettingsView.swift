@@ -24,6 +24,7 @@ struct SourcesPanel: View {
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
+    @AppStorage(Pref.skipOwn) private var skipOwn = false
     @State private var playlists: [MusicBridge.PlaylistInfo] = []
     @State private var loadError: String?
 
@@ -101,6 +102,8 @@ struct SourcesPanel: View {
                 Section("Songs to fix") {
                     Toggle("Japanese songs", isOn: $jp)
                     Toggle("Taiwanese songs", isOn: $tw)
+                    Toggle("Skip songs you added yourself", isOn: $skipOwn)
+                        .help("Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Retag are checked anyway.")
                 }
             }
             Section {
@@ -132,7 +135,7 @@ struct SourcesPanel: View {
             } header: {
                 Text("Playlists and folders")
             } footer: {
-                Text("A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies.")
+                Text("A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed, and songs not added to your library are skipped: Music doesn't let apps change them.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -142,7 +145,20 @@ struct SourcesPanel: View {
 
     func load() async {
         loadError = nil
-        do { playlists = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription; return }
+        let all: [MusicBridge.PlaylistInfo]
+        do { all = try await MusicBridge.playlists() } catch { loadError = error.localizedDescription; return }
+        // playlists you follow (Apple Music's or other people's) can't be changed: leave them out, and folders left empty
+        var shown = all.filter { $0.kind != "subscriptionPlaylist" }
+        func hasPlaylists(_ folder: MusicBridge.PlaylistInfo) -> Bool {
+            shown.contains { $0.parent == folder.name && ($0.kind != "folderPlaylist" || hasPlaylists($0)) }
+        }
+        shown.removeAll { $0.kind == "folderPlaylist" && !hasPlaylists($0) }
+        playlists = shown
+        let gone = Set(all.filter { p in !shown.contains { $0.name == p.name } }.map { key($0.name) })
+        if Pref.sourceList.contains(where: { gone.contains(key($0)) }) {
+            Pref.sourceList = Pref.sourceList.filter { !gone.contains(key($0)) }
+            sourcesJSON = UserDefaults.standard.string(forKey: Pref.sources) ?? "[]"
+        }
         if pruneMissing {
             Pref.sourceList = Pref.sourceList.filter { s in playlists.contains { key($0.name) == key(s) } }
             sourcesJSON = UserDefaults.standard.string(forKey: Pref.sources) ?? "[]"
@@ -230,6 +246,18 @@ struct AdvancedSettings: View {
     @State private var language = AppLanguage.chosen
     @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
+    /// Asks where to save the debug report, then writes it there.
+    func exportReport() async {
+        let text = await engine.debugReport()
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Retag debug report \(Date().formatted(.iso8601.year().month().day())).txt"
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.allowedContentTypes = [.plainText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try text.write(to: url, atomically: true, encoding: .utf8); NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        catch { engine.error = error.localizedDescription }
+    }
+
     var body: some View {
         Form {
             Section {
@@ -260,6 +288,16 @@ struct AdvancedSettings: View {
             } footer: {
                 Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the To review badges.")
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent {
+                    Button("Export…") { Task { await exportReport() } }
+                } label: {
+                    Text("Debug report")
+                    Text("A text file with Retag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.")
+                }
+            } header: {
+                Text("Troubleshooting")
             }
             Section {
                 NamesPicker()

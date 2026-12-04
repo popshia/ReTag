@@ -150,6 +150,13 @@ struct ContentView: View {
             // as a background it runs under the title bar while the content stays below it
             .background(AmbientBackground(artwork: (engine.current ?? engine.results.last(where: { $0.artwork != nil }))?.artworkURL(size: 300)))
             .transparentToolbar()
+            // the Deck has its own progress; every other page gets this bar while Music is being changed
+            .overlay(alignment: .bottom) {
+                if let p = engine.progress, lastPane != .overview {
+                    WriteBar(progress: p).padding(20).transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: engine.progress == nil)
         }
         // songs and albums dragged from Music: Retag checks just their albums
         .onDrop(of: [.musicItems], isTargeted: $dropping) { _ in
@@ -221,6 +228,36 @@ extension AlbumStatus {
     }
 }
 
+/// What a write, merge or restore is doing: the album it has reached and how many songs are done.
+struct WriteBar: View {
+    var progress: WriteProgress
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Sleeve(artwork: progress.album?.artworkURL(size: 120), size: 40)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    ProgressView().controlSize(.mini)
+                    Text(progress.title).font(.callout.weight(.semibold))
+                    Spacer(minLength: 12)
+                    Text("\(progress.done) of \(progress.total) songs").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Text(WriteBar.detail(progress)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))).tint(Theme.accent)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: 560)
+        .glassPanel(cornerRadius: 14)
+        .accessibilityElement(children: .combine)
+    }
+
+    static func detail(_ p: WriteProgress) -> String {
+        if p.kind == .verify { return String(localized: "Reading the songs back to see that the new names stuck") }
+        return p.album.map { "\($0.key.album) · \($0.displayArtist)" } ?? String(localized: "Getting ready…")
+    }
+}
+
 // MARK: - Deck (overview)
 
 struct OverviewView: View {
@@ -275,13 +312,13 @@ struct OverviewView: View {
     }
 
     func hero(_ disc: CGFloat) -> some View {
-        DeckRecord(artwork: shown?.artworkURL(size: 800), label: label, playing: engine.running, size: disc)
+        DeckRecord(artwork: shown?.artworkURL(size: 800), label: label, playing: engine.busy, size: disc)
     }
 
     var label: PaperLabel.Lines {
         guard let r = shown else { return .init(title: "Retag", subtitle: String(localized: "Every song, in its own words"), top: "RETAG RECORDS", bottom: "33⅓ RPM") }
         return .init(title: r.key.album, subtitle: r.displayArtist,
-                     top: engine.running ? String(localized: "NOW CHECKING") : String(localized: "LAST CHECKED"),
+                     top: engine.running ? String(localized: "NOW CHECKING") : engine.progress != nil ? String(localized: "NOW WRITING") : String(localized: "LAST CHECKED"),
                      bottom: [r.region?.rawValue.uppercased(), "33⅓"].compactMap { $0 }.joined(separator: " · "))
     }
 
@@ -295,21 +332,22 @@ struct OverviewView: View {
     }
 
     var status: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let (done, total) = engine.progress.map { ($0.done, $0.total) } ?? (engine.done, engine.total)
+        return VStack(alignment: .leading, spacing: 8) {
             Text(engine.running ? (engine.stopping ? "STOPPING" : "CHECKING") : engine.writing ? "WRITING" : engine.lastStopped ? "STOPPED" : "READY")
                 .font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(engine.busy ? Theme.accent : .secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(engine.done)").font(.system(size: 40, weight: .bold, design: .rounded))
+                Text("\(done)").font(.system(size: 40, weight: .bold, design: .rounded))
                     .contentTransition(.numericText())
-                Text("/ \(engine.total)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                Text("/ \(total)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
             }
             .monospacedDigit()
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.12))
                     Capsule().fill(Theme.accent)
-                        .frame(width: geo.size.width * CGFloat(engine.done) / CGFloat(max(engine.total, 1)))
-                        .animation(.easeOut, value: engine.done)
+                        .frame(width: geo.size.width * CGFloat(done) / CGFloat(max(total, 1)))
+                        .animation(.easeOut, value: done)
                 }
             }
             .frame(height: 5)
@@ -318,11 +356,12 @@ struct OverviewView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(engine.running ? "Checking" : "Ready")
-        .accessibilityValue("\(engine.done) of \(engine.total) albums. \(subtitle)")
+        .accessibilityLabel(engine.running ? "Checking" : engine.writing ? "Writing" : "Ready")
+        .accessibilityValue(engine.progress != nil ? "\(done) of \(total) songs. \(subtitle)" : "\(done) of \(total) albums. \(subtitle)")
     }
 
     var subtitle: String {
+        if let p = engine.progress, !engine.running { return p.title + "\n" + WriteBar.detail(p) }
         if engine.running {
             let now = engine.current.map { "\($0.key.album) · \($0.displayArtist)\n" } ?? ""  // the label spins, so say it here too
             guard let started = engine.startedAt, engine.done > 0 else { return now + engine.phase }

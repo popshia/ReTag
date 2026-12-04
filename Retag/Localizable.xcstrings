@@ -21,6 +21,22 @@
         }
       }
     },
+    "%@ (%lld/%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ (%2$lld/%3$lld)"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（%2$lld/%3$lld）"
+          }
+        }
+      }
+    },
     "%@ failed (%d).": {
       "localizations": {
         "en": {
@@ -131,22 +147,44 @@
         }
       }
     },
+    "%lld of %lld songs": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld of %2$lld songs"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld 首歌"
+          }
+        }
+      }
+    },
+    "%lld of %lld songs. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld of %2$lld songs. %3$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld 首歌。%3$@"
+          }
+        }
+      }
+    },
     "%lld on": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "已選 %lld 個"
-          }
-        }
-      }
-    },
-    "%lld songs couldn't be deleted. Music may have changed them since the last run: run again and retry.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有 %lld 首歌無法刪除。「音樂」可能在上次執行後變更了它們，請重新執行後再試。"
           }
         }
       }
@@ -197,6 +235,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "資料夾包含其中所有的播放列表。專輯在資料庫中的副本一律會和播放列表中的副本一起更新。"
+          }
+        }
+      }
+    },
+    "A folder includes every playlist inside it. Library copies of an album are always updated together with the playlist copies. Playlists you follow aren't listed, and songs not added to your library are skipped: Music doesn't let apps change them.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料夾包含其中所有播放列表。專輯在資料庫中的版本一律會和播放列表中的版本一起更新。你追蹤的播放列表不會列出，未加入資料庫的歌曲也會略過：「音樂」不允許 App 修改它們。"
+          }
+        }
+      }
+    },
+    "A text file with Retag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一份文字檔，包含 Retag 的版本、設定、分散的專輯和最近的活動，可傳給協助你的人。檔案中會有專輯和歌曲名稱。"
           }
         }
       }
@@ -721,6 +779,16 @@
         }
       }
     },
+    "Checking what Music kept": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在確認「音樂」保留的內容"
+          }
+        }
+      }
+    },
     "Choose how changes are written and whether Retag checks new songs by itself.": {
       "localizations": {
         "zh-Hant": {
@@ -817,6 +885,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法從「音樂」讀取播放列表：%@"
+          }
+        }
+      }
+    },
+    "Debug report": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除錯報告"
           }
         }
       }
@@ -961,6 +1039,16 @@
         }
       }
     },
+    "Export…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出…"
+          }
+        }
+      }
+    },
     "For example, the artist Kenshi Yonezu & Masaki Suda becomes 米津玄師 & 菅田將暉 with the Taiwan store, and 米津玄師 & 菅田 将暉 with the Japan store.": {
       "localizations": {
         "zh-Hant": {
@@ -977,6 +1065,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "忘記已檢查的歌曲"
+          }
+        }
+      }
+    },
+    "Getting ready…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備中…"
+          }
+        }
+      }
+    },
+    "Giving the albums one name": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在統一專輯名稱"
           }
         }
       }
@@ -1217,6 +1325,16 @@
         }
       }
     },
+    "Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Retag are checked anyway.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不處理你上傳、配對或匯入的檔案，只檢查 Apple Music 和 iTunes Store 的歌曲。需要開啟 iCloud 音樂資料庫（同步資料庫）才能分辨。拖到 Retag 的歌曲仍會檢查。"
+          }
+        }
+      }
+    },
     "Library": {
       "localizations": {
         "zh-Hant": {
@@ -1303,6 +1421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在檢查"
+          }
+        }
+      }
+    },
+    "NOW WRITING": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在寫入"
           }
         }
       }
@@ -1637,6 +1765,16 @@
         }
       }
     },
+    "Reading the songs back to see that the new names stuck": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在讀回歌曲，確認新名稱已生效"
+          }
+        }
+      }
+    },
     "Ready": {
       "localizations": {
         "zh-Hant": {
@@ -1723,6 +1861,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在還原 %lld 首歌⋯"
+          }
+        }
+      }
+    },
+    "Restoring names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在還原名稱"
           }
         }
       }
@@ -2117,6 +2265,16 @@
         }
       }
     },
+    "Skip songs you added yourself": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "略過你自己加入的歌曲"
+          }
+        }
+      }
+    },
     "Some copies could not be matched, so album name and album artist stay as they are": {
       "localizations": {
         "zh-Hant": {
@@ -2401,6 +2559,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "待確認"
+          }
+        }
+      }
+    },
+    "Troubleshooting": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "疑難排解"
           }
         }
       }
@@ -2697,6 +2865,16 @@
         }
       }
     },
+    "Writing new names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在寫入新名稱"
+          }
+        }
+      }
+    },
     "Written": {
       "localizations": {
         "zh-Hant": {
@@ -2799,6 +2977,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 張專輯待確認"
+          }
+        }
+      }
+    },
+    "^[%lld song](inflect: true) couldn't be deleted. Music said: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "^[%1$lld song](inflect: true) couldn't be deleted. Music said: %2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %1$lld 首歌無法刪除。「音樂」回報：%2$@"
           }
         }
       }

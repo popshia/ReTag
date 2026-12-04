@@ -79,19 +79,24 @@ enum MusicBridge {
       \(find)
       const plan = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js);
       const scopes = [M.libraryPlaylists[0]].concat(plan.playlists.map(find).filter(p => p));
-      // positions of every ID, read once per scope: far faster than a whose() query per song and scope
+      // Music's database ID for every persistent ID, read once per scope: far faster than a whose() query
+      // per song and scope. Not positions: the bulk lists don't come back in the playlist's order.
       const index = scopes.map(s => {
-        const at = new Map();
-        s.tracks.persistentID().forEach((id, i) => at.set(id, (at.get(id) || []).concat(i)));
+        const at = new Map(), db = s.tracks.id();
+        s.tracks.persistentID().forEach((id, i) => at.set(id, (at.get(id) || []).concat(db[i])));
         return at;
       });
       const res = {};
+      const progress = argv[1];  // "<songs done> <current ID>", read by Retag to show where the write is
+      let n = 0;
       for (const pid in plan.writes) {
+        if (progress) $(n + " " + pid).writeToFileAtomicallyEncodingError(progress, true, $.NSUTF8StringEncoding, null);
+        n++;
         let hits = [];
         scopes.forEach((s, k) => {
-          for (const i of index[k].get(pid) || []) {
-            const tr = s.tracks[i];
-            // the playlist may have changed since it was read: never write a song by a stale position
+          for (const db of index[k].get(pid) || []) {
+            const tr = s.tracks.byId(db);
+            // check before writing, in case the library changed since it was read
             if (tr.persistentID() === pid) hits.push(tr); else hits = hits.concat(s.tracks.whose({persistentID: pid})());
           }
         });
@@ -117,32 +122,32 @@ enum MusicBridge {
     """
 
     // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs)
-    /// Removes songs from the library (and so from every playlist). Deletes from the last position back,
-    /// so positions read at the start stay right, and checks each ID before deleting.
+    /// Removes songs from the library (and so from every playlist). Music only deletes a song asked for by its
+    /// own kind (file track, shared track, URL track): a plain "track" gets an answer but stays. Each song is
+    /// looked up again afterwards, so "ok" means it is really gone.
     static let deleteJS = """
     function run(argv){
-      const M = Application("Music");
-      const want = new Set(JSON.parse(argv[0]));
-      const t = M.libraryPlaylists[0].tracks, ids = t.persistentID(), res = {};
-      for (let i = ids.length - 1; i >= 0; i--) {
-        if (!want.has(ids[i])) continue;
+      const M = Application("Music"), lib = M.libraryPlaylists[0], res = {};
+      const kinds = {fileTrack: "fileTracks", sharedTrack: "sharedTracks", urlTrack: "urlTracks"};
+      for (const pid of JSON.parse(argv[0])) {
         try {
-          const tr = t[i];
-          if (tr.persistentID() !== ids[i]) { res[ids[i]] = "moved"; continue; }
-          M.delete(tr);
-          res[ids[i]] = "ok";
-        } catch (e) { res[ids[i]] = "error: " + e.message; }
+          const found = lib.tracks.whose({persistentID: pid})();
+          if (!found.length) { res[pid] = "not in the library any more"; continue; }
+          const t = found[0], kind = kinds[t.class()];
+          if (!kind) { res[pid] = "Music can't delete a " + t.class(); continue; }
+          M.delete(lib[kind].byId(t.id()));
+          res[pid] = lib.tracks.whose({persistentID: pid})().length ? "Music kept it" : "ok";
+        } catch (e) { res[pid] = e.message; }
       }
-      want.forEach(id => { if (!res[id]) res[id] = "not found"; });
       return JSON.stringify(res);
     }
     """
 
-    /// Deletes songs from the library. Returns the IDs that are gone.
-    static func delete(_ ids: [String]) async throws -> Set<String> {
+    /// Deletes songs from the library. Returns the IDs that are gone and, for the rest, what Music said.
+    static func delete(_ ids: [String]) async throws -> (gone: Set<String>, failed: [String: String]) {
         let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
         let res = try JSONDecoder().decode([String: String].self, from: try await osa(deleteJS, [arg]))
-        return Set(res.filter { $0.value == "ok" }.keys)
+        return (Set(res.filter { $0.value == "ok" }.keys), res.filter { $0.value != "ok" })
     }
 
     static let selectionJS = """
@@ -204,15 +209,36 @@ enum MusicBridge {
         try JSONDecoder().decode([PlaylistInfo].self, from: try await osa(listJS, []))
     }
 
+    static func musicVersion() async throws -> String {
+        String(decoding: try await osa("function run(){ return Application(\"Music\").version(); }", []), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// persistentID -> "ok" or an error. Every copy with that ID in the library or the playlists is written.
-    static func write(_ writes: [String: [Field: String]], playlists: [String]) async throws -> [String: String] {
+    static func write(_ writes: [String: [Field: String]], playlists: [String],
+                      progress: (@Sendable (Int, String) async -> Void)? = nil) async throws -> [String: String] {
         struct Plan: Encodable { var playlists: [String]; var writes: [String: [String: String]] }
         let plan = Plan(playlists: playlists, writes: writes.mapValues { w in
             Dictionary(uniqueKeysWithValues: w.map { ($0.key.rawValue, $0.value) })
         })
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("retag-\(UUID().uuidString).json")
         try JSONEncoder().encode(plan).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
-        return try JSONDecoder().decode([String: String].self, from: try await osa(writeJS, [file.path]))
+        let progressFile = file.deletingPathExtension().appendingPathExtension("progress")
+        // the script writes its place to a file; reading it a few times a second costs nothing next to the write
+        let poll = Task.detached {
+            while !Task.isCancelled {
+                if let progress, let line = try? String(contentsOf: progressFile, encoding: .utf8),
+                   case let parts = line.split(separator: " "), parts.count == 2, let n = Int(parts[0]) {
+                    await progress(n, String(parts[1]))
+                }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+        defer {
+            poll.cancel()
+            try? FileManager.default.removeItem(at: file)
+            try? FileManager.default.removeItem(at: progressFile)
+        }
+        return try JSONDecoder().decode([String: String].self, from: try await osa(writeJS, [file.path, progressFile.path]))
     }
 }
