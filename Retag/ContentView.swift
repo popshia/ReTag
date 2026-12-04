@@ -53,7 +53,12 @@ struct OverviewView: View {
     @AppStorage(Pref.autoWrite) private var autoWrite = false
     @AppStorage(Pref.watchLibrary) private var watchLibrary = false
     @AppStorage(Pref.scheduleOn) private var scheduleOn = false
+    @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
+    @AppStorage(Pref.sources) private var sourcesJSON = "[]"  // redraws when the sources change
+    @AppStorage(SettingsView.tabKey) private var settingsTab = "automation"
+    @Environment(\.openSettings) private var openSettings
     @State private var limit = 0  // 0 = all albums
+    @State private var showSources = false
 
     var shown: AlbumRecord? { engine.current ?? engine.results.last(where: { $0.artwork != nil }) }
 
@@ -66,7 +71,7 @@ struct OverviewView: View {
             let column = min(max(geo.size.width * 0.3, 320), 400)
             // capped so the record stays a comfortable size in a full-screen window
             let disc = wide ? min(max((geo.size.width - column - pad * 3.5) / DeckRecord.widthRatio, 130),
-                                  (geo.size.height - pad * 2) / DeckRecord.heightRatio, 320)
+                                  (geo.size.height - pad * 2) / DeckRecord.heightRatio, 480)
                             : min(max((geo.size.width - pad * 2) / DeckRecord.widthRatio, 120), geo.size.height * 0.45 / DeckRecord.heightRatio, 260)
             ScrollView {
                 Group {
@@ -179,7 +184,7 @@ struct OverviewView: View {
                     } label: {
                         Label(limit == 0 ? "All albums" : "\(limit) albums", systemImage: "square.stack")
                     }
-                    .glassButton().controlSize(.large).fixedSize()
+                    .glassMenu().controlSize(.large).fixedSize()
                     .help("How many albums the next run checks. Smaller runs are handy for trying things out.")
                 }
             }
@@ -197,16 +202,36 @@ struct OverviewView: View {
             }
             .help("Auto write writes complete albums with clear evidence; everything else still goes to Review")
             Divider().padding(.leading, 44)
-            SettingsLink { OptionRow(icon: "music.note.list", title: "Sources") { disclosure(sourcesText) } }
-                .buttonStyle(.plain).help("Choose playlists and folders in Settings")
+            Button { showSources.toggle() } label: { OptionRow(icon: "music.note.list", title: "Sources") { disclosure(sourcesText) } }
+                .buttonStyle(.plain).help("Choose languages, playlists and folders")
+                .popover(isPresented: $showSources, arrowEdge: .leading) {
+                    SourcesPanel().environmentObject(engine).frame(width: 420, height: 540)
+                }
             Divider().padding(.leading, 44)
-            SettingsLink { OptionRow(icon: "clock", title: "Auto run") { disclosure(watchLibrary || scheduleOn ? "On" : "Off") } }
-                .buttonStyle(.plain).help("Background checks when the library changes or on a schedule")
+            OptionRow(icon: "clock", title: "Auto run") {
+                HStack(spacing: 10) {
+                    if autoRun.wrappedValue {
+                        Button { settingsTab = "automation"; openSettings() } label: { Image(systemName: "gearshape") }
+                            .buttonStyle(.borderless).help("Auto run settings")
+                    }
+                    Toggle("Auto run", isOn: autoRun).toggleStyle(.switch).labelsHidden().controlSize(.small)
+                }
+            }
+            .help("Check new songs in the background when the library changes or on a schedule")
         }
         .glassPanel(cornerRadius: 14)
     }
 
+    /// On when either background trigger is on; turning it on with neither set starts watching the library.
+    var autoRun: Binding<Bool> {
+        Binding(get: { watchLibrary || scheduleOn }, set: { on in
+            if on { if !watchLibrary && !scheduleOn { watchLibrary = true } } else { watchLibrary = false; scheduleOn = false }
+            engine.applySettings()
+        })
+    }
+
     var sourcesText: String {
+        if wholeLibrary { return "Whole library" }
         let names = engine.sources.map { $0.trimmingCharacters(in: .whitespaces) }
         guard let first = names.first else { return "None" }
         return names.count == 1 ? first : "\(first) +\(names.count - 1)"
@@ -514,6 +539,7 @@ struct Badge: View {
 
 struct SplitsView: View {
     @EnvironmentObject var engine: Engine
+    @AppStorage("lastPane") private var lastPane = Pane.overview
     var body: some View {
         let groups = Planner.splitAlbums(engine.results)
         Group {
@@ -521,9 +547,9 @@ struct SplitsView: View {
                 ContentUnavailableView {
                     Label("No split albums found", systemImage: "square.split.2x1")
                 } description: {
-                    Text("Albums that Music shows twice under different names appear here after a run. Turn on “Whole library” in Settings to check everything.")
+                    Text("Albums that Music shows twice under different names appear here after a run. Turn on “Whole library” under Sources on the Deck to check everything.")
                 } actions: {
-                    SettingsLink { Text("Open Settings…") }.glassButton()
+                    Button("Go to Deck") { lastPane = .overview }.glassButton()
                 }
             } else {
                 ScrollView {

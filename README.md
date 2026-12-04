@@ -4,7 +4,7 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 
 ## How it works
 
-- Reads songs from the playlists and folders you choose in Settings, through Music's scripting interface.
+- Reads songs from the playlists and folders you choose under Sources on the Deck, through Music's scripting interface.
 - Finds each album in the Apple Music catalog, then compares the JP and TW storefront names for each track to decide which region's names are the original.
 - Writes a whole album or none of it, library copies included, so albums don't split in Music. The Split albums pane finds albums that are already split and merges them.
 - Changes with strong evidence can be written automatically. Everything else waits in Review. Every write saves a backup that History can restore.
@@ -19,6 +19,8 @@ open Retag.xcodeproj            # build and run the Retag scheme
 scripts/install.sh              # Release build into /Applications
 cd RetagCore && swift test      # matcher tests (RETAG_LIVE=1 adds live catalog tests)
 ```
+
+To reinstall automatically after every commit, run `git config core.hooksPath scripts/git-hooks` once. The hook runs `scripts/install.sh` in the background and logs to `build/install.log`.
 
 `Retag.xcodeproj` is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After changing `project.yml` or adding files, run `xcodegen`. The app icon is drawn by `swift scripts/make-icon.swift`.
 

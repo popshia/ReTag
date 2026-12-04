@@ -2,17 +2,20 @@ import RetagCore
 import SwiftUI
 
 struct SettingsView: View {
+    static let tabKey = "settingsTab"
+    @AppStorage(tabKey) private var tab = "automation"
+
     var body: some View {
-        TabView {
-            SourcesSettings().tabItem { Label("Sources", systemImage: "music.note.list") }
-            AutomationSettings().tabItem { Label("Automation", systemImage: "clock") }
-            AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }
+        TabView(selection: $tab) {
+            AutomationSettings().tabItem { Label("Automation", systemImage: "clock") }.tag("automation")
+            AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }.tag("advanced")
         }
-        .frame(width: 520, height: 460)
+        .frame(width: 520, height: 420)
     }
 }
 
-struct SourcesSettings: View {
+/// Languages, whole library and the playlists and folders to check. Shown from the Deck's Sources row.
+struct SourcesPanel: View {
     @EnvironmentObject var engine: Engine
     @AppStorage(Pref.sources) private var sourcesJSON = "[]"
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false

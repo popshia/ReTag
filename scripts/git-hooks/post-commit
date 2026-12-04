@@ -1,0 +1,6 @@
+#!/bin/sh
+# Reinstalls Retag into /Applications after every commit, in the background.
+# Enable once per clone: git config core.hooksPath scripts/git-hooks
+cd "$(git rev-parse --show-toplevel)" || exit 0
+mkdir -p build
+nohup ./scripts/install.sh > build/install.log 2>&1 &
