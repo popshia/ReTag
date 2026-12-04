@@ -38,16 +38,16 @@ final class Updater: ObservableObject {
         defer { checking = false }
         do {
             let (data, _) = try await URLSession.shared.data(from: URL(string: "https://github.com/\(Self.repo)/releases.atom")!)
-            guard let latest = LatestEntry.parse(data) else { status = "No releases found."; return }
+            guard let latest = LatestEntry.parse(data) else { status = String(localized: "No releases found."); return }
             let newer = Self.current.compare(latest.version, options: .numeric) == .orderedAscending
             if !newer {
-                status = "Retag \(Self.current) is the latest version."
+                status = String(localized: "Retag \(Self.current) is the latest version.")
             } else if userInitiated || UserDefaults.standard.string(forKey: Self.skipKey) != latest.version {
-                status = "Retag \(latest.version) is available."
+                status = String(localized: "Retag \(latest.version) is available.")
                 available = Release(version: latest.version, notes: Self.render(latest.html))
             }
         } catch {
-            status = "Couldn't check for updates: \(error.localizedDescription)"
+            status = String(localized: "Couldn't check for updates: \(error.localizedDescription)")
         }
     }
 
@@ -64,10 +64,10 @@ final class Updater: ObservableObject {
             return
         }
         do {
-            installing = "Downloading Retag \(r.version)…"
+            installing = String(localized: "Downloading Retag \(r.version)…")
             let (file, response) = try await URLSession.shared.download(from: r.dmg)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError("The download for \(r.version) isn't there.") }
-            installing = "Installing…"
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError(String(localized: "The download for \(r.version) isn't there.")) }
+            installing = String(localized: "Installing…")
             let work = FileManager.default.temporaryDirectory.appendingPathComponent("RetagUpdate-\(UUID().uuidString)")
             let mount = work.appendingPathComponent("mount"), staged = work.appendingPathComponent("Retag.app")
             try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
@@ -75,7 +75,7 @@ final class Updater: ObservableObject {
             defer { Task { try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet") } }
             try await run("/usr/bin/ditto", mount.appendingPathComponent("Retag.app").path, staged.path)
             let version = Bundle(url: staged)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            guard version == r.version else { throw UpdateError("The downloaded app is version \(version ?? "unknown"), not \(r.version).") }
+            guard version == r.version else { throw UpdateError(String(localized: "The downloaded app is version \(version ?? "?"), not \(r.version).")) }
             try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet")
 
             // waits for this process to quit, swaps the bundle, reopens it
@@ -89,7 +89,7 @@ final class Updater: ObservableObject {
             NSApp.terminate(nil)
         } catch {
             installing = nil
-            status = "Update failed: \(error.localizedDescription)"
+            status = String(localized: "Update failed: \(error.localizedDescription)")
             available = nil
         }
     }
@@ -100,7 +100,7 @@ final class Updater: ObservableObject {
         p.arguments = args
         try p.run()
         await withCheckedContinuation { c in DispatchQueue.global().async { p.waitUntilExit(); c.resume() } }
-        guard p.terminationStatus == 0 else { throw UpdateError("\((tool as NSString).lastPathComponent) failed (\(p.terminationStatus)).") }
+        guard p.terminationStatus == 0 else { throw UpdateError(String(localized: "\((tool as NSString).lastPathComponent) failed (\(p.terminationStatus)).")) }
     }
 
     /// GitHub's release notes come as HTML; this keeps their bold, links and lists.

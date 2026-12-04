@@ -183,8 +183,8 @@ struct AdvancedSettings: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Button("Forget checked songs") { engine.forgetSeen(); done = "The next run will look at every song again." }
-                Button("Clear catalog cache") { Task { await engine.clearCache(); done = "Cache cleared." } }
+                Button("Forget checked songs") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
+                Button("Clear catalog cache") { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
                 if let done { Text(done).foregroundStyle(.secondary) }
             }
         }

@@ -10,26 +10,26 @@ enum AlbumFilter: String, CaseIterable {
 
     var label: String {
         switch self {
-        case .review: "To review"
-        case .jp: "Japanese"
-        case .tw: "Taiwanese"
-        case .written: "Written"
-        case .fine: "No change"
-        case .notFound: "Not found"
-        case .all: "All"
+        case .review: String(localized: "To review")
+        case .jp: String(localized: "Japanese")
+        case .tw: String(localized: "Taiwanese")
+        case .written: String(localized: "Written")
+        case .fine: String(localized: "No change")
+        case .notFound: String(localized: "Not found")
+        case .all: String(localized: "All")
         }
     }
 
     /// What a Deck stat chip counts, shown on hover.
     var detail: String {
         switch self {
-        case .review: "Albums with new names waiting for you to write them or keep the current names"
-        case .jp: "Albums getting their names back from the Japanese store"
-        case .tw: "Albums getting their names back from the Taiwanese store"
-        case .written: "Albums whose new names were written to Music"
-        case .fine: "Albums that keep their names: already right, not Japanese or Taiwanese, or in a language turned off in Sources"
-        case .notFound: "Albums Retag couldn't find in the Apple Music catalog"
-        case .all: "Every album from the last run, plus albums from earlier runs still waiting for review"
+        case .review: String(localized: "Albums with new names waiting for you to write them or keep the current names")
+        case .jp: String(localized: "Albums getting their names back from the Japanese store")
+        case .tw: String(localized: "Albums getting their names back from the Taiwanese store")
+        case .written: String(localized: "Albums whose new names were written to Music")
+        case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, or in a language turned off in Sources")
+        case .notFound: String(localized: "Albums Retag couldn't find in the Apple Music catalog")
+        case .all: String(localized: "Every album from the last run, plus albums from earlier runs still waiting for review")
         }
     }
 
@@ -85,6 +85,31 @@ struct ContentView: View {
             Button("OK") { engine.error = nil }
         } message: {
             Text(engine.error ?? "")
+        }
+    }
+}
+
+// Core labels are English; these are the app's localized versions.
+extension Field {
+    var localizedLabel: String {
+        switch self {
+        case .name: String(localized: "Title")
+        case .artist: String(localized: "Artist")
+        case .album: String(localized: "Album")
+        case .albumArtist: String(localized: "Album artist")
+        }
+    }
+}
+
+extension AlbumStatus {
+    var localizedLabel: String {
+        switch self {
+        case .change: String(localized: "Change")
+        case .partial: String(localized: "Partial")
+        case .noChange: String(localized: "Already fine")
+        case .notJPTW: String(localized: "Not JP/TW")
+        case .notFound: String(localized: "Not found")
+        case .disabledRegion: String(localized: "Region off")
         }
     }
 }
@@ -146,9 +171,9 @@ struct OverviewView: View {
     }
 
     var label: PaperLabel.Lines {
-        guard let r = shown else { return .init(title: "Retag", subtitle: "Every song, in its own words", top: "RETAG RECORDS", bottom: "33⅓ RPM") }
+        guard let r = shown else { return .init(title: "Retag", subtitle: String(localized: "Every song, in its own words"), top: "RETAG RECORDS", bottom: "33⅓ RPM") }
         return .init(title: r.key.album, subtitle: r.displayArtist,
-                     top: engine.running ? "NOW CHECKING" : "LAST CHECKED",
+                     top: engine.running ? String(localized: "NOW CHECKING") : String(localized: "LAST CHECKED"),
                      bottom: [r.region?.rawValue.uppercased(), "33⅓"].compactMap { $0 }.joined(separator: " · "))
     }
 
@@ -193,10 +218,10 @@ struct OverviewView: View {
             guard let started = engine.startedAt, engine.done > 0 else { return now + engine.phase }
             let left = Date().timeIntervalSince(started) / Double(engine.done) * Double(engine.total - engine.done)
             let f = DateComponentsFormatter(); f.unitsStyle = .abbreviated; f.allowedUnits = [.hour, .minute]
-            return now + "About \(f.string(from: max(left, 60)) ?? "") left"
+            return now + String(localized: "About \(f.string(from: max(left, 60)) ?? "") left")
         }
-        if let last = engine.lastRun { return "Last run \(last.formatted(.relative(presentation: .named))) · \(engine.lastSummary)" }
-        return "Japanese and Taiwanese songs get their titles, artists and albums back in their own language."
+        if let last = engine.lastRun { return String(localized: "Last run \(last.formatted(.relative(presentation: .named))) · \(engine.lastSummary)") }
+        return String(localized: "Japanese and Taiwanese songs get their titles, artists and albums back in their own language.")
     }
 
     @ViewBuilder var controls: some View {
@@ -263,9 +288,9 @@ struct OverviewView: View {
     }
 
     var sourcesText: String {
-        if wholeLibrary { return "Whole library" }
+        if wholeLibrary { return String(localized: "Whole library") }
         let names = engine.sources.map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let first = names.first else { return "None" }
+        guard let first = names.first else { return String(localized: "None") }
         return names.count == 1 ? first : "\(first) +\(names.count - 1)"
     }
 
@@ -277,7 +302,7 @@ struct OverviewView: View {
     }
 
     /// A chip with the number of albums a filter shows; clicking it opens Albums on that filter.
-    func chip(_ filter: AlbumFilter, _ label: String, tint: Color = .primary) -> some View {
+    func chip(_ filter: AlbumFilter, _ label: LocalizedStringKey, tint: Color = .primary) -> some View {
         let inReview = Set(engine.review.map(\.key))
         return StatChip(value: engine.albums.filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
             albumsFilter = filter
@@ -302,7 +327,7 @@ struct OverviewView: View {
 /// A row of the deck's options card: icon, title, and a control or value on the right.
 struct OptionRow<Trailing: View>: View {
     var icon: String
-    var title: String
+    var title: LocalizedStringKey
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -320,7 +345,7 @@ struct OptionRow<Trailing: View>: View {
 /// A count in the deck's stats strip; clicking it opens the pane with the details.
 struct StatChip: View {
     var value: Int
-    var label: String
+    var label: LocalizedStringKey
     var tint: Color = .primary
     var action: () -> Void
     @State private var hover = false
@@ -338,7 +363,8 @@ struct StatChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .accessibilityLabel("\(label): \(value)")
+        .accessibilityLabel(Text(label))
+        .accessibilityValue("\(value)")
     }
 }
 
@@ -509,13 +535,13 @@ struct AlbumRow: View {
     @ViewBuilder var changes: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(albumChanges, id: \.0) { f, before, after in
-                ChangeLine(label: f.label, before: before, after: after, accent: accent)
+                ChangeLine(label: f.localizedLabel, before: before, after: after, accent: accent)
             }
             if !albumChanges.isEmpty && !trackChanges.isEmpty { Divider().opacity(0.4) }
             let tracks = expanded ? trackChanges : Array(trackChanges.prefix(Self.collapsedTracks))
             ForEach(Array(tracks.enumerated()), id: \.offset) { _, c in
                 ForEach(Field.allCases.filter { !$0.isAlbumLevel && c.after[$0] != nil }, id: \.self) { f in
-                    ChangeLine(label: f.label, before: c.before[f] ?? "", after: c.after[f] ?? "", accent: accent)
+                    ChangeLine(label: f.localizedLabel, before: c.before[f] ?? "", after: c.after[f] ?? "", accent: accent)
                 }
             }
             if trackChanges.count > Self.collapsedTracks {
@@ -529,13 +555,13 @@ struct AlbumRow: View {
 
     @ViewBuilder var badges: some View {
         HStack(spacing: 5) {
-            if let region = record.region { Badge(text: region.rawValue.uppercased(), color: region == .jp ? Theme.jp : Theme.tw) }
+            if let region = record.region { Badge(text: "\(region.rawValue.uppercased())", color: region == .jp ? Theme.jp : Theme.tw) }
             if record.status == .partial { Badge(text: "Partial", color: .orange).help("Some copies could not be matched, so album name and album artist stay as they are") }
             if !record.changes.isEmpty && !record.isConfident && record.status != .partial {
                 Badge(text: "Check", color: .yellow).help("Weak evidence for the language; look before writing")
             }
             if record.written { Badge(text: "Written", color: .green) }
-            if record.changes.isEmpty { Text(record.status.label).font(.caption).foregroundStyle(.secondary) }
+            if record.changes.isEmpty { Text(record.status.localizedLabel).font(.caption).foregroundStyle(.secondary) }
         }
         .fixedSize()
     }
@@ -566,7 +592,7 @@ struct ChangeLine: View {
 }
 
 struct Badge: View {
-    var text: String
+    var text: LocalizedStringKey
     var color: Color
     var body: some View {
         Text(text).font(.caption2.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 3)
@@ -668,7 +694,7 @@ struct BackupRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title.isEmpty ? "Changed names" : title).font(.headline).lineLimit(1)
+                    Text(title.isEmpty ? String(localized: "Changed names") : title).font(.headline).lineLimit(1)
                     Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.after.count) track](inflect: true)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -682,7 +708,7 @@ struct BackupRow: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(backup.after.keys.sorted(), id: \.self) { id in
                         ForEach(Field.allCases.filter { backup.after[id]?[$0] != nil }, id: \.self) { f in
-                            ChangeLine(label: f.label, before: backup.before[id]?[f] ?? "", after: backup.after[id]?[f] ?? "", accent: nil)
+                            ChangeLine(label: f.localizedLabel, before: backup.before[id]?[f] ?? "", after: backup.after[id]?[f] ?? "", accent: nil)
                         }
                     }
                 }

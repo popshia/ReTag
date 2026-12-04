@@ -26,6 +26,8 @@ Every GitHub release has a `.dmg`: open it and drag Retag to Applications. Retag
 
 To reinstall automatically after every commit, run `git config core.hooksPath scripts/git-hooks` once. The hook runs `scripts/install.sh` in the background and logs to `build/install.log`.
 
+The app is in English and Traditional Chinese. Its text lives in `Retag/Localizable.xcstrings` (and `InfoPlist.xcstrings`). Xcode adds new strings to the catalog when you build in Xcode; from the command line, build once, then run `xcrun xcstringstool sync Retag/Localizable.xcstrings --stringsdata build/Build/Intermediates.noindex/Retag.build/*/Retag.build/Objects-normal/*/*.stringsdata` and fill in the `zh-Hant` values.
+
 `Retag.xcodeproj` is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After changing `project.yml` or adding files, run `xcodegen`. The app icon is drawn by `swift scripts/make-icon.swift`.
 
 ## Layout

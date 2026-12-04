@@ -52,7 +52,7 @@ final class Engine: ObservableObject {
     // live run
     @Published var running = false
     @Published var stopping = false
-    @Published var phase = "Ready"
+    @Published var phase = String(localized: "Ready")
     @Published var current: AlbumRecord?
     @Published var done = 0
     @Published var total = 0
@@ -63,7 +63,12 @@ final class Engine: ObservableObject {
     @Published var review: [AlbumRecord] = []      // changes waiting for a human
     @Published var history: [Backup] = []
     @Published var lastRun: Date?
-    @Published var lastSummary = ""
+    @Published var lastCounts: [Int] = []  // albums checked, with changes, songs written; formatted when shown so it follows the language
+
+    var lastSummary: String {
+        guard lastCounts.count == 3 else { return "" }
+        return String(localized: "\(lastCounts[0]) albums checked · \(lastCounts[1]) with changes · \(lastCounts[2]) songs written")
+    }
 
     private var task: Task<Void, Never>?
     private var tracksByID: [String: LocalTrack] = [:]
@@ -84,8 +89,9 @@ final class Engine: ObservableObject {
         review = load("review.json") ?? []
         results = load("results.json") ?? []
         lastRun = defaults.object(forKey: "lastRun") as? Date
-        lastSummary = (defaults.string(forKey: "lastSummary") ?? "")  // older summaries ended with a review count that goes stale
-            .replacingOccurrences(of: #" · \d+ to review$"#, with: "", options: .regularExpression)
+        lastCounts = defaults.array(forKey: "lastCounts") as? [Int]
+            // builds before 2.1 saved an English sentence; keep its numbers
+            ?? (defaults.string(forKey: "lastSummary") ?? "").matches(of: #/\d+/#).prefix(3).compactMap { Int($0.output) }
         loadHistory()
         applySettings()
     }
@@ -119,7 +125,7 @@ final class Engine: ObservableObject {
         if defaults.bool(forKey: Pref.scheduleOn) {
             let hours = max(0.25, defaults.double(forKey: Pref.scheduleHours))
             schedule = Timer.scheduledTimer(withTimeInterval: hours * 3600, repeats: true) { [weak self] _ in
-                Task { @MainActor in self?.backgroundRun(reason: "Scheduled run") }
+                Task { @MainActor in self?.backgroundRun(reason: String(localized: "Scheduled run")) }
             }
         }
         defaults.bool(forKey: Pref.watchLibrary) ? startWatching() : stopWatching()
@@ -129,7 +135,7 @@ final class Engine: ObservableObject {
         get { SMAppService.mainApp.status == .enabled }
         set {
             do { newValue ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() }
-            catch { self.error = "Start at login: \(error.localizedDescription)" }
+            catch { self.error = String(localized: "Start at login: \(error.localizedDescription)") }
             objectWillChange.send()
         }
     }
@@ -165,7 +171,7 @@ final class Engine: ObservableObject {
     private func libraryChanged() {
         guard Date().timeIntervalSince(lastWatchRun) > 120 else { return }  // debounce bursts of writes
         lastWatchRun = Date()
-        backgroundRun(reason: "Library changed")
+        backgroundRun(reason: String(localized: "Library changed"))
     }
 
     func backgroundRun(reason: String) {
@@ -200,10 +206,10 @@ final class Engine: ObservableObject {
         defer {
             if let activity { ProcessInfo.processInfo.endActivity(activity) }
             running = false; stopping = false; current = nil
-            phase = "Ready"
+            phase = String(localized: "Ready")
         }
         do {
-            phase = "Reading Music library…"
+            phase = String(localized: "Reading Music library…")
             let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
             let library = try await MusicBridge.tracks(nil)
             let source = wholeLibrary ? library : try await MusicBridge.tracks(sources)
@@ -222,7 +228,7 @@ final class Engine: ObservableObject {
                 let batch = Array(groups[start..<min(start + 10, groups.count)])
                 let recs = try await planner.resolve(batch) { key, artwork in
                     await MainActor.run {
-                        self.phase = "Checking \(key.album)"
+                        self.phase = String(localized: "Checking \(key.album)")
                         var cur = AlbumRecord(key: key, displayArtist: key.albumArtist, status: .notFound)
                         cur.artwork = artwork ?? self.current?.artwork  // keep the last label until the new one is known
                         self.current = cur
@@ -242,7 +248,7 @@ final class Engine: ObservableObject {
             seen.formUnion(source.map(\.persistentID))  // songs without an album are not revisited either
             finish(toWrite: toWrite, background: background, reason: reason)
         } catch is CancellationError {
-            phase = "Stopped"
+            phase = String(localized: "Stopped")
             finish(toWrite: [], background: background, reason: reason)
         } catch {
             self.error = error.localizedDescription
@@ -258,9 +264,9 @@ final class Engine: ObservableObject {
             if !toWrite.isEmpty { written = await write(toWrite) }
             let changes = results.filter { !$0.changes.isEmpty }.count
             lastRun = Date()
-            lastSummary = "\(results.count) albums checked · \(changes) with changes · \(written) songs written"  // Review's count is live on the Deck
+            lastCounts = [results.count, changes, written]  // Review's count is live on the Deck
             defaults.set(lastRun, forKey: "lastRun")
-            defaults.set(lastSummary, forKey: "lastSummary")
+            defaults.set(lastCounts, forKey: "lastCounts")
             if background && (written > 0 || changes > 0) { notify(title: reason ?? "Retag", body: lastSummary) }
         }
     }
@@ -288,7 +294,7 @@ final class Engine: ObservableObject {
         }
         save(review, "review.json")
         save(results, "results.json")
-        if !failed.isEmpty { error = "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split." }
+        if !failed.isEmpty { error = String(localized: "\(failed.count) tracks did not keep the new names. Restore the latest backup in History if an album looks split.") }
         return ok.count
     }
 
@@ -321,13 +327,13 @@ final class Engine: ObservableObject {
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
         do {
             try enc.encode(backup).write(to: historyDir.appendingPathComponent(backup.file), options: .atomic)  // before any write
-            phase = "Writing \(after.count) tracks…"
+            phase = String(localized: "Writing \(after.count) tracks…")
             _ = try await MusicBridge.write(after, playlists: sources)
             let now = Dictionary((try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)).map { ($0.persistentID, $0) },
                                  uniquingKeysWith: { a, _ in a })
             for (pid, t) in now { tracksByID[pid] = t }
             loadHistory()
-            phase = "Ready"
+            phase = String(localized: "Ready")
             return Set(after.filter { pid, w in now[pid].map { t in w.allSatisfy { t.value($0.key) == $0.value } } ?? false }.keys)
         } catch {
             self.error = error.localizedDescription
@@ -338,11 +344,11 @@ final class Engine: ObservableObject {
 
     func restore(_ backup: Backup) async {
         do {
-            phase = "Restoring \(backup.before.count) tracks…"
+            phase = String(localized: "Restoring \(backup.before.count) tracks…")
             let res = try await MusicBridge.write(backup.before, playlists: backup.playlists)
             let bad = res.values.filter { $0 != "ok" }.count
-            phase = "Ready"
-            if bad > 0 { error = "\(bad) tracks could not be restored" }
+            phase = String(localized: "Ready")
+            if bad > 0 { error = String(localized: "\(bad) tracks could not be restored") }
             let restoredAlbums = Set(backup.albums)
             for i in results.indices where restoredAlbums.contains(results[i].key.album) { results[i].written = false }
         } catch {
