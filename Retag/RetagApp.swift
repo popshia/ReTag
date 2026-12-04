@@ -29,6 +29,7 @@ struct RetagApp: App {
 struct MenuContent: View {
     @EnvironmentObject var engine: Engine
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Text(engine.running ? "\(engine.phase) (\(engine.done)/\(engine.total))" : (engine.lastSummary.isEmpty ? String(localized: "Ready") : engine.lastSummary))
@@ -44,8 +45,44 @@ struct MenuContent: View {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
-        SettingsLink { Text("Settings…") }
+        Button("Settings…") {
+            NSApp.activate(ignoringOtherApps: true)  // in front of other apps, also when Retag has no Dock icon
+            openSettings()
+        }
+        .keyboardShortcut(",")
         Divider()
         Button("Quit Retag") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    }
+}
+
+/// With "Hide Dock icon" on, Retag is a menu bar app while no window is open. macOS shows an app's own menus
+/// (Retag ▸ Settings…) only for a regular app, so Retag is one, Dock icon included, while a window is open.
+@MainActor
+enum DockIcon {
+    private static var observing = false
+
+    static func update() {
+        guard let app = NSApp else { return }
+        startObserving()
+        let windowOpen = app.windows.contains { w in
+            w.styleMask.contains(.titled) && !(w is NSPanel) && (w.isVisible || w.isMiniaturized)
+        }
+        let policy: NSApplication.ActivationPolicy = UserDefaults.standard.bool(forKey: Pref.hideDock) && !windowOpen ? .accessory : .regular
+        guard app.activationPolicy() != policy else { return }
+        app.setActivationPolicy(policy)
+        if policy == .regular && windowOpen { app.activate(ignoringOtherApps: true) }  // so the menu bar shows Retag's menus
+    }
+
+    private static func startObserving() {
+        guard !observing else { return }
+        observing = true
+        // occlusion changes catch a window that appears without becoming key (Settings opened from the menu bar icon)
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification,
+                     NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                // willClose comes while the window is still up: look again once it has gone
+                DispatchQueue.main.async { MainActor.assumeIsolated { update() } }
+            }
+        }
     }
 }

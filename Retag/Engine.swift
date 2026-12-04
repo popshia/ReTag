@@ -130,7 +130,7 @@ final class Engine: ObservableObject {
     // MARK: settings side effects
 
     func applySettings() {
-        NSApp?.setActivationPolicy(defaults.bool(forKey: Pref.hideDock) ? .accessory : .regular)
+        DockIcon.update()
         schedule?.invalidate()
         schedule = nil
         if defaults.bool(forKey: Pref.scheduleOn) {

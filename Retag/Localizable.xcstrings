@@ -913,12 +913,12 @@
         }
       }
     },
-    "Hide Dock icon (use the menu bar)": {
+    "Hide Dock icon while no window is open": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "隱藏 Dock 圖像（改用選單列）"
+            "value": "沒有開啟視窗時隱藏 Dock 圖像"
           }
         }
       }

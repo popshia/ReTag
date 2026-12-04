@@ -164,7 +164,7 @@ struct AutomationSettings: View {
             }
             Section("App") {
                 Toggle("Start at login", isOn: Binding(get: { engine.startAtLogin }, set: { engine.startAtLogin = $0 }))
-                Toggle("Hide Dock icon (use the menu bar)", isOn: $hideDock)
+                Toggle("Hide Dock icon while no window is open", isOn: $hideDock)
                 Toggle("Keep Mac awake while checking", isOn: $keepAwake)
             }
         }
