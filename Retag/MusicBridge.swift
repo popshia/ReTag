@@ -75,10 +75,22 @@ enum MusicBridge {
       \(find)
       const plan = JSON.parse($.NSString.stringWithContentsOfFileEncodingError(argv[0], $.NSUTF8StringEncoding, null).js);
       const scopes = [M.libraryPlaylists[0]].concat(plan.playlists.map(find).filter(p => p));
+      // positions of every ID, read once per scope: far faster than a whose() query per song and scope
+      const index = scopes.map(s => {
+        const at = new Map();
+        s.tracks.persistentID().forEach((id, i) => at.set(id, (at.get(id) || []).concat(i)));
+        return at;
+      });
       const res = {};
       for (const pid in plan.writes) {
         let hits = [];
-        for (const s of scopes) hits = hits.concat(s.tracks.whose({persistentID: pid})());
+        scopes.forEach((s, k) => {
+          for (const i of index[k].get(pid) || []) {
+            const tr = s.tracks[i];
+            // the playlist may have changed since it was read: never write a song by a stale position
+            if (tr.persistentID() === pid) hits.push(tr); else hits = hits.concat(s.tracks.whose({persistentID: pid})());
+          }
+        });
         if (!hits.length) { res[pid] = "not found"; continue; }
         try {
           for (const tr of hits) for (const f in plan.writes[pid]) tr[f] = plan.writes[pid][f];
