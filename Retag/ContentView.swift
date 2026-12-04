@@ -428,7 +428,8 @@ struct OverviewView: View {
                       ? String(localized: "Music has no playlist named \(engine.missingSources.formatted(.list(type: .and))). Choose your sources again.")
                       : String(localized: "Choose languages, playlists and folders"))
                 .popover(isPresented: $showSources, arrowEdge: .leading) {
-                    SourcesPanel().environmentObject(engine).frame(width: 420, height: 540)
+                    // as tall as its rows, so it grows and shrinks with them
+                    SourcesPanel().environmentObject(engine).frame(width: 420).fixedSize(horizontal: false, vertical: true)
                 }
             Divider().padding(.leading, 44)
             OptionRow(icon: "clock", title: "Auto run") {

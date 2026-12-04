@@ -399,6 +399,7 @@ private struct AccessStep: View {
 private struct NamesStep: View {
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
+    @AppStorage(Pref.fixOwn) private var fixOwn = false
     @AppStorage(Pref.names) private var names = NameSource.taiwan
 
     var body: some View {
@@ -406,6 +407,8 @@ private struct NamesStep: View {
             Section {
                 Toggle("Japanese songs", isOn: $jp)
                 Toggle("Taiwanese songs", isOn: $tw)
+                Toggle("My own upload songs", isOn: $fixOwn)
+                    .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
             } header: {
                 Text("Songs to fix")
             } footer: {

@@ -24,7 +24,7 @@ enum Pref {
     static let checkUpdates = "checkUpdates"
     static let notify = "notifyBackground"
     static let hiddenOrigins = "hiddenOrigins"     // AlbumOrigin raw values, comma-separated: left out of lists and counts
-    static let skipOwn = "skipOwnFiles"            // leave songs you added yourself (uploaded, matched, imported) alone
+    static let fixOwn = "fixOwnFiles"              // also fix songs you added yourself (uploaded, matched, imported); off by default
     static let recheck = "recheckAll"              // languages or name source changed: the next Run checks every song again
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
@@ -133,7 +133,7 @@ final class Engine: ObservableObject {
 
     /// What decides an album's new names. Songs already checked under other rules need another look.
     private var currentRules: String {
-        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.string(forKey: Pref.names) ?? "") \(defaults.bool(forKey: Pref.skipOwn))"
+        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.string(forKey: Pref.names) ?? "") \(defaults.bool(forKey: Pref.fixOwn))"
     }
 
     private func rulesMayHaveChanged() {
@@ -344,7 +344,7 @@ final class Engine: ObservableObject {
                 outsideLibrary -= source.count
             }
             let allSource = source
-            if defaults.bool(forKey: Pref.skipOwn) && !dropped {  // songs you drag in are checked anyway
+            if !defaults.bool(forKey: Pref.fixOwn) && !dropped {  // songs you drag in are checked anyway
                 library.removeAll(where: \.isOwnFile)
                 source.removeAll(where: \.isOwnFile)
                 let ownOnly = { (r: AlbumRecord) in r.members.map { !$0.isEmpty && $0.allSatisfy(\.isOwnFile) } ?? false }
@@ -594,7 +594,7 @@ final class Engine: ObservableObject {
         var out = ["ReTag \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
         out.append("Music " + ((try? await MusicBridge.musicVersion()) ?? "unknown"))
         out += ["", "== settings =="]
-        for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.skipOwn,
+        for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.fixOwn,
                   Pref.watchLibrary, Pref.scheduleOn, Pref.scheduleHours, Pref.backgroundAutoWrite, Pref.hiddenOrigins,
                   Pref.sourceStore, Pref.recheck] {
             out.append("\(k) = \(defaults.object(forKey: k).map { "\($0)" } ?? "unset")")

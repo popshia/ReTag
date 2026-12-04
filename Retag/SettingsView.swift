@@ -24,7 +24,7 @@ struct SourcesPanel: View {
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
-    @AppStorage(Pref.skipOwn) private var skipOwn = false
+    @AppStorage(Pref.fixOwn) private var fixOwn = false
     @State private var playlists: [MusicBridge.PlaylistInfo] = []
     @State private var loadError: String?
 
@@ -102,8 +102,8 @@ struct SourcesPanel: View {
                 Section("Songs to fix") {
                     Toggle("Japanese songs", isOn: $jp)
                     Toggle("Taiwanese songs", isOn: $tw)
-                    Toggle("Skip songs you added yourself", isOn: $skipOwn)
-                        .help("Leaves uploaded, matched and imported files alone and checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
+                    Toggle("My own upload songs", isOn: $fixOwn)
+                        .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
                 }
             }
             Section {
@@ -307,7 +307,8 @@ struct AdvancedSettings: View {
             }
             Section {
                 Button("Forget checked songs") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
-                Button("Clear catalog cache") { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
+                Button("Clear catalog cache", role: .destructive) { Task { await engine.clearCache(); done = String(localized: "Cache cleared.") } }
+                    .buttonStyle(.borderedProminent).tint(.red)
                 if let done { Text(done).foregroundStyle(.secondary) }
             }
             Section {
