@@ -813,6 +813,26 @@
         }
       }
     },
+    "Drop them again when the check is done.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檢查完成後再拖移一次。"
+          }
+        }
+      }
+    },
+    "Drop to fix these songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放開以修正這些歌曲"
+          }
+        }
+      }
+    },
     "Each song's own store": {
       "localizations": {
         "zh-Hant": {
@@ -1359,6 +1379,16 @@
         }
       }
     },
+    "Or drag songs or albums from Music onto this window": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或從「音樂」將歌曲或專輯拖到這個視窗"
+          }
+        }
+      }
+    },
     "Partial": {
       "localizations": {
         "zh-Hant": {
@@ -1579,12 +1609,42 @@
         }
       }
     },
+    "Retag checks the album each song is on, using your Mode and Sources language settings.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 會檢查每首歌所在的專輯，並依照「模式」與「來源」中的語言設定處理。"
+          }
+        }
+      }
+    },
+    "Retag couldn't tell which songs you dragged. Select them in Music, then drag them here again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 無法判斷你拖移了哪些歌曲。請在「音樂」中選取它們，再拖到這裡一次。"
+          }
+        }
+      }
+    },
     "Retag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "Retag 讓 Apple Music 中的日文和中文歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
+          }
+        }
+      }
+    },
+    "Retag is checking songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retag 正在檢查歌曲"
           }
         }
       }
@@ -2077,6 +2137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "下次執行會重新查看每一首歌。"
+          }
+        }
+      }
+    },
+    "The songs you dragged aren't in your library. Add them to your library in Music first.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你拖移的歌曲不在資料庫中。請先在「音樂」中將它們加入資料庫。"
           }
         }
       }

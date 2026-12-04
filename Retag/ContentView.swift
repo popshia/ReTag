@@ -1,5 +1,6 @@
 import RetagCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum Pane: String, Hashable { case overview, albums, splits, history }
 
@@ -52,6 +53,7 @@ struct ContentView: View {
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
+    @State private var dropping = false
     var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
     var body: some View {
@@ -97,6 +99,46 @@ struct ContentView: View {
             .background(AmbientBackground(artwork: (engine.current ?? engine.results.last(where: { $0.artwork != nil }))?.artworkURL(size: 300)))
             .transparentToolbar()
         }
+        // songs and albums dragged from Music: Retag checks just their albums
+        .onDrop(of: [.musicItems], isTargeted: $dropping) { _ in
+            guard !engine.running else { return false }
+            lastPane = .overview  // the Deck shows the check
+            engine.fixDropped()
+            return true
+        }
+        .overlay { if dropping { DropOverlay(busy: engine.running).allowsHitTesting(false) } }
+        .animation(.easeOut(duration: 0.15), value: dropping)
+    }
+}
+
+extension UTType {
+    /// What Music puts on the pasteboard when you drag songs, albums or playlists (declared in Info.plist).
+    static let musicItems = UTType(importedAs: "com.apple.Music.Oidl")
+}
+
+/// Covers the window while songs from Music are dragged over it.
+struct DropOverlay: View {
+    var busy: Bool
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.ultraThinMaterial).overlay(.black.opacity(0.35)).ignoresSafeArea()  // blurs the Deck so the message reads
+            RoundedRectangle(cornerRadius: 20)
+                .strokeBorder(busy ? Color.secondary : Theme.accent, style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
+                .padding(16)
+            VStack(spacing: 10) {
+                Image(systemName: busy ? "hourglass" : "arrow.down.circle.fill")
+                    .font(.system(size: 44)).foregroundStyle(busy ? Color.secondary : Theme.accent)
+                Text(busy ? "Retag is checking songs" : "Drop to fix these songs").font(.title2.bold())
+                Text(busy ? "Drop them again when the check is done." : "Retag checks the album each song is on, using your Mode and Sources language settings.")
+                    .foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .padding(28)
+            .frame(maxWidth: 400)
+            .glassPanel(cornerRadius: 18)
+            .padding(40)
+        }
+        .transition(.opacity)
     }
 }
 
@@ -250,6 +292,8 @@ struct OverviewView: View {
                 .glassButton(prominent: true).controlSize(.extraLarge)
                 .keyboardShortcut("r", modifiers: .command)
                 .help(ignoreCache ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Retag hasn't seen yet (⌘R)")
+                Text("Or drag songs or albums from Music onto this window")
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
         }
     }

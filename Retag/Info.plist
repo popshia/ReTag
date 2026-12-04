@@ -28,5 +28,18 @@
 	<string>Retag reads your Music playlists and writes original-language song, artist and album names.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Music items</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.apple.Music.Oidl</string>
+		</dict>
+	</array>
 </dict>
 </plist>

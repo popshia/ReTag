@@ -53,7 +53,10 @@ struct Backup: Codable, Identifiable, Hashable {
 
 @MainActor
 final class Engine: ObservableObject {
-    enum Mode { case newOnly, full }
+    enum Mode: Equatable {
+        case newOnly, full
+        case songs(Set<String>)  // songs dropped from Music; their whole albums are checked
+    }
 
     // live run
     @Published var running = false
@@ -203,6 +206,25 @@ final class Engine: ObservableObject {
     /// The Run button: songs Retag hasn't checked yet, or every song in the sources when Ignore cache is on.
     func runNow() { start(defaults.bool(forKey: Pref.ignoreCache) ? .full : .newOnly) }
 
+    /// Songs or albums dragged from Music onto the window. The drag only carries Music's own IDs, but Music
+    /// selects what you drag, so the selection says which songs they are.
+    func fixDropped() {
+        guard !running else { return }
+        Task {
+            do {
+                let ids = Set(try await MusicBridge.selection())
+                guard !ids.isEmpty else {
+                    error = String(localized: "Retag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
+                    return
+                }
+                start(.songs(ids))
+            } catch {
+                self.error = error.localizedDescription
+                accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
+            }
+        }
+    }
+
     func stop() {
         stopping = true
         task?.cancel()
@@ -211,7 +233,6 @@ final class Engine: ObservableObject {
     private func run(_ mode: Mode, autoWrite: Bool, background: Bool, reason: String?) async {
         running = true; stopping = false; error = nil; done = 0; total = 0; current = nil
         startedAt = Date()
-        if mode == .full || !background { results = [] }
         let activity = defaults.bool(forKey: Pref.keepAwake)
             ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Retag run") : nil
         defer {
@@ -223,7 +244,17 @@ final class Engine: ObservableObject {
             phase = String(localized: "Reading Music library…")
             let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
             let library = try await MusicBridge.tracks(nil)
-            let source = wholeLibrary ? library : try await MusicBridge.tracks(sources)
+            let source: [LocalTrack]
+            if case .songs(let ids) = mode {
+                source = library.filter { ids.contains($0.persistentID) }
+                guard !source.isEmpty else {
+                    error = String(localized: "The songs you dragged aren't in your library. Add them to your library in Music first.")
+                    return  // nothing checked: the last run's results stay
+                }
+            } else {
+                source = wholeLibrary ? library : try await MusicBridge.tracks(sources)
+            }
+            if mode != .newOnly || !background { results = [] }
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)

@@ -35,6 +35,10 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSAppleEventsUsageDescription: Retag reads your Music playlists and writes original-language song, artist and album names.
         NSHighResolutionCapable: true
+        UTImportedTypeDeclarations:          # songs and albums dragged from Music
+          - UTTypeIdentifier: com.apple.Music.Oidl
+            UTTypeConformsTo: [public.data]
+            UTTypeDescription: Music items
     settings:
       base:
         PRODUCT_NAME: Retag

@@ -89,6 +89,13 @@ enum MusicBridge {
     }
     """
 
+    // what you drag out of Music is selected there, so a drop reads the selection (the drag itself only carries Music's own IDs)
+    static let selectionJS = """
+    function run(){
+      return JSON.stringify(Application("Music").selection().map(t => { try { return t.persistentID() } catch (e) { return null } }).filter(x => x));
+    }
+    """
+
     static func osa(_ script: String, _ args: [String]) async throws -> Data {
         try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
@@ -120,6 +127,11 @@ enum MusicBridge {
     static func tracks(_ playlists: [String]?) async throws -> [LocalTrack] {
         let arg = String(decoding: try JSONEncoder().encode(playlists), as: UTF8.self)
         return try JSONDecoder().decode([LocalTrack].self, from: try await osa(readJS, [arg]))
+    }
+
+    /// Persistent IDs of the songs selected in Music (an album selects all of its songs).
+    static func selection() async throws -> [String] {
+        try JSONDecoder().decode([String].self, from: try await osa(selectionJS, []))
     }
 
     static func playlists() async throws -> [PlaylistInfo] {
