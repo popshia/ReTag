@@ -1,4 +1,9 @@
-# ReTag
+<div align="center">
+  <img src="Retag/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="128" height="128" alt="ReTag icon">
+  <h1>ReTag</h1>
+  <p><b>Japanese and Taiwanese songs in Apple Music, back in their own words.</b></p>
+  <p><a href="https://github.com/popshia/ReTag/releases/latest">Download for macOS</a></p>
+</div>
 
 A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, artist and album names back in the original language. It works on playlist songs (Favourite Songs and others), not just library songs.
 
