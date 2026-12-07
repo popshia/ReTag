@@ -108,6 +108,7 @@ final class Engine: ObservableObject {
     @Published var kept: [AlbumRecord] = []        // "Keep current names": not suggested again, but can still be written
     @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
     @Published var recheck = false                 // settings changed since songs were checked: Run looks at every song
+    @Published var upToDate: Date?                 // when Run last found no new songs, so the last run's results stay
 
     var lastSummary: String {
         guard lastCounts.count == 3 else { return "" }
@@ -293,7 +294,10 @@ final class Engine: ObservableObject {
         Task {
             // Music also saves its library for play counts: read only the IDs first and stop if no song is new
             let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
-            if let ids = try? await MusicBridge.ids(wholeLibrary ? nil : sources), ids.allSatisfy(seen.contains) { return }
+            if let ids = try? await MusicBridge.ids(wholeLibrary ? nil : sources), ids.allSatisfy(seen.contains) {
+                log("\(reason): no new songs in \(wholeLibrary ? "the library" : "the sources")")
+                return
+            }
             start(.newOnly, autoWrite: defaults.bool(forKey: Pref.backgroundAutoWrite), background: true, reason: reason)
         }
     }
@@ -416,11 +420,20 @@ final class Engine: ObservableObject {
                 let ownOnly = { (r: AlbumRecord) in r.members.map { !$0.isEmpty && $0.allSatisfy(\.isOwnFile) } ?? false }
                 review.removeAll(where: ownOnly); kept.removeAll(where: ownOnly)
             }
-            if mode == .full || (mode == .newOnly && !background) { results = [] }  // a drop or background check adds to the list
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             dropApplied(tracksByID)
             let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
+            if mode == .newOnly && groups.isEmpty {
+                // nothing new: keep the last run's results and say so rather than reporting 0 albums checked
+                log("run new songs: none since the last run (\(source.count) songs in \(wholeLibrary ? "the library" : "the sources"))")
+                seen.formUnion(allSource.map(\.persistentID))
+                save(seen, "seen.json")
+                if !background { upToDate = Date() }
+                return
+            }
+            upToDate = nil
+            if mode == .full || (mode == .newOnly && !background) { results = [] }  // a drop or background check adds to the list
             total = groups.count
             log("run \(dropped ? "dropped songs" : mode == .full ? "every song" : "new songs")\(background ? " in the background (\(reason ?? ""))" : ""): "
                 + "\(library.count) library songs, \(source.count) to check of \(allSource.count), \(groups.count) albums"

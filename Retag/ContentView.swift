@@ -411,6 +411,11 @@ struct OverviewView: View {
             let f = DateComponentsFormatter(); f.unitsStyle = .abbreviated; f.allowedUnits = [.hour, .minute]
             return now + String(localized: "About \(f.string(from: max(left, 60)) ?? "") left")
         }
+        if let checked = engine.upToDate {
+            let when = checked.formatted(.relative(presentation: .named))
+            return wholeLibrary ? String(localized: "No new songs in your library · checked \(when)")
+                                : String(localized: "No new songs in your sources · checked \(when)")
+        }
         if let last = engine.lastRun {
             let when = last.formatted(.relative(presentation: .named))
             return engine.lastStopped ? String(localized: "Stopped \(when) · \(engine.lastSummary)")
