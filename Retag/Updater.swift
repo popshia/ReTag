@@ -18,6 +18,7 @@ final class Updater: ObservableObject {
     }
 
     @Published var available: Release?  // presents the update sheet
+    @Published var update: Release?     // a newer release found by the last check, for Settings → About's Install Update
     @Published var status: String?      // last check's result, for Settings
     @Published var checking = false
     @Published var installing: String?  // progress text while updating
@@ -48,7 +49,8 @@ final class Updater: ObservableObject {
         await check(userInitiated: false)
     }
 
-    /// At launch a skipped version stays quiet and errors are silent; a check from Settings always reports.
+    /// At launch a newer version brings up the update sheet unless it was skipped, and errors are silent.
+    /// A check from Settings always reports, and offers Install Update there instead of the sheet.
     func check(userInitiated: Bool) async {
         guard !checking else { return }
         checking = true
@@ -60,10 +62,16 @@ final class Updater: ObservableObject {
             guard let latest = feed.first else { status = String(localized: "No releases found."); return }
             let newer = Self.current.compare(latest.version, options: .numeric) == .orderedAscending
             if !newer {
+                update = nil
                 status = String(localized: "ReTag \(Self.current) is the latest version.")
-            } else if userInitiated || UserDefaults.standard.string(forKey: Self.skipKey) != latest.version {
-                status = String(localized: "ReTag \(latest.version) is available.")
-                available = Release(version: latest.version)
+            } else {
+                update = Release(version: latest.version)
+                if userInitiated {
+                    status = String(localized: "ReTag \(latest.version) is available.")
+                } else if UserDefaults.standard.string(forKey: Self.skipKey) != latest.version {
+                    status = String(localized: "ReTag \(latest.version) is available.")
+                    available = update
+                }
             }
         } catch {
             status = String(localized: "Couldn't check for updates: \(error.localizedDescription)")

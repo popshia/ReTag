@@ -314,7 +314,7 @@ struct AlbumSettings: View {
 
 struct AboutSettings: View {
     @EnvironmentObject var updater: Updater
-    @Environment(\.openWindow) private var openWindow
+    @EnvironmentObject var engine: Engine
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
 
     var body: some View {
@@ -324,22 +324,30 @@ struct AboutSettings: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("ReTag").font(.title2.bold())
                     Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
-                    if let status = updater.status { Text(status).font(.callout).foregroundStyle(.secondary) }
+                    if let installing = updater.installing {
+                        Text(installing).font(.callout).foregroundStyle(.secondary)
+                    } else if updater.update != nil && engine.busy {
+                        Text(engine.running ? "Stop the current run to update." : "Wait for the write to Music to finish to update.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if let status = updater.status {
+                        Text(status).font(.callout).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 12)
-                Button {
-                    Task {
-                        await updater.check(userInitiated: true)
-                        if updater.available != nil {  // the update sheet opens on the main window
-                            openWindow(id: "main")
-                            NSApp.activate(ignoringOtherApps: true)
-                        }
+                if let update = updater.update {
+                    Button { Task { await updater.install(update) } } label: {
+                        Text("Install Update").opacity(updater.installing != nil ? 0 : 1)
+                            .overlay { if updater.installing != nil { ProgressView().controlSize(.small) } }
                     }
-                } label: {
-                    Text("Check for Updates").opacity(updater.checking ? 0 : 1)
-                        .overlay { if updater.checking { ProgressView().controlSize(.small) } }  // keeps the button's width
+                    .buttonStyle(.borderedProminent)
+                    .disabled(engine.busy || updater.installing != nil)
+                } else {
+                    Button { Task { await updater.check(userInitiated: true) } } label: {
+                        Text("Check for Updates").opacity(updater.checking ? 0 : 1)
+                            .overlay { if updater.checking { ProgressView().controlSize(.small) } }  // keeps the button's width
+                    }
+                    .disabled(updater.checking)
                 }
-                .disabled(updater.checking)
             }
             Toggle("Check for updates when ReTag opens", isOn: $checkUpdates)
                 .toggleStyle(.checkbox)
