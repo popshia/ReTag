@@ -138,6 +138,14 @@ public struct AlbumRecord: Codable, Identifiable, Hashable, Sendable {
         self.evidence = evidence; self.collectionId = collectionId; self.artwork = artwork; self.changes = changes
     }
 
+    /// Without the changes Music already shows: written on another Mac (Music syncs names, not ReTag's lists)
+    /// or by hand. A song missing from `now` keeps its change.
+    public func droppingApplied(_ now: [String: LocalTrack]) -> AlbumRecord {
+        var r = self
+        r.changes.removeAll { c in now[c.persistentID].map { t in c.after.allSatisfy { t.value($0.key) == $0.value } } ?? false }
+        return r
+    }
+
     /// Safe to write without a human look: complete album, strong evidence, and artist-only renames
     /// only when the genre itself says JP/TW.
     public var isConfident: Bool {

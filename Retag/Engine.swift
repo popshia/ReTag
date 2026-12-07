@@ -148,10 +148,10 @@ final class Engine: ObservableObject {
         if defaults.object(forKey: Pref.onboarded) == nil, lastRun != nil || !review.isEmpty || !results.isEmpty || !history.isEmpty {
             defaults.set(true, forKey: Pref.onboarded)
         }
-        // clean up after earlier versions, but don't open Music just for that
+        // clean up after earlier versions and drop albums fixed elsewhere, but don't open Music just for that
         if defaults.bool(forKey: Pref.onboarded), !review.isEmpty || !kept.isEmpty,
            NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.apple.Music" }) {
-            Task { await pruneUnwritable() }
+            Task { await pruneUnwritable(); await checkLibrary() }
         }
         rules = currentRules
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -418,6 +418,7 @@ final class Engine: ObservableObject {
             }
             if mode == .full || (mode == .newOnly && !background) { results = [] }  // a drop or background check adds to the list
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
+            dropApplied(tracksByID)
             let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
             total = groups.count
@@ -707,6 +708,30 @@ final class Engine: ObservableObject {
         guard dropped > 0 else { return }
         save(review, "review.json"); save(kept, "kept.json"); syncFailures()
         log("removed \(dropped) songs only in followed playlists from Pending review and Kept")
+    }
+
+    /// Takes albums out of Pending review and Kept once Music already shows their new names. They may have been
+    /// written on another Mac: Music syncs the names, but each Mac keeps its own lists.
+    func checkLibrary() async {
+        guard !(review + kept).isEmpty, !running, !writing,
+              let now = try? await MusicBridge.tracks(nil) + MusicBridge.tracks(writePlaces) else { return }
+        dropApplied(Dictionary(now.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a }))
+    }
+
+    private func dropApplied(_ now: [String: LocalTrack]) {
+        var dropped = 0
+        let prune = { (list: inout [AlbumRecord]) in
+            for i in list.indices {
+                let before = list[i].changes.count
+                list[i] = list[i].droppingApplied(now)
+                dropped += before - list[i].changes.count
+            }
+            list.removeAll { $0.changes.isEmpty }
+        }
+        prune(&review); prune(&kept)
+        guard dropped > 0 else { return }
+        save(review, "review.json"); save(kept, "kept.json"); syncFailures()
+        log("\(dropped) songs in Pending review and Kept already have their new names in Music")
     }
 
     struct Failure: Codable { var key: AlbumKey; var reason: String }
