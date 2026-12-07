@@ -356,23 +356,7 @@ struct AboutSettings: View {
                                 ProgressView().frame(maxWidth: .infinity)
                             }
                         }
-                        ForEach(updater.releases) { r in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Text(r.version).font(.body.weight(.semibold).monospacedDigit())
-                                    if r.version == Updater.current { Badge(text: "Installed", color: .green) }
-                                    Spacer(minLength: 0)
-                                    if let d = r.date { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary) }
-                                }
-                                ForEach(r.changes, id: \.self) { line in
-                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                        Text(verbatim: "•").foregroundStyle(.secondary)
-                                        Text(line).fixedSize(horizontal: false, vertical: true)
-                                    }
-                                    .font(.callout)
-                                }
-                            }
-                        }
+                        ForEach(updater.releases) { ReleaseNotes(release: $0) }
                     }
                     .textSelection(.enabled)
                     .padding(12)

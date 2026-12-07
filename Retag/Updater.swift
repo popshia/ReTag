@@ -12,7 +12,6 @@ final class Updater: ObservableObject {
 
     struct Release: Identifiable {
         var version: String
-        var notes: AttributedString
         var id: String { version }
         var page: URL { URL(string: "https://github.com/\(Updater.repo)/releases/tag/v\(version)")! }
         var dmg: URL { URL(string: "https://github.com/\(Updater.repo)/releases/download/v\(version)/ReTag-\(version).dmg")! }
@@ -64,7 +63,7 @@ final class Updater: ObservableObject {
                 status = String(localized: "ReTag \(Self.current) is the latest version.")
             } else if userInitiated || UserDefaults.standard.string(forKey: Self.skipKey) != latest.version {
                 status = String(localized: "ReTag \(latest.version) is available.")
-                available = Release(version: latest.version, notes: Self.render(latest.html))
+                available = Release(version: latest.version)
             }
         } catch {
             status = String(localized: "Couldn't check for updates: \(error.localizedDescription)")
@@ -143,17 +142,6 @@ final class Updater: ObservableObject {
         try p.run()
         await withCheckedContinuation { c in DispatchQueue.global().async { p.waitUntilExit(); c.resume() } }
         guard p.terminationStatus == 0 else { throw UpdateError(String(localized: "\((tool as NSString).lastPathComponent) failed (\(p.terminationStatus)).")) }
-    }
-
-    /// GitHub's release notes come as HTML; this keeps their bold, links and lists.
-    static func render(_ html: String) -> AttributedString {
-        let css = "body { font: 13px -apple-system; color: #E6E6EA } a { color: #FF8A6B } tt, code { font-family: -apple-system } h1, h2, h3 { font-size: 14px; margin: 0 0 4px }"
-        let styled = "<style>\(css)</style>\(html)"
-        guard let ns = try? NSAttributedString(data: Data(styled.utf8), options: [.documentType: NSAttributedString.DocumentType.html,
-                                                                                .characterEncoding: String.Encoding.utf8.rawValue],
-                                               documentAttributes: nil),
-              let s = try? AttributedString(ns, including: \.appKit) else { return AttributedString(html) }
-        return s
     }
 }
 
@@ -235,11 +223,23 @@ struct UpdateSheet: View {
                     Text("You have \(Updater.current). Your settings and review list are kept.").foregroundStyle(.secondary)
                 }
             }
-            ScrollView {
-                Text(release.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What's new").font(.headline)
+                ScrollView {
+                    // every release since the installed one, so skipping versions doesn't hide their changes
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(updater.releases.filter { Updater.current.compare($0.version, options: .numeric) == .orderedAscending }) {
+                            ReleaseNotes(release: $0)
+                        }
+                    }
+                    .textSelection(.enabled)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(minHeight: 80, maxHeight: 280)
+                .fixedSize(horizontal: false, vertical: true)
+                .card(cornerRadius: 10)
             }
-            .frame(minHeight: 140, maxHeight: 280)
-            .card(cornerRadius: 10)
             if let installing = updater.installing {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); Text(installing).foregroundStyle(.secondary) }
             } else if engine.busy {
@@ -257,5 +257,28 @@ struct UpdateSheet: View {
         }
         .padding(20)
         .frame(width: 460)
+    }
+}
+
+/// One release's version, date and changes, as the update prompt and the About page list them.
+struct ReleaseNotes: View {
+    var release: PastRelease
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(release.version).font(.body.weight(.semibold).monospacedDigit())
+                if release.version == Updater.current { Badge(text: "Installed", color: .green) }
+                Spacer(minLength: 0)
+                if let d = release.date { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary) }
+            }
+            ForEach(release.changes, id: \.self) { line in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: "•").foregroundStyle(.secondary)
+                    Text(line).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.callout)
+            }
+        }
     }
 }
