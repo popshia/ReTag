@@ -43,7 +43,7 @@ Requires macOS 14 or later. Liquid Glass styling needs macOS 26.
 
 ### Settings
 
-- **General**: theme (Classic, Midnight or Lagoon), interface language, start at login, Dock icon.
+- **General**: theme (Classic, Midnight, Lagoon, Ember, Forest, Sakura, Cobalt or Graphite), interface language, start at login, Dock icon.
 - **Automation**: check when the library changes or on a schedule, and whether background checks write.
 - **Albums**: which store the names come from, and which albums Albums and the Deck show.
 - **Advanced**: debug report, start over, and the albums you chose to keep, which you can forget to review them again.

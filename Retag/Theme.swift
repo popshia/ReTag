@@ -14,7 +14,7 @@ enum Theme {
 /// at least 3.5:1, and Japanese and Taiwanese stay apart in normal vision and with red-green color blindness.
 /// Coral sits close to red, so destructive buttons aren't filled red next to the accent.
 enum AppTheme: String, CaseIterable, Identifiable {
-    case classic, midnight, lagoon
+    case classic, midnight, lagoon, ember, forest, sakura, cobalt, graphite
     static let key = "theme"
     static var current: AppTheme { AppTheme(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .classic }
     var id: String { rawValue }
@@ -24,6 +24,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .midnight: "Midnight"
         case .lagoon: "Lagoon"
         case .classic: "Classic"
+        case .ember: "Ember"
+        case .forest: "Forest"
+        case .sakura: "Sakura"
+        case .cobalt: "Cobalt"
+        case .graphite: "Graphite"
         }
     }
 
@@ -32,6 +37,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .midnight: Color(red: 0.55, green: 0.36, blue: 0.95)  // violet
         case .lagoon: Color(red: 0.04, green: 0.53, blue: 0.48)    // teal
         case .classic: Color(red: 0.88, green: 0.37, blue: 0.27)   // needle-tip coral
+        case .ember: Color(red: 0.78, green: 0.42, blue: 0.04)     // amber
+        case .forest: Color(red: 0.16, green: 0.52, blue: 0.30)    // green
+        case .sakura: Color(red: 0.84, green: 0.29, blue: 0.52)    // cherry-blossom pink
+        case .cobalt: Color(red: 0.18, green: 0.40, blue: 0.86)    // blue
+        case .graphite: Color(red: 0.38, green: 0.40, blue: 0.45)  // grey
         }
     }
     var jp: Color {
@@ -39,6 +49,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .midnight: Color(red: 0.88, green: 0.27, blue: 0.44)
         case .lagoon: Color(red: 0.88, green: 0.30, blue: 0.28)
         case .classic: Color(red: 0.82, green: 0.22, blue: 0.50)
+        case .ember: Color(red: 0.80, green: 0.20, blue: 0.36)
+        case .forest: Color(red: 0.78, green: 0.22, blue: 0.60)
+        case .sakura: Color(red: 0.85, green: 0.30, blue: 0.18)
+        case .cobalt: Color(red: 0.80, green: 0.33, blue: 0.05)
+        case .graphite: Color(red: 0.85, green: 0.30, blue: 0.20)
         }
     }
     var tw: Color {
@@ -46,6 +61,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .midnight: Color(red: 0.05, green: 0.55, blue: 0.80)
         case .lagoon: Color(red: 0.28, green: 0.44, blue: 0.94)
         case .classic: Color(red: 0.20, green: 0.46, blue: 0.90)
+        case .ember: Color(red: 0.16, green: 0.45, blue: 0.82)
+        case .forest: Color(red: 0.12, green: 0.45, blue: 0.85)
+        case .sakura: Color(red: 0.12, green: 0.50, blue: 0.78)
+        case .cobalt: Color(red: 0.02, green: 0.52, blue: 0.56)
+        case .graphite: Color(red: 0.15, green: 0.47, blue: 0.86)
         }
     }
     /// The top of the window background, under the artwork glow.
@@ -54,6 +74,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .midnight: Color(red: 0.09, green: 0.075, blue: 0.16)
         case .lagoon: Color(red: 0.05, green: 0.11, blue: 0.12)
         case .classic: Color(red: 0.16, green: 0.10, blue: 0.14)
+        case .ember: Color(red: 0.16, green: 0.11, blue: 0.06)
+        case .forest: Color(red: 0.06, green: 0.12, blue: 0.08)
+        case .sakura: Color(red: 0.18, green: 0.08, blue: 0.14)
+        case .cobalt: Color(red: 0.06, green: 0.09, blue: 0.18)
+        case .graphite: Color(red: 0.11, green: 0.11, blue: 0.12)
         }
     }
 }

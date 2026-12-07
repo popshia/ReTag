@@ -200,7 +200,7 @@ struct GeneralSettings: View {
     var body: some View {
         Form {
             Section {
-                HStack(spacing: 14) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
                     ForEach(AppTheme.allCases) { t in
                         ThemePreview(theme: t, selected: theme == t)
                             .onTapGesture { theme = t }

@@ -981,6 +981,16 @@
         }
       }
     },
+    "Cobalt": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鈷藍"
+          }
+        }
+      }
+    },
     "Colors for buttons, the record label and the Japanese and Taiwanese badges. Status colors stay the same: orange for Pending review, green for written.": {
       "localizations": {
         "zh-Hant": {
@@ -1141,6 +1151,16 @@
         }
       }
     },
+    "Ember": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "餘燼"
+          }
+        }
+      }
+    },
     "Every %@ hours": {
       "localizations": {
         "zh-Hant": {
@@ -1221,6 +1241,16 @@
         }
       }
     },
+    "Forest": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "森林"
+          }
+        }
+      }
+    },
     "Forget": {
       "localizations": {
         "zh-Hant": {
@@ -1297,6 +1327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "前往唱盤"
+          }
+        }
+      }
+    },
+    "Graphite": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "石墨"
           }
         }
       }
@@ -2483,6 +2523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "停止中"
+          }
+        }
+      }
+    },
+    "Sakura": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "櫻花"
           }
         }
       }
