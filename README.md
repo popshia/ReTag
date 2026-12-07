@@ -67,7 +67,6 @@ python3 scripts/palette.py      # checks the theme colors for contrast and color
 - `RetagCore/`: a Swift package with catalog lookup, matching and planning, plus its tests.
 - The source keeps the old `Retag` spelling for the project, scheme, folders and package. Only the app and repository are named ReTag.
 - `Retag.xcodeproj` is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen). After changing `project.yml` or adding files, run `xcodegen`.
-- The app icon is drawn by `swift scripts/make-icon.swift`.
 
 ### Strings
 
