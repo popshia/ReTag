@@ -3,9 +3,9 @@
   <h1>ReTag</h1>
   <p><b>Japanese and Taiwanese songs in Apple Music, back in their own words.</b></p>
   <p><a href="https://github.com/popshia/ReTag/releases/latest">Download for macOS</a></p>
-  <p><a href="https://github.com/popshia/ReTag/releases/download/v2.7.5/ReTag-launch.mp4"><img src="docs/launch.gif" width="720" alt="Apple Music shows 呼吸のように as Like Breathing; ReTag puts the original names back"></a></p>
-  <p><sub>Click the preview for the version with sound.</sub></p>
 </div>
+
+https://github.com/user-attachments/assets/18b5cb61-309b-43a2-ab32-ae83e2fa5eb5
 
 A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, artist and album names back in the original language. It works on playlist songs (Favourite Songs and others), not just library songs.
 
