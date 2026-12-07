@@ -231,6 +231,16 @@
         }
       }
     },
+    "%lld with changes": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 張有變更"
+          }
+        }
+      }
+    },
     "/ %lld": {
       "localizations": {
         "zh-Hant": {
@@ -1397,6 +1407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已隨資料夾「%@」一併包含"
+          }
+        }
+      }
+    },
+    "Install Update": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安裝更新項目"
           }
         }
       }
@@ -3527,6 +3547,16 @@
         }
       }
     },
+    "^[%lld album](inflect: true) checked": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已檢查 %lld 張專輯"
+          }
+        }
+      }
+    },
     "^[%lld album](inflect: true) checked · %lld with changes · ^[%lld song](inflect: true) written": {
       "localizations": {
         "en": {
@@ -3595,6 +3625,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 首歌曲沒有保留新名稱"
+          }
+        }
+      }
+    },
+    "^[%lld song](inflect: true) written": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已寫入 %lld 首歌"
           }
         }
       }

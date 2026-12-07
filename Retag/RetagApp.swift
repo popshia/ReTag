@@ -35,8 +35,12 @@ struct MenuContent: View {
     var body: some View {
         if let p = engine.progress, !engine.running {
             Text("\(p.title) (\(p.done)/\(p.total))")
+        } else if engine.running {
+            Text("\(engine.phase) (\(engine.done)/\(engine.total))")
+        } else if engine.lastSummaryLines.isEmpty {
+            Text("Ready")
         } else {
-            Text(engine.running ? "\(engine.phase) (\(engine.done)/\(engine.total))" : (engine.lastSummary.isEmpty ? String(localized: "Ready") : engine.lastSummary))
+            ForEach(Array(engine.lastSummaryLines.enumerated()), id: \.offset) { Text($0.element) }  // one count a line keeps the menu narrow
         }
         if case let n = engine.reviewCount(hiding: hiddenOrigins), n > 0 { Text(plain(AttributedString(localized: "^[\(n) album](inflect: true) to review"))) }
         Divider()

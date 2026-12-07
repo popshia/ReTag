@@ -114,6 +114,13 @@ final class Engine: ObservableObject {
         guard lastCounts.count == 3 else { return "" }
         return String(AttributedString(localized: "^[\(lastCounts[0]) album](inflect: true) checked · \(lastCounts[1]) with changes · ^[\(lastCounts[2]) song](inflect: true) written").characters)
     }
+    /// The same counts one per line, for the narrow menu bar menu.
+    var lastSummaryLines: [String] {
+        guard lastCounts.count == 3 else { return [] }
+        return [String(AttributedString(localized: "^[\(lastCounts[0]) album](inflect: true) checked").characters),
+                String(localized: "\(lastCounts[1]) with changes"),
+                String(AttributedString(localized: "^[\(lastCounts[2]) song](inflect: true) written").characters)]
+    }
 
     private var task: Task<Void, Never>?
     private var tracksByID: [String: LocalTrack] = [:]
