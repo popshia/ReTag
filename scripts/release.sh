@@ -29,3 +29,12 @@ git tag -a "$TAG" -m "ReTag $VERSION"
 git push -q origin "$TAG"
 gh release create "$TAG" "$DMG" --title "ReTag $VERSION" --notes-file "$NOTES"
 echo "Released $TAG with $DMG"
+
+# Point the Homebrew cask (brew install --cask popshia/tap/retag) at the new dmg.
+CASK=repos/popshia/homebrew-tap/contents/Casks/retag.rb
+SHA=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
+gh api "$CASK" --jq .content | base64 -d \
+  | sed -E "s/^(  version ).*/\1\"$VERSION\"/; s/^(  sha256 ).*/\1\"$SHA\"/" > build/retag.rb
+gh api -X PUT "$CASK" -f message="chore: update ReTag to $VERSION" -f content="$(base64 -i build/retag.rb)" \
+  -f sha="$(gh api "$CASK" --jq .sha)" -f "author[name]=Noah lin" -f "author[email]=popshia@icloud.com" >/dev/null
+echo "Updated the Homebrew cask to $VERSION"

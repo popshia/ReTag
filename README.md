@@ -11,7 +11,13 @@ A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, a
 
 ### Install and update
 
-Download the `.dmg` from the [latest release](https://github.com/popshia/ReTag/releases/latest), open it and drag ReTag to Applications. ReTag is ad-hoc signed, not notarized: if macOS blocks the first launch, open System Settings → Privacy & Security and click Open Anyway.
+Download the `.dmg` from the [latest release](https://github.com/popshia/ReTag/releases/latest), open it and drag ReTag to Applications. Or install it with [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask popshia/tap/retag
+```
+
+ReTag is ad-hoc signed, not notarized: if macOS blocks the first launch, open System Settings → Privacy & Security and click Open Anyway.
 
 ReTag checks for a new version at launch and in Settings → About, shows what's new, and installs it in place.
 
@@ -69,4 +75,4 @@ The app is in English and Traditional Chinese. Its text lives in `Retag/Localiza
 
 1. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` and run `xcodegen`.
 2. Write `release-notes/<version>.md`: what changed for people using ReTag, not how it was built. These notes show in the update prompt and in Settings → About.
-3. Commit, then run `scripts/release.sh`. It builds the dmg, tags the commit `v<version>` and creates the GitHub release with `gh`.
+3. Commit, then run `scripts/release.sh`. It builds the dmg, tags the commit `v<version>`, creates the GitHub release with `gh` and points the Homebrew cask in [popshia/homebrew-tap](https://github.com/popshia/homebrew-tap) at the new dmg.
