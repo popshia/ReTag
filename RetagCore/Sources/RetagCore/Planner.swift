@@ -54,7 +54,7 @@ public struct Planner: Sendable {
             await searching(g.key, nil)
             var rec = AlbumRecord(key: g.key, displayArtist: g.key.albumArtist.isEmpty ? g.seed.artist : g.key.albumArtist, status: .notFound)
             rec.memberIDs = g.members.map(\.persistentID)
-            rec.members = g.members.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud) }
+            rec.members = g.members.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud, title: $0.name) }
             let term = "\(g.seed.name) \(g.seed.artist)"
             if Self.alreadyOriginal(g.seed) {
                 // one search in the matching store, only to learn the catalog album for split detection
@@ -216,7 +216,7 @@ public struct Planner: Sendable {
                             status: .noChange, collectionId: known?.collectionId)
         r.artwork = known?.artwork
         r.memberIDs = tracks.map(\.persistentID)
-        r.members = tracks.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud) }
+        r.members = tracks.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud, title: $0.name) }
         return r
     }
 }

@@ -9,9 +9,20 @@ public struct ArtistChoice: Codable, Hashable, Sendable {
 }
 
 /// The names of one artist found in the library or the catalog, with how many songs use each now.
+/// Where a name comes from: the Apple Music stores that credit it, and the artist's catalog ID when one store
+/// credits the name alone.
+public struct ArtistSource: Codable, Hashable, Sendable {
+    public var stores: [String]
+    public var artistId: Int?
+
+    public init(stores: [String], artistId: Int? = nil) { self.stores = stores; self.artistId = artistId }
+}
+
 public struct ArtistGroup: Codable, Hashable, Sendable {
     public var names: [String]
     public var songs: [String: Int]
+    /// Names the catalog or a run's store gave; a name only in your library has none. Missing before 3.2.
+    public var sources: [String: ArtistSource]? = nil
 
     public init(names: [String], songs: [String: Int]) { self.names = names; self.songs = songs }
 

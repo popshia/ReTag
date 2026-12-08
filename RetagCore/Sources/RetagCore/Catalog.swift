@@ -100,6 +100,22 @@ public actor Catalog {
 
     nonisolated func albumFile(_ id: Int, _ store: String) -> URL { cacheDir.appendingPathComponent("album-\(store)-\(id).json") }
 
+    /// The artist's picture on Apple Music, read from the artist page's preview image (the free search API has none).
+    /// shortcut: depends on the page's og:image tag; the Apple Music API with a developer token has artwork directly.
+    public func artistPhoto(id: Int, store: String) async -> URL? {
+        let file = cacheDir.appendingPathComponent("artist-\(id).txt")
+        if let s = try? String(contentsOf: file, encoding: .utf8) { return URL(string: s) }
+        guard let page = URL(string: "https://music.apple.com/\(store)/artist/\(id)") else { return nil }
+        var req = URLRequest(url: page, timeoutInterval: 20)
+        req.setValue("retag/1.0", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: req), let html = String(data: data, encoding: .utf8),
+              let m = html.firstMatch(of: #/<meta property="og:image" content="([^"]+)"/#) else { return nil }
+        // the preview is a 1200x630 banner: ask the image server for a square instead
+        let square = String(m.1).replacing(#/\/\d+x\d+\w*\.(png|jpg)$/#, with: "/200x200cc.jpg")
+        try? square.write(to: file, atomically: true, encoding: .utf8)
+        return URL(string: square)
+    }
+
     public func clearCache() {
         try? FileManager.default.removeItem(at: cacheDir)
         try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)

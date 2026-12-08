@@ -67,6 +67,7 @@ public struct CatalogTrack: Codable, Hashable, Sendable {
     public var collectionId: Int?
     public var trackName: String?
     public var artistName: String?
+    public var artistId: Int? = nil
     public var collectionName: String?
     public var trackNumber: Int?
     public var discNumber: Int?
@@ -117,9 +118,10 @@ public struct Member: Codable, Hashable, Sendable {
     public var disc: Int
     public var track: Int
     public var cloud: String?
+    public var title: String? = nil  // the song's name when the album was read; missing before 3.2
 
-    public init(id: String, disc: Int, track: Int, cloud: String?) {
-        self.id = id; self.disc = disc; self.track = track; self.cloud = cloud
+    public init(id: String, disc: Int, track: Int, cloud: String?, title: String? = nil) {
+        self.id = id; self.disc = disc; self.track = track; self.cloud = cloud; self.title = title
     }
 
     /// Streamed from Apple Music, as opposed to your own file (uploaded, matched, purchased or only on this Mac).

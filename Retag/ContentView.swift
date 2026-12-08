@@ -648,11 +648,10 @@ struct AlbumListView: View {
     @EnvironmentObject var engine: Engine
     @State private var selection = Set<AlbumKey>()
     @State private var query = ""
-    @State private var confirm = false
+    @State private var toWrite: [AlbumRecord]?  // asks before writing these
     @AppStorage(albumsLanguageKey) private var language = ""
-    @State private var focused: AlbumKey?  // the row the arrow keys are on
+    @State private var current: AlbumKey?  // the album shown on the right; the arrow keys move it
     @State private var anchor: AlbumKey?   // where a Shift-click range starts
-    @State private var collapsed = Set<String>()  // artists closed to hide their albums; every artist starts open
     @FocusState private var listFocused: Bool
 
     /// Only albums waiting in Pending review: written ones are in History.
@@ -685,9 +684,6 @@ struct AlbumListView: View {
         return Visible(artists: artists, all: all, selectable: selectable, writable: selectable.filter { selection.contains($0.key) })
     }
 
-    /// A search shows every match, so it opens every artist.
-    func isOpen(_ artist: String) -> Bool { !collapsed.contains(artist) || !query.trimmingCharacters(in: .whitespaces).isEmpty }
-
     var body: some View {
         let v = visible()
         VStack(spacing: 0) {
@@ -709,52 +705,14 @@ struct AlbumListView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)  // keeps the filter bar at the top
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(v.artists, id: \.name) { artist, records in
-                                let open = isOpen(artist), mine = records.filter { r in v.selectable.contains { $0.key == r.key } }
-                                let changes = records.flatMap(\.changes)
-                                ArtistRow(name: artist, covers: records.map { $0.artworkURL(size: 120) },
-                                          detail: changes.isEmpty ? plain(AttributedString(localized: "^[\(records.count) album](inflect: true)"))
-                                              : plain(AttributedString(localized: "^[\(records.count) album](inflect: true) · ^[\(changes.count) track](inflect: true) with new names")),
-                                          changes: changes, open: open,
-                                          picked: mine.isEmpty ? nil : mine.allSatisfy { selection.contains($0.key) } ? true
-                                                : mine.contains { selection.contains($0.key) } ? .some(nil) : false) {
-                                    let keys = Set(mine.map(\.key))
-                                    if keys.isSubset(of: selection) { selection.subtract(keys) } else { selection.formUnion(keys) }
-                                } onOpen: {
-                                    if collapsed.remove(artist) == nil { collapsed.insert(artist) }  // at once: animated, the rows below slid under the new ones
-                                }
-                                if open {
-                                    ForEach(records) { r in
-                                        AlbumRow(record: r, failure: engine.failures[r.key], selected: Binding(
-                                            get: { selection.contains(r.key) },
-                                            set: { if $0 { selection.insert(r.key) } else { selection.remove(r.key) } }),
-                                                 focused: listFocused && focused == r.key) { click(r, among: v.selectable) }
-                                        .padding(.leading, 28)
-                                        .id(r.key)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4)
-                        .frame(maxWidth: 1000)
-                        .frame(maxWidth: .infinity)
-                    }
-                    // ↑ and ↓ move between albums, Space selects one, Shift-click selects a range
-                    .focusable()
-                    .focusEffectDisabled()
-                    .focused($listFocused)
-                    .onKeyPress(.downArrow) { move(1, proxy) }
-                    .onKeyPress(.upArrow) { move(-1, proxy) }
-                    .onKeyPress(.space) {
-                        guard let k = focused, v.selectable.contains(where: { $0.key == k }) else { return .ignored }
-                        if selection.remove(k) == nil { selection.insert(k) }
-                        anchor = k
-                        return .handled
-                    }
+                let shownNow = v.all.first { $0.key == current } ?? v.all[0]
+                HStack(alignment: .top, spacing: 16) {
+                    list(v, shown: shownNow.key).frame(width: 320)
+                    detail(shownNow)
                 }
+                .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4)
+                .frame(maxWidth: 1240)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .navigationTitle("Review")
@@ -767,8 +725,13 @@ struct AlbumListView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: v.writable.isEmpty)
-        .confirmationDialog(plain(AttributedString(localized: "Write new names to ^[\(v.tracks) track](inflect: true) in ^[\(v.writable.count) album](inflect: true)?")), isPresented: $confirm) {
-            Button("Write") { let w = v.writable; selection = []; Task { await engine.write(w) } }
+        .confirmationDialog(plain(AttributedString(localized: "Write new names to ^[\((toWrite ?? []).reduce(0) { $0 + $1.changes.count }) track](inflect: true) in ^[\(toWrite?.count ?? 0) album](inflect: true)?")),
+                            isPresented: Binding(get: { toWrite != nil }, set: { if !$0 { toWrite = nil } })) {
+            Button("Write") {
+                let w = toWrite ?? []
+                selection.subtract(w.map(\.key)); toWrite = nil
+                Task { await engine.write(w) }
+            }
         } message: {
             Text("A backup is saved first. You can restore it from History.")
         }
@@ -776,19 +739,101 @@ struct AlbumListView: View {
         .onChange(of: language) { pruneSelection() }
     }
 
-    func move(_ step: Int, _ proxy: ScrollViewProxy) -> KeyPress.Result {
-        let keys = visible().artists.filter { isOpen($0.name) }.flatMap(\.records).map(\.key)
-        guard !keys.isEmpty else { return .ignored }
-        let i = focused.flatMap { keys.firstIndex(of: $0) }.map { min(max($0 + step, 0), keys.count - 1) } ?? 0
-        focused = keys[i]
-        withAnimation(.snappy) { proxy.scrollTo(keys[i]) }
+    /// The albums by artist on the left: a click shows one on the right, its box picks it for writing, and an
+    /// artist's box picks all of the artist's albums.
+    func list(_ v: Visible, shown: AlbumKey) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2, pinnedViews: .sectionHeaders) {
+                    ForEach(v.artists, id: \.name) { artist, records in
+                        let mine = records.filter { r in v.selectable.contains { $0.key == r.key } }
+                        Section {
+                            ForEach(records) { r in
+                                ReviewListRow(record: r, failed: engine.failures[r.key] != nil, current: r.key == shown,
+                                              selected: Binding(get: { selection.contains(r.key) },
+                                                                set: { _ in pick(r, among: v.selectable) }))
+                                .id(r.key)
+                                .onTapGesture { listFocused = true; current = r.key }
+                            }
+                        } header: {
+                            HStack(spacing: 8) {
+                                if !mine.isEmpty {
+                                    let all = mine.allSatisfy { selection.contains($0.key) }, some = mine.contains { selection.contains($0.key) }
+                                    Button {
+                                        let keys = Set(mine.map(\.key))
+                                        if keys.isSubset(of: selection) { selection.subtract(keys) } else { selection.formUnion(keys) }
+                                    } label: {
+                                        Image(systemName: all ? "checkmark.square.fill" : some ? "minus.square.fill" : "square")
+                                            .foregroundStyle(some ? Theme.accent : .secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Select every album by \(artist)")
+                                }
+                                Text(artist.isEmpty ? String(localized: "Unknown artist") : artist)
+                                    .font(.app(.caption).weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.background.opacity(0.001))  // takes the clicks of the pinned header
+                        }
+                    }
+                }
+                .padding(6)
+            }
+            .glassPanel(cornerRadius: 14)
+            // ↑ and ↓ move between albums, Space picks the shown one for writing
+            .focusable()
+            .focusEffectDisabled()
+            .focused($listFocused)
+            .onKeyPress(.downArrow) { move(1, in: v, from: shown, proxy) }
+            .onKeyPress(.upArrow) { move(-1, in: v, from: shown, proxy) }
+            .onKeyPress(.space) {
+                guard let r = v.selectable.first(where: { $0.key == shown }) else { return .ignored }
+                pick(r, among: v.selectable)
+                return .handled
+            }
+        }
+    }
+
+    /// The shown album in full, with what to do with just this one.
+    func detail(_ r: AlbumRecord) -> some View {
+        ScrollView {
+            VStack(alignment: .trailing, spacing: 12) {
+                AlbumRow(record: r, failure: engine.failures[r.key], selected: Binding(
+                    get: { selection.contains(r.key) },
+                    set: { if $0 { selection.insert(r.key) } else { selection.remove(r.key) } }), showAll: true)
+                if !r.changes.isEmpty && !r.written {
+                    HStack(spacing: 10) {
+                        Button { engine.dismissFromReview([r]); selection.remove(r.key) } label: {
+                            Label("Keep current names", systemImage: "xmark.circle")
+                        }
+                        .glassButton().foregroundStyle(Theme.alert)
+                        .help("Keep the current names for this album and take it out of Pending review")
+                        Button { toWrite = [r] } label: {
+                            Label("Write ^[\(r.changes.count) track](inflect: true)", systemImage: "square.and.pencil")
+                        }
+                        .glassButton().disabled(engine.busy)
+                        .help("Write only this album to Music")
+                    }
+                    .labelStyle(.titleAndIcon)
+                }
+            }
+            .padding(.bottom, 80)  // room for the action bar
+        }
+        .scrollIndicators(.never)
+    }
+
+    func move(_ step: Int, in v: Visible, from shown: AlbumKey, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        let keys = v.all.map(\.key)
+        guard let i = keys.firstIndex(of: shown) else { return .ignored }
+        let next = keys[min(max(i + step, 0), keys.count - 1)]
+        current = next
+        withAnimation(.snappy) { proxy.scrollTo(next) }
         return .handled
     }
 
-    /// A click selects or unselects one album; with Shift, every album from the last click to this one.
-    func click(_ r: AlbumRecord, among selectable: [AlbumRecord]) {
-        listFocused = true
-        focused = r.key
+    /// The box picks or unpicks one album; with Shift, every album from the last one picked to this one.
+    func pick(_ r: AlbumRecord, among selectable: [AlbumRecord]) {
         let keys = selectable.map(\.key)
         guard keys.contains(r.key) else { return }
         if NSEvent.modifierFlags.contains(.shift), let a = anchor, let from = keys.firstIndex(of: a), let to = keys.firstIndex(of: r.key) {
@@ -820,7 +865,7 @@ struct AlbumListView: View {
             .glassButton().foregroundStyle(Theme.alert)  // not a second filled button next to Write
             .disabled(!v.writable.contains { inReview.contains($0.key) })
             .help("Keep the current names for the selected albums and take them out of Pending review")
-            Button { confirm = true } label: {
+            Button { toWrite = v.writable } label: {
                 Label("Write ^[\(v.tracks) track](inflect: true)", systemImage: "square.and.pencil")
             }
             .glassButton(prominent: true).disabled(engine.busy)
@@ -856,8 +901,38 @@ struct AlbumListView: View {
             .glassButton().disabled(v.selectable.isEmpty).fixedSize()
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
-        .frame(maxWidth: 1000)
+        .frame(maxWidth: 1240)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// One album in Review's list: box, cover, name, how many songs change, and its language.
+struct ReviewListRow: View {
+    var record: AlbumRecord
+    var failed: Bool
+    var current: Bool
+    @Binding var selected: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if !record.changes.isEmpty && !record.written {
+                Toggle("Select \(record.key.album)", isOn: $selected).labelsHidden().toggleStyle(.checkbox)
+            }
+            CachedImage(url: record.artworkURL(size: 80)) { Color.secondary.opacity(0.2) }
+                .frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 5))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(record.key.album).lineLimit(1)
+                Text(plain(AttributedString(localized: "^[\(record.changes.count) track](inflect: true)")))
+                    .font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 4)
+            if failed { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.alert).help("Not written") }
+            if let region = record.region { Badge(text: "\(region.rawValue.uppercased())", color: region.color) }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 8).fill(current ? Theme.accent.opacity(0.22) : .clear))
+        .contentShape(Rectangle())
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 }
 
@@ -866,6 +941,7 @@ struct AlbumRow: View {
     var failure: String? = nil
     @Binding var selected: Bool
     var focused = false
+    var showAll = false
     var onTap: () -> Void = {}
 
     var accent: Color? { record.region?.color }
@@ -900,7 +976,7 @@ struct AlbumRow: View {
                 }
                 if !record.changes.isEmpty {
                     ChangeList(set: ChangeSet(record.changes, songCount: record.memberIDs.count, members: record.members),
-                               accent: { _ in accent }).padding(.top, 8)
+                               accent: { _ in accent }, showAll: showAll).padding(.top, 8)
                 }
             }
         }
@@ -930,30 +1006,19 @@ struct AlbumRow: View {
     }
 }
 
-/// One artist in Review or in a write in History: covers, counts, the artist name change when every album has
-/// the same one, and in Review a box that picks all of the artist's albums. A click shows or hides the albums.
+/// One artist in a write in History: covers, counts, and the artist name change when every album has the same
+/// one. A click shows or hides the albums.
 struct ArtistRow: View {
     var name: String
     var covers: [URL?]
     var detail: String
     var changes: [TrackChange]
     var open: Bool
-    /// true: every album picked, false: none, .some(nil): some; nil for no box.
-    var picked: Bool?? = nil
-    var onPick: () -> Void = {}
     var onOpen: () -> Void
 
     var body: some View {
         let renames = Set(changes.compactMap { c in c.after[.artist].map { "\(c.before[.artist] ?? "") → \($0)" } })
         HStack(spacing: 14) {
-            if let picked {
-                Button(action: onPick) {
-                    Image(systemName: picked == true ? "checkmark.square.fill" : picked == nil ? "minus.square.fill" : "square")
-                        .font(.app(size: 17)).foregroundStyle(picked == false ? .secondary : Theme.accent)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Select every album by \(name)")
-            }
             ZStack(alignment: .leading) {
                 ForEach(Array(covers.prefix(3).enumerated().reversed()), id: \.offset) { i, url in
                     Sleeve(artwork: url, size: 44).offset(x: CGFloat(i) * 14)
@@ -972,7 +1037,7 @@ struct ArtistRow: View {
                 .rotationEffect(.degrees(open ? 90 : 0))
         }
         .padding(12)
-        .card(tint: picked == true ? Theme.accent : nil)
+        .card()
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpen)
         .accessibilityAddTraits(.isButton)
@@ -1008,6 +1073,7 @@ struct ChangeSet {
 struct ChangeList: View {
     var set: ChangeSet
     var accent: (String?) -> Color?  // by song ID; nil asks for the album lines
+    var showAll = false  // Review's detail has the room for every song
     @State private var expanded = false
     static let collapsed = 4
 
@@ -1017,7 +1083,7 @@ struct ChangeList: View {
                 ChangeLine(label: f.localizedLabel, before: before, after: after, accent: accent(nil))
             }
             if !set.album.isEmpty && !set.songs.isEmpty { Divider().opacity(0.4) }
-            let shown = expanded ? set.songs : Array(set.songs.prefix(Self.collapsed))
+            let shown = expanded || showAll ? set.songs : Array(set.songs.prefix(Self.collapsed))
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 4) {
                 ForEach(shown, id: \.change.persistentID) { s in
                     let c = s.change, tint = accent(c.persistentID)
@@ -1048,7 +1114,7 @@ struct ChangeList: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            if set.songs.count > Self.collapsed {
+            if set.songs.count > Self.collapsed && !showAll {
                 Button(expanded ? "Show fewer" : "Show all \(set.songs.count) tracks") {
                     withAnimation(.snappy) { expanded.toggle() }
                 }
@@ -1100,6 +1166,28 @@ struct Badge: View {
 struct SplitsView: View {
     @EnvironmentObject var engine: Engine
 
+    /// The three ways an album ends up shown more than once, each its own section.
+    enum Kind: CaseIterable {
+        case names, filed, copies
+        static func of(_ group: [AlbumRecord]) -> Kind {
+            Set(group.map(\.key)).count == 1 ? .filed : Planner.duplicates(group) != nil ? .copies : .names
+        }
+        var title: String {
+            switch self {
+            case .names: String(localized: "Different names")
+            case .filed: String(localized: "Filed twice")
+            case .copies: String(localized: "Your files and Apple Music")
+            }
+        }
+        var detail: String {
+            switch self {
+            case .names: String(localized: "The same album with names that differ a little, so Music shows each name as an album.")
+            case .filed: String(localized: "Every song has the same names, but Music keeps the songs as separate albums.")
+            case .copies: String(localized: "Songs that are in your library both as your own files and as Apple Music copies.")
+            }
+        }
+    }
+
     var body: some View {
         let groups = engine.splits
         Group {
@@ -1115,9 +1203,19 @@ struct SplitsView: View {
                 }
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: 12) {
                         header(groups.count)
-                        ForEach(groups, id: \.first!.key) { group in SplitGroupCard(group: group) }
+                        ForEach(Kind.allCases, id: \.self) { kind in
+                            let mine = groups.filter { Kind.of($0) == kind }
+                            if !mine.isEmpty {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: "\(kind.title) · \(mine.count)").font(.app(.title3).weight(.semibold))
+                                    Text(verbatim: kind.detail).font(.app(.callout)).foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal, 4).padding(.top, 14)
+                                ForEach(mine, id: \.first!.key) { group in SplitGroupCard(group: group) }
+                            }
+                        }
                     }
                     .padding(20)
                     .frame(maxWidth: 1000)
@@ -1200,7 +1298,13 @@ struct ArtistsView: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         header(groups.count)
-                        ForEach(groups, id: \.self) { ArtistCard(group: $0) }
+                        VStack(spacing: 0) {
+                            ForEach(Array(groups.enumerated()), id: \.element) { i, g in
+                                if i > 0 { Divider().padding(.leading, 72) }
+                                ArtistLine(group: g)
+                            }
+                        }
+                        .card()
                     }
                     .padding(20)
                     .frame(maxWidth: 1000)
@@ -1216,7 +1320,7 @@ struct ArtistsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("^[\(count) artist](inflect: true) with more than one name").font(.app(.headline))
                 if let date = engine.artistsChecked {
-                    Text("Checked \(date.formatted(.relative(presentation: .named))). Pick the name to keep on each card.")
+                    Text("Checked \(date.formatted(.relative(presentation: .named))). Pick the name to keep on each row.")
                         .font(.app(.caption)).foregroundStyle(.secondary)
                 }
             }
@@ -1240,8 +1344,9 @@ struct ArtistsView: View {
     }
 }
 
-/// One artist's names with how many songs use each. The name you keep goes on every song, and runs keep it.
-struct ArtistCard: View {
+/// One artist's names as a switch, each with the stores it comes from and how many songs use it, the artist's
+/// Apple Music picture first. The name you keep goes on every song, and runs keep it.
+struct ArtistLine: View {
     @EnvironmentObject var engine: Engine
     var group: ArtistGroup
     @State private var picked: String?
@@ -1249,52 +1354,77 @@ struct ArtistCard: View {
     var chosen: String? { engine.artistChoices.first { group.names.contains($0.keep) }?.keep }
     var keep: String { picked ?? chosen ?? group.names[0] }
     var toRename: Int { group.names.filter { $0 != keep }.reduce(0) { $0 + (group.songs[$1] ?? 0) } }
+    /// The kept name's source with an ID first, then any other name's.
+    var photoSource: ArtistSource? {
+        let all = group.sources ?? [:]
+        return ([keep] + group.names).lazy.compactMap { all[$0] }.first { $0.artistId != nil }
+    }
+
+    static func storeLabel(_ store: String) -> String {
+        switch store {
+        case "tw": String(localized: "Taiwan")
+        case "jp": String(localized: "Japan")
+        case "us": String(localized: "US")
+        default: store.uppercased()
+        }
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(group.names.joined(separator: " · ")).font(.app(.headline))
-                Spacer(minLength: 8)
-                if let chosen { Badge(text: "Keeping \(chosen)", color: .green) }
+        let photo = photoSource?.artistId.flatMap { engine.artistPhotos[$0] }
+        HStack(spacing: 14) {
+            CachedImage(url: photo) {
+                Image(systemName: "person.fill").font(.app(size: 18)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.primary.opacity(0.08))
             }
-            VStack(spacing: 0) {
-                ForEach(Array(group.names.enumerated()), id: \.offset) { i, name in
-                    if i > 0 { Divider().padding(.leading, 36) }
-                    Button { picked = name } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: name == keep ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(name == keep ? Theme.accent : .secondary).frame(width: 18)
-                            Text(name).fontWeight(name == keep ? .semibold : .regular)
-                            Spacer(minLength: 8)
-                            Text(plain(AttributedString(localized: "^[\(group.songs[name] ?? 0) song](inflect: true)")))
-                                .font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(name == keep ? .isSelected : [])
+            .frame(width: 44, height: 44).clipShape(Circle())
+            .task(id: photoSource) { if let src = photoSource { await engine.loadArtistPhoto(src) } }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(keep).font(.app(.headline)).lineLimit(1)
+                    if let chosen { Badge(text: "Keeping \(chosen)", color: .green) }
                 }
+                Text(toRename > 0 ? plain(AttributedString(localized: "^[\(toRename) song](inflect: true) to rename"))
+                                  : String(localized: "Every song uses \(keep)"))
+                    .font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
             }
-            .glassPanel(cornerRadius: 12)
-            HStack(spacing: 12) {
-                Text(toRename > 0 ? plain(AttributedString(localized: "^[\(toRename) song](inflect: true) will be renamed to \(keep). Later runs keep this name."))
-                                  : String(localized: "Every song already uses \(keep)."))
-                    .font(.app(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                Button("Keep \(keep)") { Task { await engine.keepArtist(group, keep: keep) } }
-                    .glassButton(prominent: true).disabled(engine.busy || (toRename == 0 && chosen == keep))
-                    .help("A backup is saved in History first")
+            .frame(width: 190, alignment: .leading)
+            Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                ForEach(group.names, id: \.self) { name in option(name) }
             }
+            .padding(2)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06)))
+            Button("Keep") { Task { await engine.keepArtist(group, keep: keep) } }
+                .glassButton(prominent: true).disabled(engine.busy || (toRename == 0 && chosen == keep))
+                .help(toRename > 0 ? plain(AttributedString(localized: "^[\(toRename) song](inflect: true) will be renamed to \(keep). A backup is saved in History first."))
+                                   : String(localized: "Later runs keep \(keep)"))
         }
-        .padding(16)
-        .card()
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    func option(_ name: String) -> some View {
+        let on = name == keep
+        let stores = (group.sources?[name]?.stores ?? []).map(Self.storeLabel)
+        return Button { picked = name } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).fontWeight(on ? .semibold : .regular).lineLimit(1)
+                Text(verbatim: (stores.isEmpty ? String(localized: "Your library") : stores.joined(separator: ", "))
+                     + " · " + plain(AttributedString(localized: "^[\(group.songs[name] ?? 0) song](inflect: true)")))
+                    .font(.app(.caption2)).opacity(0.75).lineLimit(1)
+            }
+            .frame(width: 150, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(on ? Theme.accent : .clear, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
 /// One split group: the names side by side with what differs between them marked, one name to pick and a
 /// preview of the album after merging. When the split is the same songs twice (your own files and Apple Music
-/// copies), a strip of the album's tracks shows which songs are doubled, and it offers to delete one of the two,
+/// copies), it offers to delete one of the two,
 /// since giving them one name would list every song twice. When the names are the same and Music still files the
 /// songs as two albums, it offers to rejoin them instead.
 struct SplitGroupCard: View {
@@ -1332,12 +1462,14 @@ struct SplitGroupCard: View {
                             Text(SplitsView.albumArtist(r)).font(.app(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 8)
-                        Text(Self.trackList(r)).font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                        Text(plain(AttributedString(localized: "^[\(r.memberIDs.count) track](inflect: true)")))
+                            .font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
                     }
                     .padding(.horizontal, 12).padding(.vertical, 9)
                 }
             }
             .glassPanel(cornerRadius: 12)
+            if TrackColumns.knows(group) { TrackColumns(group: group, picked: nil) }
             HStack(spacing: 12) {
                 Spacer()
                 separateButton
@@ -1354,14 +1486,6 @@ struct SplitGroupCard: View {
         Button("Keep Separate") { engine.keepApart(group) }
             .glassButton(prominent: false).disabled(engine.busy)
             .help("These are different albums. Check Library won't list them together again.")
-    }
-
-    /// "Tracks 2, 3, 4, 7" ("1-2, 2-5" on more than one disc): which songs Music put in this copy.
-    static func trackList(_ r: AlbumRecord) -> String {
-        let ms = (r.members ?? []).filter { $0.track > 0 }, discs = Set(ms.map(\.disc)).count > 1
-        let nums = ms.map { discs ? "\($0.disc)-\($0.track)" : String($0.track) }
-        return nums.isEmpty ? plain(AttributedString(localized: "^[\(r.memberIDs.count) track](inflect: true)"))
-                            : String(localized: "Tracks \(nums.joined(separator: ", "))")
     }
 
     var mergeCard: some View {
@@ -1383,7 +1507,7 @@ struct SplitGroupCard: View {
                 }
             }
             .glassPanel(cornerRadius: 12)
-            if let dup { TrackStrip(group: group, doubled: Set(dup.own + dup.appleMusic)) }
+            if dup == nil && TrackColumns.knows(group) { TrackColumns(group: group, picked: keep.key) }
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("After merging").font(.app(.caption2).weight(.semibold)).tracking(1).foregroundStyle(.tertiary).textCase(.uppercase)
@@ -1475,52 +1599,61 @@ struct SplitGroupCard: View {
 
 /// The album's tracks in order, each with a dot for your own file and one for the Apple Music copy, so the
 /// songs that are in the library twice stand out from the ones in only one copy.
-struct TrackStrip: View {
+/// Each copy's tracklist side by side, one row per track number: a song where that copy has it, a dash where it
+/// doesn't, so songs filed apart read as two lists that fill each other's gaps. The picked copy's column heading
+/// takes the accent, so it matches the picked name above.
+struct TrackColumns: View {
+    @EnvironmentObject var engine: Engine
     var group: [AlbumRecord]
-    var doubled: Set<String>
+    var picked: AlbumKey?
+    @State private var expanded = false
+    static let collapsed = 6
 
-    struct Slot: Hashable { var disc: Int; var track: Int; var own: Bool; var appleMusic: Bool }
+    /// Only albums whose track numbers ReTag knows get the lists.
+    static func knows(_ group: [AlbumRecord]) -> Bool { group.allSatisfy { ($0.members ?? []).contains { $0.track > 0 } } }
 
-    var slots: [Slot] {
-        let members = group.flatMap { $0.members ?? [] }.filter { $0.track > 0 && $0.cloud != nil }
-        return Dictionary(grouping: members) { [$0.disc, $0.track] }.map { k, ms in
-            Slot(disc: k[0], track: k[1], own: ms.contains { !$0.isAppleMusic }, appleMusic: ms.contains(where: \.isAppleMusic))
-        }.sorted { ($0.disc, $0.track) < ($1.disc, $1.track) }
+    func title(_ r: AlbumRecord, _ m: Member) -> String {
+        let id = m.id
+        return engine.songName(id) ?? m.title ?? r.changes.first { $0.persistentID == id }.flatMap { $0.title ?? $0.before[.name] }
+            ?? String(localized: "Untitled song")
     }
 
     var body: some View {
-        let slots = slots, discs = Set(slots.map(\.disc)).count
-        VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 30, maximum: 36), spacing: 4)], alignment: .leading, spacing: 4) {
-                ForEach(slots, id: \.self) { s in
-                    VStack(spacing: 3) {
-                        Text(discs > 1 ? "\(s.disc)-\(s.track)" : "\(s.track)").font(.app(.caption2).monospacedDigit()).foregroundStyle(.secondary)
-                        HStack(spacing: 3) { dot(s.own, Self.own); dot(s.appleMusic, Self.appleMusic) }
+        let held = group.map { r in
+            Dictionary((r.members ?? []).filter { $0.track > 0 }.map { ([$0.disc, $0.track], title(r, $0)) }, uniquingKeysWith: { a, _ in a })
+        }
+        let last = Dictionary(held.flatMap(\.keys).map { ($0[0], $0[1]) }, uniquingKeysWith: max)
+        let rows = last.keys.sorted().flatMap { d in (1...last[d]!).map { [d, $0] } }, discs = last.count
+        VStack(alignment: .leading, spacing: 6) {
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 4) {
+                GridRow {
+                    Color.clear.frame(width: 1, height: 1)
+                    ForEach(group.indices, id: \.self) { i in
+                        let on = picked != nil && group[i].key == picked
+                        Text(verbatim: String(localized: "Album \(i + 1)") + " · " + plain(AttributedString(localized: "^[\(held[i].count) track](inflect: true)")))
+                            .font(.app(.caption).weight(.semibold)).foregroundStyle(on ? Theme.accent : .secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(s.own && s.appleMusic ? 0.12 : 0.04)))
-                    .help(s.own && s.appleMusic ? "In the library twice" : s.own ? "Only your own file" : "Only the Apple Music copy")
+                }
+                ForEach(expanded ? rows : Array(rows.prefix(Self.collapsed)), id: \.self) { slot in
+                    GridRow {
+                        Text(discs > 1 ? "\(slot[0])-\(slot[1])" : "\(slot[1])")
+                            .font(.app(.caption).monospacedDigit()).foregroundStyle(.tertiary).gridColumnAlignment(.trailing)
+                        ForEach(group.indices, id: \.self) { i in
+                            Group {
+                                if let t = held[i][slot] { Text(t).lineLimit(1) } else { Text(verbatim: "—").foregroundStyle(.quaternary) }
+                            }
+                            .font(.app(.callout))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                 }
             }
-            HStack(spacing: 14) {
-                legend(Self.own, "Your files")
-                legend(Self.appleMusic, "Apple Music")
-                Text("^[\(slots.filter { $0.own && $0.appleMusic }.count) song](inflect: true) twice").foregroundStyle(.secondary)
+            if rows.count > Self.collapsed {
+                Button(expanded ? "Show fewer" : "Show all \(rows.count) tracks") { withAnimation(.snappy) { expanded.toggle() } }
+                    .buttonStyle(.plain).font(.app(.caption).weight(.medium)).foregroundStyle(.secondary)
             }
-            .font(.app(.caption))
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("^[\(slots.filter { $0.own && $0.appleMusic }.count) song](inflect: true) twice"))
-    }
-
-    // neutral against pink: apart in both hue and brightness, and never the accent the selected name uses
-    static let own = Color.primary, appleMusic = Color.pink
-
-    func dot(_ on: Bool, _ color: Color) -> some View {
-        Circle().fill(on ? color : .clear).overlay(Circle().stroke(color.opacity(0.6), lineWidth: 1)).frame(width: 7, height: 7)
-    }
-    func legend(_ color: Color, _ label: LocalizedStringKey) -> some View {
-        HStack(spacing: 5) { dot(true, color); Text(label) }
     }
 }
 
@@ -1616,15 +1749,33 @@ struct BackupRow: View {
     @Binding var restoring: HistoryView.Target?
     var toggle: () -> Void
 
+    /// The albums' names after the write, so the title matches the new side of the renames below.
     var title: String {
-        backup.albums.prefix(2).joined(separator: ", ") + (backup.albums.count > 2 ? " +\(backup.albums.count - 2)" : "")
+        let names = engine.historyAlbums(backup).map(\.title)
+        return names.prefix(2).joined(separator: ", ") + (names.count > 2 ? " +\(names.count - 2)" : "")
+    }
+
+    /// Every different rename in the write, album names first, then artists, then song titles.
+    var renames: [(old: String, new: String)] {
+        var seen = Set<String>(), out: [(String, String)] = []
+        let ids = backup.after.keys.sorted()
+        for f in [Field.album, .albumArtist, .artist, .name] {
+            for pid in ids {
+                guard let new = backup.after[pid]?[f], let old = backup.before[pid]?[f], old != new,
+                      seen.insert(old + "\u{1F}" + new).inserted else { continue }
+                out.append((old, new))
+            }
+        }
+        return out
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            WriteStatusIcon(failed: backup.failed?.count)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+        let renames = renames, shown = renames.prefix(3)
+        HStack(alignment: .center, spacing: 14) {
+            WriteStatusIcon(failed: backup.failed?.count).frame(width: 22)
+            Sleeve(artwork: engine.historyAlbums(backup).lazy.compactMap(\.artwork).first, size: 56)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(title.isEmpty ? String(localized: "Changed names") : title).font(.app(.headline)).lineLimit(1)
                     if backup.auto == true {
                         Badge(text: "Auto write", color: .green)
@@ -1636,24 +1787,46 @@ struct BackupRow: View {
                     case "restore": Badge(text: "Restored", color: .gray).help("Names put back from an earlier write")
                     default: EmptyView()
                     }
+                    Spacer(minLength: 8)
+                    Text(backup.date.formatted(date: .abbreviated, time: .shortened))
+                        .font(.app(.caption)).foregroundStyle(.secondary).fixedSize()
                 }
-                HStack(spacing: 0) {
-                    Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.albums.count) album](inflect: true) · ^[\(backup.after.count) track](inflect: true)")
-                        .foregroundStyle(.secondary)
-                    if let n = backup.failed?.count, n > 0 {
-                        Text(verbatim: " · ").foregroundStyle(.secondary)
-                        Text("^[\(n) track](inflect: true) didn't stick").foregroundStyle(Theme.alert)
+                if !shown.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(shown.enumerated()), id: \.offset) { _, r in
+                            HStack(spacing: 6) {
+                                Text(r.old).strikethrough().foregroundStyle(.secondary).layoutPriority(-1)
+                                Image(systemName: "arrow.right").font(.app(.caption2)).foregroundStyle(.tertiary)
+                                Text(r.new)
+                            }
+                            .font(.app(.callout)).lineLimit(1)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(String(localized: "\(r.old) renamed to \(r.new)"))
+                        }
                     }
                 }
-                .font(.app(.caption))
+                HStack(spacing: 12) {
+                    HStack(spacing: 0) {
+                        Text("^[\(backup.albums.count) album](inflect: true) · ^[\(backup.after.count) track](inflect: true)")
+                        if renames.count > shown.count {
+                            Text(verbatim: " · ")
+                            Text("^[\(renames.count - shown.count) more change](inflect: true)")
+                        }
+                        if let n = backup.failed?.count, n > 0 {
+                            Text(verbatim: " · ")
+                            Text("^[\(n) track](inflect: true) didn't stick").foregroundStyle(Theme.alert)
+                        }
+                    }
+                    .font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button(expanded ? "Hide details" : "Show details", action: toggle).glassButton()
+                    Button("Restore All…") { restoring = .init(backup: backup) }.glassButton().disabled(engine.busy)
+                        .help("Put back the names these tracks had before this write")
+                }
             }
-            Spacer(minLength: 8)
-            Button(expanded ? "Hide details" : "Show details", action: toggle).glassButton()
-            Button("Restore All…") { restoring = .init(backup: backup) }.glassButton().disabled(engine.busy)
-                .help("Put back the names these tracks had before this write")
         }
         .padding(14)
-        .card(cornerRadius: 14, tint: WriteStatusIcon.tint(failed: backup.failed?.count))
+        .card(cornerRadius: 14)
     }
 }
 
@@ -1661,7 +1834,6 @@ struct BackupRow: View {
 /// ReTag saved that.
 struct WriteStatusIcon: View {
     var failed: Int?
-    static func tint(failed: Int?) -> Color? { failed.map { $0 == 0 ? .green : .red } }
     var body: some View {
         if let failed {
             Image(systemName: failed == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
@@ -1711,6 +1883,6 @@ struct HistoryAlbumRow: View {
             }
         }
         .padding(14)
-        .card(cornerRadius: 14, tint: WriteStatusIcon.tint(failed: album.succeeded.map { $0 ? 0 : album.failed.count }))
+        .card(cornerRadius: 14)
     }
 }

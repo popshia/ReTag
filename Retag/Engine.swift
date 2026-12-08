@@ -114,6 +114,7 @@ final class Engine: ObservableObject {
     @Published var checkingSplits = false
     /// Artists with names in more than one language, from the last artist check, and the names you chose to keep.
     @Published var artistGroups: [ArtistGroup] = []
+    @Published var artistPhotos: [Int: URL] = [:]  // artist ID -> picture, filled as Duplicate artists shows them
     @Published var artistChoices: [ArtistChoice] = []
     @Published var artistsChecked: Date?
     @Published var checkingArtists = false
@@ -848,6 +849,18 @@ final class Engine: ObservableObject {
             let tracks = try await MusicBridge.tracks(nil)
             for t in tracks { tracksByID[t.persistentID] = t }
             var pairs: [(String, String)] = []
+            var sources: [String: ArtistSource] = [:]
+            /// A credit from a store: every name in it comes from that store; a credit of one name also gives its ID.
+            func source(_ credit: String, _ store: String, _ id: Int? = nil) {
+                let names = ArtistNames.split(credit)
+                for n in names {
+                    var src = sources[n] ?? ArtistSource(stores: [])
+                    if !src.stores.contains(store) { src.stores.append(store) }
+                    if names.count == 1, src.artistId == nil { src.artistId = id }
+                    sources[n] = src
+                }
+            }
+            for r in albums { if let store = r.region?.store { for c in r.changes { for f in [Field.artist, .albumArtist] { if let a = c.after[f] { source(a, store) } } } } }
             let fields: [Field] = [.artist, .albumArtist]
             for c in albums.flatMap(\.changes) { for f in fields { if let a = c.before[f], let b = c.after[f] { pairs += ArtistNames.pairs(a, b) } } }
             for b in history { for (pid, after) in b.after { for f in fields { if let x = b.before[pid]?[f], let y = after[f] { pairs += ArtistNames.pairs(x, y) } } } }
@@ -855,14 +868,20 @@ final class Engine: ObservableObject {
             let local = { (store: String) in found.filter { ($0.region == .jp ? "jp" : "tw") == store }.compactMap(\.collectionId) }
             phase = String(localized: "Looking up artists in the Apple Music catalog…")
             let us = try await catalog.albumTracks(found.compactMap(\.collectionId), store: "us")
+            for r in us.values.joined() { if let a = r.artistName { source(a, "us", r.artistId) } }
             for store in ["tw", "jp"] {
                 for (cid, rows) in try await catalog.albumTracks(local(store), store: store) {
+                    for r in rows { if let a = r.artistName { source(a, store, r.artistId) } }
                     let names = Dictionary((us[cid] ?? []).compactMap { r in r.trackId.flatMap { id in r.artistName.map { (id, $0) } } },
                                            uniquingKeysWith: { a, _ in a })
                     for r in rows { if let id = r.trackId, let a = r.artistName, let b = names[id] { pairs += ArtistNames.pairs(b, a) } }
                 }
             }
-            artistGroups = ArtistNames.groups(pairs: pairs, library: tracks)
+            artistGroups = ArtistNames.groups(pairs: pairs, library: tracks).map { g in
+                var g = g
+                g.sources = sources.filter { g.names.contains($0.key) }
+                return g
+            }
             artistsChecked = Date()
             defaults.set(artistsChecked, forKey: Pref.artistsChecked)
             save(artistGroups, "artistGroups.json")
@@ -1065,6 +1084,16 @@ final class Engine: ObservableObject {
         }
         save(kept, "kept.json")
         save(review, "review.json")
+    }
+
+    /// A song's title as the last read of the library found it.
+    func songName(_ id: String) -> String? { tracksByID[id]?.name }
+
+    /// The artist's Apple Music picture for Duplicate artists, looked up once and kept in the catalog cache.
+    func loadArtistPhoto(_ src: ArtistSource) async {
+        guard let id = src.artistId, artistPhotos[id] == nil, let store = src.stores.first,
+              let url = await catalog.artistPhoto(id: id, store: store) else { return }
+        artistPhotos[id] = url
     }
 
     /// Lets runs change this artist's names again.

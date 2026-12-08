@@ -49,7 +49,8 @@ def cjk(s):
 
 def record(key_album, album_artist, display, status, tracks, *, region=None, evidence=None, cid=None, art=None,
            changes=(), written=False, cloud="subscription", prefix="X"):
-    members = [{"id": f"{prefix}{i:03d}", "disc": t.get("discNumber", 1), "track": t.get("trackNumber", 0), "cloud": cloud}
+    members = [{"id": f"{prefix}{i:03d}", "disc": t.get("discNumber", 1), "track": t.get("trackNumber", 0), "cloud": cloud,
+                "title": t.get("trackName")}
                for i, t in enumerate(tracks)]
     r = {"key": {"album": key_album, "albumArtist": album_artist}, "displayArtist": display, "status": status,
          "changes": list(changes), "memberIDs": [m["id"] for m in members], "written": written, "members": members}
@@ -189,9 +190,12 @@ def build():
 
 # Artists with names in two languages, as the artist check finds them: songs per name
 ARTISTS = [
-    {"names": ["GorDoN", "國蛋"], "songs": {"GorDoN": 21, "國蛋": 9}},
-    {"names": ["周杰倫", "Jay Chou"], "songs": {"周杰倫": 11, "Jay Chou": 8}},
-    {"names": ["VAUNDY", "Vaundy"], "songs": {"VAUNDY": 10, "Vaundy": 14}},
+    {"names": ["GorDoN", "國蛋"], "songs": {"GorDoN": 21, "國蛋": 9},
+     "sources": {"GorDoN": {"stores": ["us"], "artistId": 929947296}, "國蛋": {"stores": ["tw"], "artistId": 929947296}}},
+    {"names": ["周杰倫", "Jay Chou"], "songs": {"周杰倫": 11, "Jay Chou": 8},
+     "sources": {"周杰倫": {"stores": ["tw"], "artistId": 300117743}, "Jay Chou": {"stores": ["us"], "artistId": 300117743}}},
+    {"names": ["VAUNDY", "Vaundy"], "songs": {"VAUNDY": 10, "Vaundy": 14},
+     "sources": {"Vaundy": {"stores": ["jp", "us"], "artistId": 1487570516}}},
     {"names": ["Jerry Li", "李權哲"], "songs": {"Jerry Li": 9, "李權哲": 0}},
 ]
 
