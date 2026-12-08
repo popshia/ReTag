@@ -465,7 +465,7 @@ private struct AutomationStep: View {
             } header: {
                 Text("Writing")
             } footer: {
-                Text("Confident means a complete album with clear evidence. Everything else waits in Albums → Pending review, and every write is backed up in History.")
+                Text("Confident means a complete album with clear evidence. Everything else waits in Review → Pending review, and every write is backed up in History.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -529,8 +529,8 @@ private struct SummaryStep: View {
                 if access != .granted {
                     Text("Go back to allow access to Music before the first run.").foregroundStyle(.orange)
                 } else {
-                    Text(autoWrite ? "The first run checks every song in your sources and writes confident changes. The rest waits in Albums → Pending review."
-                                   : "The first run checks every song in your sources. Nothing is written until you review it in Albums.")
+                    Text(autoWrite ? "The first run checks every song in your sources and writes confident changes. The rest waits in Review → Pending review."
+                                   : "The first run checks every song in your sources. Nothing is written until you look at it in Review.")
                         .foregroundStyle(.secondary)
                 }
             }

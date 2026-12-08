@@ -11,7 +11,8 @@ struct SettingsView: View {
         TabView(selection: $tab) {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }.tag("general")
             AutomationSettings().tabItem { Label("Automation", systemImage: "clock") }.tag("automation")
-            AlbumSettings().tabItem { Label("Albums", systemImage: "square.stack") }.tag("albums")
+            AlbumSettings().tabItem { Label("Sources", systemImage: "square.stack") }.tag("albums")
+            MemorySettings().tabItem { Label("Memory", systemImage: "brain") }.tag("memory")
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }.tag("advanced")
             AboutSettings().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
@@ -317,8 +318,62 @@ struct AlbumSettings: View {
             } header: {
                 Text("Albums to show")
             } footer: {
-                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Albums, the Deck's counts and the Pending review badges.")
+                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Review, the Deck's counts and the Pending review badges.")
                     .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// What ReTag remembers you chose: albums whose names you kept (Keep current names, or restored from History)
+/// and artist names you picked on Duplicate artists. Forgetting one lets runs suggest new names for it again.
+struct MemorySettings: View {
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        Form {
+            Section {
+                if engine.kept.isEmpty {
+                    Text("No albums yet").foregroundStyle(.secondary)
+                }
+                ForEach(engine.kept) { r in
+                    HStack(spacing: 12) {
+                        Sleeve(artwork: r.artworkURL(size: 80), size: 32)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.key.album).lineLimit(1)
+                            Text(r.displayArtist).font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Forget") { engine.forgetKept([r]) }
+                            .help("Show this album's suggested names in Review again")
+                    }
+                }
+            } header: {
+                Text("Albums that keep their names")
+            } footer: {
+                Text("Albums you chose Keep current names for, or restored from History. Runs don't suggest the same names for them again, and Auto write leaves them alone.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                if engine.artistChoices.isEmpty {
+                    Text("No artists yet").foregroundStyle(.secondary)
+                }
+                ForEach(engine.artistChoices, id: \.self) { c in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.keep).lineLimit(1)
+                            Text("Instead of \(c.others.joined(separator: ", "))").font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Forget") { engine.forgetArtist(c) }
+                            .help("Let runs change this artist's name again")
+                    }
+                }
+            } header: {
+                Text("Artist names")
+            } footer: {
+                Text("Names you chose on Duplicate artists. Runs never change them back.").foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

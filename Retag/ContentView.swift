@@ -2,55 +2,34 @@ import RetagCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum Pane: String, Hashable { case overview, albums, splits, history }
+enum Pane: String, Hashable { case overview, albums, artists, splits, history }
 
 /// Inflected text ("1 track", "2 tracks") as a plain string. Dialog titles and buttons, menu items and alerts
 /// show `^[…](inflect: true)` as typed, so they get this instead of the localized key.
 func plain(_ text: AttributedString) -> String { String(text.characters) }
 
-/// The Albums page's filters. The Deck's stat chips count with the same rules, so each number matches its list.
-enum AlbumFilter: String, CaseIterable {
-    case review, failed, written, fine, notFound, kept, all
-    static let key = "albumsFilter"
-    static let languageKey = "albumsLanguage"  // an AlbumOrigin raw value, or "" for every language
+/// What the Deck's stat chips count.
+enum AlbumFilter {
+    case review, written
 
-    var label: String {
-        switch self {
-        case .review: String(localized: "Pending review")
-        case .failed: String(localized: "Not written")
-        case .written: String(localized: "Auto written")
-        case .fine: String(localized: "No change")
-        case .notFound: String(localized: "Not found")
-        case .kept: String(localized: "Kept")
-        case .all: String(localized: "All")
-        }
-    }
-
-    /// What a Deck stat chip counts, shown on hover.
+    /// What a chip counts, shown on hover.
     var detail: String {
         switch self {
         case .review: String(localized: "Albums with new names waiting for you to write them or keep the current names")
         case .written: String(localized: "Albums whose new names were written to Music")
-        case .fine: String(localized: "Albums that keep their names: already right, in a language ReTag doesn't know, not sold in the store the names come from, or in a language turned off in Sources")
-        case .notFound: String(localized: "Albums ReTag couldn't find in the Apple Music catalog")
-        case .kept: String(localized: "Albums you chose to keep the current names for. You can still write them.")
-        case .failed: String(localized: "Albums whose last write didn't stick. Each one says why.")
-        case .all: String(localized: "Every album from the last run, plus albums from earlier runs still waiting for review or kept")
         }
     }
 
-    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>, kept: Set<AlbumKey> = [], failed: Set<AlbumKey> = []) -> Bool {
+    func matches(_ r: AlbumRecord, inReview: Set<AlbumKey>) -> Bool {
         switch self {
         case .review: inReview.contains(r.key)
-        case .failed: failed.contains(r.key)
-        case .kept: kept.contains(r.key)
         case .written: r.written
-        case .fine: [.noChange, .notJPTW, .disabledRegion, .notInStore].contains(r.status)
-        case .notFound: r.status == .notFound
-        case .all: true
         }
     }
 }
+
+/// Review's language filter: an AlbumOrigin raw value, or "" for every language. The Deck's language bar sets it.
+let albumsLanguageKey = "albumsLanguage"
 
 /// Which store an album's names come from, so groups of albums can be hidden from the lists and counts
 /// (Settings → Advanced). Hidden albums are still checked and written.
@@ -113,7 +92,6 @@ struct ContentView: View {
     @AppStorage("lastPane") private var lastPane = Pane.overview  // reopens where you left off
     @AppStorage(AppTheme.key) private var theme = AppTheme.classic
     @AppStorage(TextSize.key) private var textSize = TextSize.standard
-    @AppStorage(AlbumFilter.key) private var albumsFilter = AlbumFilter.review
     @AppStorage(Pref.onboarded) private var onboarded = false
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
@@ -133,7 +111,7 @@ struct ContentView: View {
         .sheet(item: $updater.available) { UpdateSheet(release: $0).environmentObject(updater).environmentObject(engine) }
         .alert(plain(AttributedString(localized: "^[\(engine.writeIssue ?? 0) album](inflect: true) didn't get the new names")),
                isPresented: Binding(get: { engine.writeIssue != nil }, set: { if !$0 { engine.writeIssue = nil } })) {
-            Button("Show Albums") { albumsFilter = .failed; lastPane = .albums }
+            Button("Show in Review") { lastPane = .albums }
             Button("OK", role: .cancel) { }
         } message: {
             Text("They're still in Pending review, marked Not written with the reason. Your backup is in History.")
@@ -153,7 +131,8 @@ struct ContentView: View {
             List(selection: pane) {
                 SidebarRow(title: "Deck", icon: "opticaldisc").tag(Pane.overview)
                 Section {
-                    SidebarRow(title: "Albums", icon: "square.stack", count: engine.reviewCount(hiding: hiddenOrigins)).tag(Pane.albums)
+                    SidebarRow(title: "Review", icon: "square.stack", count: engine.reviewCount(hiding: hiddenOrigins)).tag(Pane.albums)
+                    SidebarRow(title: "Duplicate artists", icon: "person.2", count: engine.artistGroups.filter { $0.inUse.count > 1 }.count).tag(Pane.artists)
                     SidebarRow(title: "Split albums", icon: "square.split.2x1", count: engine.splits.count).tag(Pane.splits)
                     SidebarRow(title: "History", icon: "clock.arrow.circlepath").tag(Pane.history)
                 } header: {
@@ -167,6 +146,7 @@ struct ContentView: View {
                 switch lastPane {
                 case .overview: OverviewView(pane: pane)
                 case .albums: AlbumListView()
+                case .artists: ArtistsView()
                 case .splits: SplitsView()
                 case .history: HistoryView()
                 }
@@ -317,8 +297,7 @@ struct OverviewView: View {
     @AppStorage(SettingsView.tabKey) private var settingsTab = "automation"
     @Environment(\.openSettings) private var openSettings
     @State private var showSources = false
-    @AppStorage(AlbumFilter.key) private var albumsFilter = AlbumFilter.review
-    @AppStorage(AlbumFilter.languageKey) private var albumsLanguage = ""
+    @AppStorage(albumsLanguageKey) private var albumsLanguage = ""
     @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
@@ -484,7 +463,7 @@ struct OverviewView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            .help("Auto write writes complete albums with clear evidence; everything else waits in Albums → Pending review")
+            .help("Auto write writes complete albums with clear evidence; everything else waits in Review → Pending review")
             Divider().padding(.leading, 44)
             Button { showSources.toggle() } label: {
                 OptionRow(icon: "music.note.list", title: "Sources") {
@@ -546,15 +525,14 @@ struct OverviewView: View {
         }
     }
 
-    /// A chip with the number of albums a filter shows; clicking it opens Albums on that filter.
+    /// A chip with a count of albums: Pending review opens Review, Auto written opens History, where auto writes are marked.
     func chip(_ filter: AlbumFilter, _ label: LocalizedStringKey, tint: Color = .primary) -> some View {
         let inReview = Set(engine.review.map(\.key))
         return StatChip(value: engine.albums(hiding: hiddenOrigins).filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
-            albumsFilter = filter
-            albumsLanguage = ""  // so the list shows what the chip counted
-            pane = .albums
+            if filter == .review { albumsLanguage = "" }  // so the list shows what the chip counted
+            pane = filter == .review ? .albums : .history
         }
-        .help("\(filter.detail). Click to see them in Albums.")
+        .help(filter == .review ? "\(filter.detail). Click to see them in Review." : "\(filter.detail). Click to see them in History.")
     }
 
     var stats: some View {
@@ -565,7 +543,6 @@ struct OverviewView: View {
             }
             LanguageBar(albums: engine.albums(hiding: hiddenOrigins),
                         languages: [jp ? .jp : nil, tw ? .tw : nil, en ? .en : nil].compactMap { $0 }) { origin in
-                albumsFilter = .all
                 albumsLanguage = origin.rawValue
                 pane = .albums
             }
@@ -652,7 +629,7 @@ struct FlowLegend: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Show these albums in Albums")
+                .help("Show these albums in Review")
             }
         }
     }
@@ -688,24 +665,26 @@ struct StatChip: View {
 struct AlbumListView: View {
     @EnvironmentObject var engine: Engine
     @State private var selection = Set<AlbumKey>()
-    @AppStorage(AlbumFilter.key) private var filter = AlbumFilter.review  // the Deck's stat chips set it
     @State private var query = ""
     @State private var confirm = false
-    @State private var confirmClear = false
     @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
-    @AppStorage(AlbumFilter.languageKey) private var language = ""
+    @AppStorage(albumsLanguageKey) private var language = ""
     @State private var focused: AlbumKey?  // the row the arrow keys are on
     @State private var anchor: AlbumKey?   // where a Shift-click range starts
+    @State private var collapsed = Set<String>()  // artists closed to hide their albums; every artist starts open
     @FocusState private var listFocused: Bool
 
-    var records: [AlbumRecord] { engine.albums(hiding: hiddenOrigins) }
-    var hiddenCount: Int { engine.albums.count - records.count }
+    /// Only albums waiting in Pending review: written ones are in History.
+    var records: [AlbumRecord] {
+        let hidden = AlbumOrigin.set(hiddenOrigins)
+        return engine.review.filter { !hidden.contains($0.origin) }
+    }
+    var hiddenCount: Int { engine.review.count - records.count }
     var inReview: Set<AlbumKey> { Set(engine.review.map(\.key)) }
 
     var shown: [AlbumRecord] {
-        let inReview = inReview, kept = Set(engine.kept.map(\.key)), failed = Set(engine.failures.keys)
         let origin = AlbumOrigin(rawValue: language)
-        let byFilter = records.filter { filter.matches($0, inReview: inReview, kept: kept, failed: failed) && (origin == nil || $0.origin == origin) }
+        let byFilter = records.filter { origin == nil || $0.origin == origin }
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return byFilter }
         return byFilter.filter { r in
@@ -715,15 +694,22 @@ struct AlbumListView: View {
     }
     /// The list as it stands, worked out once per redraw: the header, the rows and the action bar all read it.
     struct Visible {
+        var artists: [(name: String, records: [AlbumRecord])]
         var all: [AlbumRecord], selectable: [AlbumRecord], writable: [AlbumRecord]  // writable: only what's on screen
         var tracks: Int { writable.reduce(0) { $0 + $1.changes.count } }
         var allSelected: Bool { !selectable.isEmpty && selectable.count == writable.count }
     }
 
+    /// Albums by artist, artists by name; the albums in the order of the list.
     func visible() -> Visible {
-        let all = shown, selectable = all.filter { !$0.changes.isEmpty && !$0.written }
-        return Visible(all: all, selectable: selectable, writable: selectable.filter { selection.contains($0.key) })
+        let byArtist = Dictionary(grouping: shown, by: \.displayArtist)
+        let artists = byArtist.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { ($0, byArtist[$0]!) }
+        let all = artists.flatMap(\.1), selectable = all.filter { !$0.changes.isEmpty && !$0.written }
+        return Visible(artists: artists, all: all, selectable: selectable, writable: selectable.filter { selection.contains($0.key) })
     }
+
+    /// A search shows every match, so it opens every artist.
+    func isOpen(_ artist: String) -> Bool { !collapsed.contains(artist) || !query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         let v = visible()
@@ -735,16 +721,12 @@ struct AlbumListView: View {
                     ContentUnavailableView.search(text: query)
                 } else {
                     ContentUnavailableView {
-                        Label(filter == .review ? "Nothing to review" : filter == .kept ? "Nothing kept" : "No albums here", systemImage: "opticaldisc")
+                        Label("Nothing to review", systemImage: "opticaldisc")
                     } description: {
-                        Text(filter == .review ? "Changes that need a look land here after a run."
-                             : filter == .kept ? "Albums you keep the current names for land here, so you can still write them later."
-                             : "Albums from the last run show up here.")
+                        Text("Changes that need a look land here after a run.")
                     } actions: {
-                        if filter == .review || filter == .all {
-                            Button { engine.runNow() } label: { Label("Run", systemImage: "play.fill") }
-                                .glassButton(prominent: true).disabled(engine.busy)
-                        }
+                        Button { engine.runNow() } label: { Label("Run", systemImage: "play.fill") }
+                            .glassButton(prominent: true).disabled(engine.busy)
                     }
                 }
                 }
@@ -753,12 +735,30 @@ struct AlbumListView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 12) {
-                            ForEach(v.all) { r in
-                                AlbumRow(record: r, failure: engine.failures[r.key], selected: Binding(
-                                    get: { selection.contains(r.key) },
-                                    set: { if $0 { selection.insert(r.key) } else { selection.remove(r.key) } }),
-                                         focused: listFocused && focused == r.key) { click(r, among: v.selectable) }
-                                .id(r.key)
+                            ForEach(v.artists, id: \.name) { artist, records in
+                                let open = isOpen(artist), mine = records.filter { r in v.selectable.contains { $0.key == r.key } }
+                                let changes = records.flatMap(\.changes)
+                                ArtistRow(name: artist, covers: records.map { $0.artworkURL(size: 120) },
+                                          detail: changes.isEmpty ? plain(AttributedString(localized: "^[\(records.count) album](inflect: true)"))
+                                              : plain(AttributedString(localized: "^[\(records.count) album](inflect: true) · ^[\(changes.count) track](inflect: true) with new names")),
+                                          changes: changes, open: open,
+                                          picked: mine.isEmpty ? nil : mine.allSatisfy { selection.contains($0.key) } ? true
+                                                : mine.contains { selection.contains($0.key) } ? .some(nil) : false) {
+                                    let keys = Set(mine.map(\.key))
+                                    if keys.isSubset(of: selection) { selection.subtract(keys) } else { selection.formUnion(keys) }
+                                } onOpen: {
+                                    if collapsed.remove(artist) == nil { collapsed.insert(artist) }  // at once: animated, the rows below slid under the new ones
+                                }
+                                if open {
+                                    ForEach(records) { r in
+                                        AlbumRow(record: r, failure: engine.failures[r.key], selected: Binding(
+                                            get: { selection.contains(r.key) },
+                                            set: { if $0 { selection.insert(r.key) } else { selection.remove(r.key) } }),
+                                                 focused: listFocused && focused == r.key) { click(r, among: v.selectable) }
+                                        .padding(.leading, 28)
+                                        .id(r.key)
+                                    }
+                                }
                             }
                         }
                         .padding(.horizontal, 20).padding(.bottom, 20).padding(.top, 4)
@@ -780,7 +780,7 @@ struct AlbumListView: View {
                 }
             }
         }
-        .navigationTitle("Albums")
+        .navigationTitle("Review")
         .searchable(text: $query, placement: .toolbar, prompt: "Album, artist or new name")
         // the actions sit with the selection, at the bottom; the window's top only has the search field
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -795,19 +795,13 @@ struct AlbumListView: View {
         } message: {
             Text("A backup is saved first. You can restore it from History.")
         }
-        .confirmationDialog(plain(AttributedString(localized: "Clear ^[\(engine.finished.count) finished album](inflect: true) from the list?")), isPresented: $confirmClear) {
-            Button("Clear") { selection = []; engine.clearFinished() }
-        } message: {
-            Text("Songs in Music don't change, and History keeps every backup. Albums in Pending review and Kept stay.")
-        }
-        .onChange(of: filter) { pruneSelection() }
         .onChange(of: query) { pruneSelection() }
         .onChange(of: hiddenOrigins) { pruneSelection() }
         .onChange(of: language) { pruneSelection() }
     }
 
     func move(_ step: Int, _ proxy: ScrollViewProxy) -> KeyPress.Result {
-        let keys = shown.map(\.key)
+        let keys = visible().artists.filter { isOpen($0.name) }.flatMap(\.records).map(\.key)
         guard !keys.isEmpty else { return .ignored }
         let i = focused.flatMap { keys.firstIndex(of: $0) }.map { min(max($0 + step, 0), keys.count - 1) } ?? 0
         focused = keys[i]
@@ -864,22 +858,9 @@ struct AlbumListView: View {
         .frame(maxWidth: .infinity)
     }
 
-    var filterPicker: some View {
-        Picker("Show", selection: $filter) {
-            // Not written is only offered while a write has left albums behind
-            ForEach(AlbumFilter.allCases.filter { $0 != .failed || !engine.failures.isEmpty || filter == .failed }, id: \.self) { Text($0.label).tag($0) }
-        }
-        .labelsHidden()
-    }
-
-    /// Filter, counts and selection, above the list so they stay put while it scrolls.
+    /// Language, counts and selection, above the list so they stay put while it scrolls.
     func header(_ v: Visible) -> some View {
         HStack(spacing: 12) {
-            ViewThatFits(in: .horizontal) {  // a menu when the segments don't fit
-                filterPicker.pickerStyle(.segmented).fixedSize()
-                filterPicker.pickerStyle(.menu).fixedSize()
-            }
-            .tint(.primary)  // a menu picker's label takes the tint: a dark accent disappears on the background
             Picker("Language", selection: $language) {
                 Text("All languages").tag("")
                 Divider()
@@ -898,9 +879,6 @@ struct AlbumListView: View {
                 selection = v.allSelected ? [] : Set(v.selectable.map(\.key))
             }
             .glassButton().disabled(v.selectable.isEmpty).fixedSize()
-            Button("Clear Finished") { confirmClear = true }
-                .glassButton().disabled(engine.finished.isEmpty || engine.busy).fixedSize()
-                .help("Take written, unchanged and not-found albums off this list. Albums in Pending review and Kept stay.")
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
         .frame(maxWidth: 1000)
@@ -974,6 +952,56 @@ struct AlbumRow: View {
             if record.changes.isEmpty { Text(record.status.localizedLabel).font(.app(.caption)).foregroundStyle(.secondary) }
         }
         .fixedSize()
+    }
+}
+
+/// One artist in Review or in a write in History: covers, counts, the artist name change when every album has
+/// the same one, and in Review a box that picks all of the artist's albums. A click shows or hides the albums.
+struct ArtistRow: View {
+    var name: String
+    var covers: [URL?]
+    var detail: String
+    var changes: [TrackChange]
+    var open: Bool
+    /// true: every album picked, false: none, .some(nil): some; nil for no box.
+    var picked: Bool?? = nil
+    var onPick: () -> Void = {}
+    var onOpen: () -> Void
+
+    var body: some View {
+        let renames = Set(changes.compactMap { c in c.after[.artist].map { "\(c.before[.artist] ?? "") → \($0)" } })
+        HStack(spacing: 14) {
+            if let picked {
+                Button(action: onPick) {
+                    Image(systemName: picked == true ? "checkmark.square.fill" : picked == nil ? "minus.square.fill" : "square")
+                        .font(.app(size: 17)).foregroundStyle(picked == false ? .secondary : Theme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select every album by \(name)")
+            }
+            ZStack(alignment: .leading) {
+                ForEach(Array(covers.prefix(3).enumerated().reversed()), id: \.offset) { i, url in
+                    Sleeve(artwork: url, size: 44).offset(x: CGFloat(i) * 14)
+                }
+            }
+            .padding(.trailing, CGFloat(min(covers.count, 3) - 1) * 14)  // offsets don't take room: the covers behind do
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.app(.headline)).lineLimit(1)
+                Text(detail).font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                if renames.count == 1, let rename = renames.first {
+                    Text(rename).font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").font(.app(.caption).weight(.semibold)).foregroundStyle(.secondary)
+                .rotationEffect(.degrees(open ? 90 : 0))
+        }
+        .padding(12)
+        .card(tint: picked == true ? Theme.accent : nil)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpen)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(open ? "Hides the albums" : "Shows the albums")
     }
 }
 
@@ -1096,21 +1124,24 @@ struct Badge: View {
 
 struct SplitsView: View {
     @EnvironmentObject var engine: Engine
-    @AppStorage("lastPane") private var lastPane = Pane.overview
+
     var body: some View {
         let groups = engine.splits
         Group {
             if groups.isEmpty {
                 ContentUnavailableView {
-                    Label("No split albums found", systemImage: "square.split.2x1")
+                    Label(engine.splitsChecked == nil ? "Find split albums" : "No split albums", systemImage: "square.split.2x1")
                 } description: {
-                    Text("Albums that Music shows twice under different names appear here after a run. Turn on “Whole library” under Sources on the Deck to check everything.")
+                    Text(engine.splitsChecked == nil
+                         ? "Check your library for albums that Music shows more than once: the same album under names that differ, or your own files next to Apple Music copies. You choose the one to merge into."
+                         : "Music shows every album in your library once.")
                 } actions: {
-                    Button("Go to Deck") { lastPane = .overview }.glassButton()
+                    checkButton(prominent: true)
                 }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
+                        header(groups.count)
                         ForEach(groups, id: \.first!.key) { group in SplitGroupCard(group: group) }
                     }
                     .padding(20)
@@ -1120,6 +1151,35 @@ struct SplitsView: View {
             }
         }
         .navigationTitle("Split albums")
+    }
+
+    func header(_ count: Int) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("^[\(count) album](inflect: true) shown more than once").font(.app(.headline))
+                if let date = engine.splitsChecked {
+                    Text("Checked \(date.formatted(.relative(presentation: .named))). Pick the album to merge into on each card.")
+                        .font(.app(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 12)
+            checkButton(prominent: false)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    /// Reads the whole library, so it waits for a run or write to finish.
+    func checkButton(prominent: Bool) -> some View {
+        Button { Task { await engine.findSplits() } } label: {
+            if engine.checkingSplits {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Checking Library…") }
+            } else {
+                Label(engine.splitsChecked == nil ? "Check Library" : "Check Again", systemImage: "magnifyingglass")
+            }
+        }
+        .glassButton(prominent: prominent).disabled(engine.busy)
+        .help(engine.busy && !engine.checkingSplits ? "Wait for the current run or write to finish"
+                                                    : "Read your library and find albums that Music shows more than once")
     }
 
     /// Names that look the same can differ by spaces at either end: show those spaces.
@@ -1137,10 +1197,124 @@ struct SplitsView: View {
     }
 }
 
+/// Artists whose songs carry names in more than one language: one card each, to pick the name to keep.
+struct ArtistsView: View {
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        let groups = engine.artistGroups
+        Group {
+            if groups.isEmpty {
+                ContentUnavailableView {
+                    Label(engine.artistsChecked == nil ? "Find artists with two names" : "Every artist has one name", systemImage: "person.2")
+                } description: {
+                    Text(engine.artistsChecked == nil
+                         ? "Check your library for artists whose songs use names in different languages, like GorDoN and 國蛋. You choose the name to keep, and later runs keep it too."
+                         : "No artist in your library goes by more than one name.")
+                } actions: {
+                    checkButton(prominent: true)
+                }
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 12) {
+                        header(groups.filter { $0.inUse.count > 1 }.count)
+                        ForEach(groups, id: \.self) { ArtistCard(group: $0) }
+                    }
+                    .padding(20)
+                    .frame(maxWidth: 1000)
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .navigationTitle("Duplicate artists")
+    }
+
+    func header(_ count: Int) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("^[\(count) artist](inflect: true) with songs under two names").font(.app(.headline))
+                if let date = engine.artistsChecked {
+                    Text("Checked \(date.formatted(.relative(presentation: .named))). Pick the name to keep on each card.")
+                        .font(.app(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 12)
+            checkButton(prominent: false)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    func checkButton(prominent: Bool) -> some View {
+        Button { Task { await engine.findArtists() } } label: {
+            if engine.checkingArtists {
+                HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Checking Artists…") }
+            } else {
+                Label(engine.artistsChecked == nil ? "Check Artists" : "Check Again", systemImage: "magnifyingglass")
+            }
+        }
+        .glassButton(prominent: prominent).disabled(engine.busy)
+        .help(engine.busy && !engine.checkingArtists ? "Wait for the current run or write to finish"
+                                                     : "Read your library and look up its artists in the Apple Music catalog")
+    }
+}
+
+/// One artist's names with how many songs use each. The name you keep goes on every song, and runs keep it.
+struct ArtistCard: View {
+    @EnvironmentObject var engine: Engine
+    var group: ArtistGroup
+    @State private var picked: String?
+
+    var chosen: String? { engine.artistChoices.first { group.names.contains($0.keep) }?.keep }
+    var keep: String { picked ?? chosen ?? group.names[0] }
+    var toRename: Int { group.names.filter { $0 != keep }.reduce(0) { $0 + (group.songs[$1] ?? 0) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(group.names.joined(separator: " · ")).font(.app(.headline))
+                Spacer(minLength: 8)
+                if let chosen { Badge(text: "Keeping \(chosen)", color: .green) }
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(group.names.enumerated()), id: \.offset) { i, name in
+                    if i > 0 { Divider().padding(.leading, 36) }
+                    Button { picked = name } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: name == keep ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(name == keep ? Theme.accent : .secondary).frame(width: 18)
+                            Text(name).fontWeight(name == keep ? .semibold : .regular)
+                            Spacer(minLength: 8)
+                            Text(plain(AttributedString(localized: "^[\(group.songs[name] ?? 0) song](inflect: true)")))
+                                .font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(name == keep ? .isSelected : [])
+                }
+            }
+            .glassPanel(cornerRadius: 12)
+            HStack(spacing: 12) {
+                Text(toRename > 0 ? plain(AttributedString(localized: "^[\(toRename) song](inflect: true) will be renamed to \(keep). Later runs keep this name."))
+                                  : String(localized: "Every song already uses \(keep)."))
+                    .font(.app(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button("Keep \(keep)") { Task { await engine.keepArtist(group, keep: keep) } }
+                    .glassButton(prominent: true).disabled(engine.busy || (toRename == 0 && chosen == keep))
+                    .help("A backup is saved in History first")
+            }
+        }
+        .padding(16)
+        .card()
+    }
+}
+
 /// One split group: the names side by side with what differs between them marked, one name to pick and a
 /// preview of the album after merging. When the split is the same songs twice (your own files and Apple Music
 /// copies), a strip of the album's tracks shows which songs are doubled, and it offers to delete one of the two,
-/// since giving them one name would list every song twice.
+/// since giving them one name would list every song twice. When the names are the same and Music still files the
+/// songs as two albums, it offers to rejoin them instead.
 struct SplitGroupCard: View {
     @EnvironmentObject var engine: Engine
     var group: [AlbumRecord]
@@ -1150,15 +1324,66 @@ struct SplitGroupCard: View {
     /// The name with the most songs, unless you picked another.
     var keep: AlbumRecord { group.first { $0.key == picked } ?? group.max { $0.memberIDs.count < $1.memberIDs.count } ?? group[0] }
 
+    /// Same names, filed by Music as more than one album.
+    var filedTwice: Bool { Set(group.map(\.key)).count == 1 }
+
     var body: some View {
-        let dup = Planner.duplicates(group)
+        if filedTwice { rejoinCard } else { mergeCard }
+    }
+
+    var rejoinCard: some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                Sleeve(artwork: group[0].artworkURL(size: 200), size: 64)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Same names, filed as \(group.count) albums").font(.app(.headline))
+                    Text("Every song has the same album and album artist, but Music keeps them as separate albums. Rejoin renames the album for a moment and back, so Music files the songs as one album.")
+                        .font(.app(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(group.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { Divider().padding(.leading, 12) }
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(SplitsView.visible(r.key.album))
+                            Text(SplitsView.albumArtist(r)).font(.app(.caption)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Text(Self.trackList(r)).font(.app(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                }
+            }
+            .glassPanel(cornerRadius: 12)
+            HStack {
+                Spacer()
+                Button("Rejoin") { Task { await engine.rejoin(group) } }
+                    .glassButton(prominent: true).disabled(engine.busy)
+                    .help("The names stay as they are")
+            }
+        }
+        .padding(16)
+        .card()
+    }
+
+    /// "Tracks 2, 3, 4, 7" ("1-2, 2-5" on more than one disc): which songs Music put in this copy.
+    static func trackList(_ r: AlbumRecord) -> String {
+        let ms = (r.members ?? []).filter { $0.track > 0 }, discs = Set(ms.map(\.disc)).count > 1
+        let nums = ms.map { discs ? "\($0.disc)-\($0.track)" : String($0.track) }
+        return nums.isEmpty ? plain(AttributedString(localized: "^[\(r.memberIDs.count) track](inflect: true)"))
+                            : String(localized: "Tracks \(nums.joined(separator: ", "))")
+    }
+
+    var mergeCard: some View {
+        let dup = Planner.duplicates(group)
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 Sleeve(artwork: (group.first { $0.artwork != nil } ?? group[0]).artworkURL(size: 200), size: 64)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(dup == nil ? "One album, \(group.count) names" : "Same songs twice").font(.app(.headline))
                     Text(dup.map { "Your library has ^[\($0.own.count) song](inflect: true) both as your own files and as Apple Music copies, so Music shows two albums. Delete one of the copies to fix it." }
-                         ?? "Music shows these as separate albums because their names differ. Pick the name to keep; the differences are marked.")
+                         ?? "Music shows these as separate albums because their names differ. Pick the album to merge into; the differences are marked.")
                         .font(.app(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -1313,11 +1538,18 @@ struct TrackStrip: View {
 
 struct HistoryView: View {
     enum Layout: String { case writes, albums }
+
+    /// A write's albums by artist, artists by name, as on the Review page.
+    static func byArtist(_ albums: [HistoryAlbum]) -> [(name: String, albums: [HistoryAlbum])] {
+        let groups = Dictionary(grouping: albums, by: \.artist)
+        return groups.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { ($0, groups[$0]!) }
+    }
     struct Target { var backup: Backup; var album: HistoryAlbum? }
 
     @EnvironmentObject var engine: Engine
     @AppStorage("historyLayout") private var layout = Layout.writes
     @State private var expanded: Set<String> = []
+    @State private var openArtists: Set<String> = []  // "<backup file>|<artist>": every artist starts closed
     @State private var restoring: Target?
 
     var body: some View {
@@ -1335,8 +1567,20 @@ struct HistoryView: View {
                                     if expanded.remove(b.id) == nil { expanded.insert(b.id) }
                                 }
                                 if expanded.contains(b.id) {
-                                    ForEach(engine.historyAlbums(b)) { a in
-                                        HistoryAlbumRow(album: a, showDate: false, restoring: $restoring).padding(.leading, 24)
+                                    ForEach(Self.byArtist(engine.historyAlbums(b)), id: \.name) { artist, albums in
+                                        let id = b.id + "|" + artist, open = openArtists.contains(id)
+                                        let changes = albums.flatMap(\.changes)
+                                        ArtistRow(name: artist.isEmpty ? String(localized: "Unknown artist") : artist, covers: albums.map(\.artwork),
+                                                  detail: plain(AttributedString(localized: "^[\(albums.count) album](inflect: true) · ^[\(changes.count) track](inflect: true) changed")),
+                                                  changes: changes, open: open) {
+                                            if openArtists.remove(id) == nil { openArtists.insert(id) }
+                                        }
+                                        .padding(.leading, 24)
+                                        if open {
+                                            ForEach(albums) { a in
+                                                HistoryAlbumRow(album: a, showDate: false, restoring: $restoring).padding(.leading, 52)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1390,7 +1634,19 @@ struct BackupRow: View {
         HStack(alignment: .center, spacing: 12) {
             WriteStatusIcon(failed: backup.failed?.count)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title.isEmpty ? String(localized: "Changed names") : title).font(.app(.headline)).lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(title.isEmpty ? String(localized: "Changed names") : title).font(.app(.headline)).lineLimit(1)
+                    if backup.auto == true {
+                        Badge(text: "Auto write", color: .green)
+                            .help("Written without a review: complete albums with clear evidence for the language")
+                    }
+                    switch backup.kind {
+                    case "merge": Badge(text: "Merged albums", color: .gray).help("Split albums given one name")
+                    case "rename": Badge(text: "Artist name", color: .gray).help("An artist name chosen on Duplicate artists")
+                    case "restore": Badge(text: "Restored", color: .gray).help("Names put back from an earlier write")
+                    default: EmptyView()
+                    }
+                }
                 HStack(spacing: 0) {
                     Text("\(backup.date.formatted(date: .abbreviated, time: .shortened)) · ^[\(backup.albums.count) album](inflect: true) · ^[\(backup.after.count) track](inflect: true)")
                         .foregroundStyle(.secondary)
@@ -1402,7 +1658,7 @@ struct BackupRow: View {
                 .font(.app(.caption))
             }
             Spacer(minLength: 8)
-            Button(expanded ? "Hide albums" : "Show albums", action: toggle).glassButton()
+            Button(expanded ? "Hide details" : "Show details", action: toggle).glassButton()
             Button("Restore All…") { restoring = .init(backup: backup) }.glassButton().disabled(engine.busy)
                 .help("Put back the names these tracks had before this write")
         }

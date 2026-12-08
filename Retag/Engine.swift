@@ -27,6 +27,8 @@ enum Pref {
     static let fixOwn = "fixOwnFiles"              // also fix songs you added yourself (uploaded, matched, imported); off by default
     static let recheck = "recheckAll"              // languages or name source changed: the next Run checks every song again
     static let checkedRules = "checkedRules"       // the rules songs were last checked under, to notice changes made while closed
+    static let splitsChecked = "splitsChecked"     // when the library was last checked for split albums
+    static let artistsChecked = "artistsChecked"   // when the library was last checked for artists with two names
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
 
@@ -65,6 +67,8 @@ struct Backup: Codable, Identifiable, Hashable {
     var after: [String: [Field: String]]
     var songAlbums: [String: String]? = nil  // song ID -> the album it was written as part of; missing in backups before 2.6.1
     var failed: [String: String]? = nil      // song ID -> why its new names didn't stick; missing in backups before 2.7.1
+    var auto: Bool? = nil                    // written by Auto write (complete albums, clear evidence) without a review
+    var kind: String? = nil                  // what made it: "merge", "rename" (an artist name), "restore"; nil for a write
 }
 
 /// One album's part of a write in History, which can be restored by itself.
@@ -98,15 +102,25 @@ final class Engine: ObservableObject {
     @Published var done = 0
     @Published var total = 0
     @Published var startedAt: Date?
-    @Published var results: [AlbumRecord] = [] { didSet { splitCache = nil } }  // last run
+    @Published var results: [AlbumRecord] = []  // last run
     @Published var error: String? { didSet { if let error { log("alert: \(error)") } } }
     @Published var accessDenied = false             // the error is missing Music access; the alert offers System Settings
     @Published var writing = false                  // a write, merge or restore is changing Music
     @Published var progress: WriteProgress?         // where that write is, for the progress bar
     /// One thing at a time touches Music: no run during a write, no write during a run or another write.
-    var busy: Bool { running || writing }
+    var busy: Bool { running || writing || checkingSplits || checkingArtists }
+    /// Albums Music shows more than once, from the last split album check; saved, so the list outlives a relaunch.
+    @Published var splits: [[AlbumRecord]] = []
+    @Published var splitsChecked: Date?
+    @Published var checkingSplits = false
+    /// Artists with names in more than one language, from the last artist check, and the names you chose to keep.
+    @Published var artistGroups: [ArtistGroup] = []
+    @Published var artistChoices: [ArtistChoice] = []
+    @Published var artistsChecked: Date?
+    @Published var checkingArtists = false
+    var keepNames: [String: String] { ArtistNames.map(artistChoices) }
     // persisted
-    @Published var review: [AlbumRecord] = [] { didSet { splitCache = nil } }  // changes waiting for a human
+    @Published var review: [AlbumRecord] = []  // changes waiting for a human
     @Published var history: [Backup] = []
     @Published var lastRun: Date?
     @Published var lastCounts: [Int] = []  // albums checked, with changes, songs written; formatted when shown so it follows the language
@@ -116,7 +130,7 @@ final class Engine: ObservableObject {
     /// Set after a write with albums that didn't stick: how many, for the alert that offers to show them.
     @Published var writeIssue: Int?
     private var lastWrite: [String: String] = [:]
-    @Published var kept: [AlbumRecord] = [] { didSet { splitCache = nil } }  // "Keep current names": not suggested again, but can still be written
+    @Published var kept: [AlbumRecord] = []  // "Keep current names": not suggested again, but can still be written
     @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
     @Published var recheck = false                 // settings changed since songs were checked: Run looks at every song
     @Published var upToDate: Date?                 // when Run last found no new songs, so the last run's results stay
@@ -154,6 +168,12 @@ final class Engine: ObservableObject {
         trimLog()
         results = load("results.json") ?? []
         kept = load("kept.json") ?? []
+        splits = load("splits.json") ?? []
+        splitsChecked = defaults.object(forKey: Pref.splitsChecked) as? Date
+        artistGroups = load("artistGroups.json") ?? []
+        artistChoices = load("artists.json") ?? []
+        artistsChecked = defaults.object(forKey: Pref.artistsChecked) as? Date
+        settleKeptNames()
         failures = Dictionary((load("failures.json") as [Failure]? ?? []).map { ($0.key, $0.reason) }, uniquingKeysWith: { a, _ in a })
         lastStopped = defaults.bool(forKey: "lastStopped")
         recheck = defaults.bool(forKey: Pref.recheck)
@@ -468,6 +488,7 @@ final class Engine: ObservableObject {
             if defaults.bool(forKey: Pref.en) { regions.insert(.en) }
             var planner = Planner(catalog: catalog, lookupStores: Store.lookupCandidates, regions: regions,
                                   names: NameSource(rawValue: defaults.string(forKey: Pref.names) ?? "") ?? .taiwan)
+            planner.keepNames = keepNames
             defer { defaults.set(planner.lookupStores.first, forKey: Pref.sourceStore) }  // next run tries it first
 
             for start in stride(from: 0, to: groups.count, by: 10) {
@@ -487,7 +508,8 @@ final class Engine: ObservableObject {
                     results.removeAll { $0.key == rec.key }  // a background check revisits an album when it gains a song
                     results.append(rec)
                     if !rec.changes.isEmpty {
-                        if autoWrite && rec.isConfident { toWrite.append(rec) } else { addToReview(rec) }
+                        // albums you kept or restored stay as they are: never written behind your back
+                        if autoWrite && rec.isConfident && !isKept(rec) { toWrite.append(rec) } else { addToReview(rec) }
                     } else if rec.status != .notFound {  // nothing to change any more: drop old suggestions
                         review.removeAll { $0.key == rec.key }
                         kept.removeAll { $0.key == rec.key }
@@ -519,7 +541,7 @@ final class Engine: ObservableObject {
         save(results, "results.json")
         Task {
             var written = 0
-            if !toWrite.isEmpty { written = await write(toWrite) }
+            if !toWrite.isEmpty { written = await write(toWrite, auto: true) }
             let changes = results.filter { !$0.changes.isEmpty }.count
             lastRun = Date()
             lastCounts = [results.count, changes, written]  // Review's count is live on the Deck
@@ -546,7 +568,7 @@ final class Engine: ObservableObject {
 
     /// Writes whole albums, after saving a backup. Returns the number of tracks that kept the new values.
     @discardableResult
-    func write(_ records: [AlbumRecord]) async -> Int {
+    func write(_ records: [AlbumRecord], auto: Bool = false) async -> Int {
         var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
         for r in records { for c in r.changes { after[c.persistentID] = c.after; before[c.persistentID] = c.before } }
         guard !after.isEmpty, !writing else { return 0 }
@@ -554,7 +576,8 @@ final class Engine: ObservableObject {
         defer { writing = false }
         var labels: [String: AlbumRecord] = [:]
         for r in records { for c in r.changes { labels[c.persistentID] = r } }
-        let ok = await apply(after: after, before: before, albums: records.map(\.key.album), labels: labels, kind: .write)
+        let ok = await apply(after: after, before: before, albums: records.map(\.key.album), labels: labels, kind: .write, auto: auto)
+        await rejoinSplit(Set(records.flatMap(\.memberIDs)).union(ok))
         let failed = Set(after.keys).subtracting(ok)
         log("write: \(ok.count) of \(after.count) songs in \(records.count) albums kept the new names")
         for pid in failed.prefix(20) {
@@ -603,6 +626,7 @@ final class Engine: ObservableObject {
                 list.removeAll { $0.memberIDs.isEmpty }
             }
             prune(&results); prune(&review); prune(&kept)
+            pruneSplits(gone: gone)
             review.removeAll { $0.changes.isEmpty }
             gone.forEach { tracksByID[$0] = nil }
             save(results, "results.json"); save(review, "review.json"); save(kept, "kept.json")
@@ -639,6 +663,7 @@ final class Engine: ObservableObject {
         }
         let ok = await apply(after: after, before: before, albums: group.map(\.key.album), labels: after.mapValues { _ in keep }, kind: .merge)
         log("merge into \(keep.key.album) / \(keep.key.albumArtist): \(ok.count) of \(after.count) songs")
+        await rejoinSplit(Set(group.flatMap(\.memberIDs)))
         if ok.count < after.count && error == nil {
             error = plain(AttributedString(localized: "^[\(after.count - ok.count) song](inflect: true) didn't take the new name. Your backup is in History."))
         }
@@ -646,15 +671,17 @@ final class Engine: ObservableObject {
         let merged = { (r: AlbumRecord) in r.key != keep.key && group.contains { $0.key == r.key } && r.memberIDs.allSatisfy(ok.contains) }
         results.removeAll(where: merged)
         review.removeAll(where: merged)  // split copies from earlier runs are listed from Review too
+        pruneSplits(merged)
         save(results, "results.json")
         save(review, "review.json")
     }
 
     /// Backup, write, read back. Returns IDs whose values stuck.
     private func apply(after: [String: [Field: String]], before: [String: [Field: String]], albums: [String],
-                       labels: [String: AlbumRecord], kind: WriteProgress.Kind) async -> Set<String> {
-        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: writePlaces,
-                            albums: albums, before: before, after: after, songAlbums: labels.mapValues(\.key.album))
+                       labels: [String: AlbumRecord], kind: WriteProgress.Kind, auto: Bool = false, playlists: [String]? = nil) async -> Set<String> {
+        let backup = Backup(file: "\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(6)).json", date: Date(), playlists: playlists ?? writePlaces,
+                            albums: albums, before: before, after: after, songAlbums: labels.mapValues(\.key.album), auto: auto ? true : nil,
+                            kind: kind == .write ? nil : kind.rawValue)
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = .prettyPrinted
         let file = historyDir.appendingPathComponent(backup.file)
         defer { loadHistory(); phase = String(localized: "Ready"); endProgress() }
@@ -665,7 +692,7 @@ final class Engine: ObservableObject {
             saved = true
             phase = String(localized: "Writing \(after.count) tracks…")
             // the script reads each song back right after writing it: "ok" means Music shows the new names
-            let res = try await MusicBridge.write(after, playlists: writePlaces, progress: progressReporter(kind, total: after.count, labels: labels))
+            let res = try await MusicBridge.write(after, playlists: backup.playlists, progress: progressReporter(kind, total: after.count, labels: labels))
             lastWrite = res
             for (pid, r) in res where !r.hasPrefix("ok") { log("write \(pid): \(r)") }
             let ok = Set(after.keys.filter { res[$0]?.hasPrefix("ok") == true })
@@ -687,20 +714,25 @@ final class Engine: ObservableObject {
     }
 
     /// Puts back the names saved before a write: all of it, or only one album's songs.
+    /// Saved in History like any write, so a restore can itself be undone.
     func restore(_ backup: Backup, album: HistoryAlbum? = nil) async {
         guard !writing else { return }
         writing = true
-        defer { writing = false; phase = String(localized: "Ready"); endProgress() }
+        defer { writing = false }
         do {
             let only = album.map { Set($0.ids) }
             let before = only.map { ids in backup.before.filter { ids.contains($0.key) } } ?? backup.before
-            phase = String(localized: "Restoring \(before.count) tracks…")
+            // the restored albums are remembered by the names they get back, so every song of them is needed
+            if tracksByID.isEmpty { for t in try await MusicBridge.tracks(nil) { tracksByID[t.persistentID] = t } }
             var labels: [String: AlbumRecord] = [:]
-            for r in albums { for pid in r.memberIDs { labels[pid] = r } }
-            let res = try await MusicBridge.write(before, playlists: backup.playlists,
-                                                  progress: progressReporter(.restore, total: before.count, labels: labels))
-            for (pid, r) in res where !r.hasPrefix("ok") { log("restore \(pid): \(r)") }
-            let bad = res.values.filter { !$0.hasPrefix("ok") }.count
+            for r in albums { for pid in r.memberIDs where before[pid] != nil { labels[pid] = r } }
+            let now = before.keys.reduce(into: [String: [Field: String]]()) { $0[$1] = backup.after[$1] ?? [:] }
+            let back = await apply(after: before, before: now, albums: album.map { [$0.album] } ?? backup.albums, labels: labels,
+                                   kind: .restore, playlists: backup.playlists)
+            log("restore \(backup.file): \(back.count) of \(before.count) songs")
+            let bad = before.count - back.count
+            await rejoinSplit(back)
+            rememberRestored(backup, ids: back)
             if bad > 0 { error = String(localized: "\(bad) tracks could not be restored") }
             let restoredAlbums = album.map { Set([$0.album]) } ?? Set(backup.albums)
             for i in results.indices where restoredAlbums.contains(results[i].key.album) { results[i].written = false }
@@ -710,21 +742,183 @@ final class Engine: ObservableObject {
         }
     }
 
-    /// What the Albums page lists: the last run, plus albums from earlier runs still waiting in Review.
+    /// What the Review page lists: the last run, plus albums from earlier runs still waiting in Review.
     var albums: [AlbumRecord] {
         var listed = Set(results.map(\.key))
         let waiting = review.filter { listed.insert($0.key).inserted }
         return results + waiting + kept.filter { listed.insert($0.key).inserted }
     }
 
-    /// Split groups among `albums`, worked out again only after the lists change (the sidebar asks on every redraw).
-    var splits: [[AlbumRecord]] {
-        if let splitCache { return splitCache }
-        let found = Planner.splitAlbums(albums)
-        splitCache = found
-        return found
+    /// Songs with the same names that Music files as two albums: rename the album for a moment and back.
+    func rejoin(_ group: [AlbumRecord]) async {
+        guard !writing else { return }
+        writing = true
+        defer { writing = false }
+        let ids = group.flatMap(\.memberIDs)
+        do {
+            let back = try await MusicBridge.rejoin(ids)
+            log("rejoin \(group[0].key.album) / \(group[0].key.albumArtist): \(back) of \(ids.count) songs")
+            if back < ids.count {
+                error = plain(AttributedString(localized: "^[\(ids.count - back) song](inflect: true) kept a temporary album name ending in “(ReTag)”. Rename them in Music."))
+                return
+            }
+            try await Task.sleep(for: .seconds(2))  // Music saves its library a moment after a change
+            let filed = try await MusicBridge.albumIDs()
+            guard Set(ids.compactMap { filed[$0] }).count <= 1 else {
+                error = String(localized: "Music still files these songs as separate albums. Try again in a minute.")
+                return
+            }
+            splits.removeAll { $0.first?.key == group[0].key && Set($0.map(\.key)).count == 1 }
+            save(splits, "splits.json")
+        } catch {
+            report(error)
+        }
     }
-    private var splitCache: [[AlbumRecord]]?
+
+    /// After a write: the written albums that Music now files as more than one album are rejoined.
+    private func rejoinSplit(_ ids: Set<String>) async {
+        try? await Task.sleep(for: .seconds(2))
+        guard let filed = try? await MusicBridge.albumIDs(), !filed.isEmpty else { return }
+        let byKey = Dictionary(grouping: ids.compactMap { tracksByID[$0] }, by: \.albumKey)
+        let stuck = byKey.values.filter { Set($0.compactMap { filed[$0.persistentID] }).count > 1 }.flatMap { $0.map(\.persistentID) }
+        guard !stuck.isEmpty else { return }
+        let back = (try? await MusicBridge.rejoin(stuck)) ?? 0
+        log("rejoin after write: \(back) of \(stuck.count) songs")
+    }
+
+    /// Reads the whole library and lists the albums Music shows more than once. Runs lend what they know:
+    /// albums a run found to be one catalog album are listed too, with their artwork.
+    func findSplits() async {
+        guard !busy else { return }
+        checkingSplits = true
+        defer { checkingSplits = false }
+        do {
+            let tracks = try await MusicBridge.tracks(nil)
+            for t in tracks { tracksByID[t.persistentID] = t }
+            var filed: [String: String] = [:]
+            do { filed = try await MusicBridge.albumIDs() } catch { log("split check: can't read Music's albums: \(error)") }
+            splits = Planner.splitAlbums(tracks, known: albums, filedAs: filed)
+            splitsChecked = Date()
+            defaults.set(splitsChecked, forKey: Pref.splitsChecked)
+            save(splits, "splits.json")
+            log("split check: \(splits.count) split albums among \(tracks.count) songs")
+        } catch {
+            report(error)
+        }
+    }
+
+    // MARK: artists
+
+    /// Reads the library and finds artists named in more than one language: from what runs and writes saw (the
+    /// names before and after), and from the store each checked album came from next to the US store.
+    func findArtists() async {
+        guard !busy else { return }
+        checkingArtists = true
+        defer { checkingArtists = false; phase = String(localized: "Ready") }
+        do {
+            let tracks = try await MusicBridge.tracks(nil)
+            for t in tracks { tracksByID[t.persistentID] = t }
+            var pairs: [(String, String)] = []
+            let fields: [Field] = [.artist, .albumArtist]
+            for c in albums.flatMap(\.changes) { for f in fields { if let a = c.before[f], let b = c.after[f] { pairs += ArtistNames.pairs(a, b) } } }
+            for b in history { for (pid, after) in b.after { for f in fields { if let x = b.before[pid]?[f], let y = after[f] { pairs += ArtistNames.pairs(x, y) } } } }
+            let found = albums.filter { $0.collectionId != nil && $0.region != nil }
+            let local = { (store: String) in found.filter { ($0.region == .jp ? "jp" : "tw") == store }.compactMap(\.collectionId) }
+            phase = String(localized: "Looking up artists in the Apple Music catalog…")
+            let us = try await catalog.albumTracks(found.compactMap(\.collectionId), store: "us")
+            for store in ["tw", "jp"] {
+                for (cid, rows) in try await catalog.albumTracks(local(store), store: store) {
+                    let names = Dictionary((us[cid] ?? []).compactMap { r in r.trackId.flatMap { id in r.artistName.map { (id, $0) } } },
+                                           uniquingKeysWith: { a, _ in a })
+                    for r in rows { if let id = r.trackId, let a = r.artistName, let b = names[id] { pairs += ArtistNames.pairs(b, a) } }
+                }
+            }
+            artistGroups = ArtistNames.groups(pairs: pairs, library: tracks)
+            artistsChecked = Date()
+            defaults.set(artistsChecked, forKey: Pref.artistsChecked)
+            save(artistGroups, "artistGroups.json")
+            log("artist check: \(artistGroups.count) artists with more than one name among \(tracks.count) songs")
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Gives every song that uses another of the artist's names `keep` instead, after a backup, and keeps that name
+    /// in later runs.
+    func keepArtist(_ group: ArtistGroup, keep: String) async {
+        guard !busy else { return }
+        let others = group.names.filter { $0 != keep }
+        artistChoices.removeAll { c in group.names.contains(c.keep) || c.others.contains(where: group.names.contains) }
+        artistChoices.append(ArtistChoice(keep: keep, others: others))
+        save(artistChoices, "artists.json")
+        writing = true
+        defer { writing = false }
+        do {
+            let tracks = try await MusicBridge.tracks(nil)
+            for t in tracks { tracksByID[t.persistentID] = t }
+            let map = Dictionary(others.map { ($0, keep) }, uniquingKeysWith: { a, _ in a })
+            var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
+            for t in tracks {
+                for f in Field.allCases {
+                    let v = t.value(f), n = ArtistNames.rename(v, map)
+                    if n != v { after[t.persistentID, default: [:]][f] = n; before[t.persistentID, default: [:]][f] = v }
+                }
+            }
+            if !after.isEmpty {
+                var labels: [String: AlbumRecord] = [:]
+                for (pid, a) in after {
+                    let t = tracksByID[pid]!, key = AlbumKey(album: a[.album] ?? t.album, albumArtist: a[.albumArtist] ?? t.albumArtist)
+                    labels[pid] = albums.first { $0.memberIDs.contains(pid) } ?? AlbumRecord(key: key, displayArtist: keep, status: .noChange)
+                }
+                let ok = await apply(after: after, before: before, albums: Array(Set(labels.values.map(\.key.album))), labels: labels, kind: .rename)
+                log("keep artist name \(keep) for \(others): \(ok.count) of \(after.count) songs")
+                if ok.count < after.count && error == nil {
+                    error = plain(AttributedString(localized: "^[\(after.count - ok.count) song](inflect: true) didn't take the new name. Your backup is in History."))
+                }
+                let keys = Set(ok.compactMap { tracksByID[$0]?.albumKey })
+                await rejoinSplit(Set(tracksByID.values.filter { keys.contains($0.albumKey) }.map(\.persistentID)))
+            }
+            settleKeptNames()
+            let now = Array(tracksByID.values)
+            artistGroups = artistGroups.map { g in
+                guard g.names.contains(keep) else { return g }
+                var g = g
+                for n in g.names { g.songs[n] = now.filter { Set(ArtistNames.split($0.artist) + ArtistNames.split($0.albumArtist)).contains(n) }.count }
+                return g
+            }
+            save(artistGroups, "artistGroups.json")
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Suggestions waiting for you lose the names you chose not to keep; albums left with nothing to change go.
+    private func settleKeptNames() {
+        let map = keepNames
+        guard !map.isEmpty else { return }
+        let settle = { (list: inout [AlbumRecord]) in
+            for i in list.indices { list[i].changes = list[i].changes.compactMap { ArtistNames.apply(map, to: $0) } }
+        }
+        settle(&review); settle(&kept)
+        review.removeAll { $0.changes.isEmpty }
+        kept.removeAll { $0.changes.isEmpty }
+        save(review, "review.json")
+        save(kept, "kept.json")
+    }
+
+    /// Drops songs, and then albums and groups, that a merge or delete settled.
+    private func pruneSplits(_ settled: (AlbumRecord) -> Bool = { _ in false }, gone: Set<String> = []) {
+        splits = splits.compactMap { group in
+            let left = group.filter { !settled($0) }.map { r in
+                var r = r
+                r.memberIDs.removeAll(where: gone.contains)
+                r.members?.removeAll { gone.contains($0.id) }
+                return r
+            }.filter { !$0.memberIDs.isEmpty }
+            return left.count > 1 ? left : nil
+        }
+        save(splits, "splits.json")
+    }
 
     /// "Keep current names": out of Pending review, listed under Kept, where they can still be written.
     func dismissFromReview(_ records: [AlbumRecord]) {
@@ -735,21 +929,6 @@ final class Engine: ObservableObject {
         save(review, "review.json")
         save(kept, "kept.json")
         syncFailures()
-    }
-
-    /// Albums from earlier checks that need nothing more: written, no change or not found. Albums waiting in
-    /// Pending review and kept albums stay.
-    var finished: [AlbumRecord] {
-        let waiting = Set(review.map(\.key)), keptKeys = Set(kept.map(\.key))
-        return results.filter { !waiting.contains($0.key) && !keptKeys.contains($0.key) }
-    }
-
-    /// Takes the finished albums off the Albums page and the Deck's counts. Music and History aren't touched.
-    func clearFinished() {
-        let gone = Set(finished.map(\.key))
-        results.removeAll { gone.contains($0.key) }
-        save(results, "results.json")
-        log("cleared \(gone.count) finished albums from the list")
     }
 
     /// Takes songs ReTag can't rename (only in playlists you follow) out of Pending review and Kept. They got
@@ -815,6 +994,38 @@ final class Engine: ObservableObject {
         let waiting = Set(review.map(\.key))
         failures = failures.filter { waiting.contains($0.key) }
         save(failures.map { Failure(key: $0.key, reason: $0.value) }, "failures.json")
+    }
+
+    /// You kept this album's names and the suggestion is still the same one.
+    private func isKept(_ rec: AlbumRecord) -> Bool {
+        kept.contains { $0.key == rec.key && $0.changes.map(\.after) == rec.changes.map(\.after) }
+    }
+
+    /// Restored albums are remembered like "Keep current names": runs suggest their names again only if the
+    /// suggestion changes, and Auto write leaves them alone.
+    private func rememberRestored(_ backup: Backup, ids: Set<String>) {
+        let byAlbum = Dictionary(grouping: ids.compactMap { tracksByID[$0] }, by: \.albumKey)
+        for (key, songs) in byAlbum {
+            let changes = songs.compactMap { t in
+                backup.after[t.persistentID].map { TrackChange(persistentID: t.persistentID, before: backup.before[t.persistentID] ?? [:], after: $0, title: t.name) }
+            }
+            guard !changes.isEmpty else { continue }
+            var r = albums.first { $0.key == key } ?? AlbumRecord(key: key, displayArtist: key.albumArtist.isEmpty ? songs[0].artist : key.albumArtist, status: .change)
+            r.changes = changes
+            r.written = false
+            if r.memberIDs.isEmpty { r.memberIDs = tracksByID.values.filter { $0.albumKey == key }.map(\.persistentID) }
+            kept.removeAll { $0.key == key }
+            kept.append(r)
+            review.removeAll { $0.key == key }
+        }
+        save(kept, "kept.json")
+        save(review, "review.json")
+    }
+
+    /// Lets runs change this artist's names again.
+    func forgetArtist(_ choice: ArtistChoice) {
+        artistChoices.removeAll { $0 == choice }
+        save(artistChoices, "artists.json")
     }
 
     /// Undoes "Keep current names": the albums go back to Pending review with the names they were suggested.
@@ -902,7 +1113,7 @@ final class Engine: ObservableObject {
 
 /// Where a write to Music is: shown as a bar on every page and on the Deck.
 struct WriteProgress: Equatable {
-    enum Kind { case write, merge, restore }
+    enum Kind: String { case write, merge, restore, rename }
     var kind: Kind
     var done: Int
     var total: Int
@@ -913,6 +1124,7 @@ struct WriteProgress: Equatable {
         case .write: String(localized: "Writing new names")
         case .merge: String(localized: "Giving the albums one name")
         case .restore: String(localized: "Restoring names")
+        case .rename: String(localized: "Renaming artists")
         }
     }
 }

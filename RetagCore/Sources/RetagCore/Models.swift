@@ -38,6 +38,8 @@ public struct LocalTrack: Codable, Hashable, Sendable {
 public struct AlbumKey: Codable, Hashable, Sendable {
     public var album: String
     public var albumArtist: String
+
+    public init(album: String, albumArtist: String) { self.album = album; self.albumArtist = albumArtist }
 }
 
 /// The four fields retag rewrites.

@@ -101,8 +101,58 @@ final class MatcherTests: XCTestCase {
         XCTAssertTrue(a.isConfident)
         a.evidence = .singleStore
         XCTAssertFalse(a.isConfident)
-        let b = AlbumRecord(key: AlbumKey(album: "生生動動", albumArtist: "FY"), displayArtist: "FY", status: .noChange, collectionId: 7)
-        let c = AlbumRecord(key: AlbumKey(album: "Else", albumArtist: "FY"), displayArtist: "FY", status: .noChange, collectionId: 8)
-        XCTAssertEqual(Planner.splitAlbums([a, b, c]).map { $0.map(\.key.album) }, [["Seiseidoudou", "生生動動"]])
+    }
+
+    func song(_ id: String, _ name: String, _ album: String, _ albumArtist: String, track: Int, duration: Double = 200) -> LocalTrack {
+        LocalTrack(persistentID: id, name: name, artist: "x", album: album, albumArtist: albumArtist,
+                   trackNumber: track, discNumber: 1, duration: duration, genre: "")
+    }
+
+    func testSplitAlbumsFindsAlikeNamesWithSharedSongs() {
+        let tracks = [
+            // the same album: a curly apostrophe and a trailing space
+            song("a1", "Fifteen", "Fearless (Taylor's Version)", "Taylor Swift", track: 2),
+            song("a2", "Fifteen", "Fearless (Taylor’s Version) ", "Taylor Swift", track: 2),
+            // same name, other album artist, but the same songs: 周杰倫 and Jay Chou
+            song("b1", "晴天", "葉惠美", "周杰倫", track: 3, duration: 269), song("b2", "以父之名", "葉惠美", "周杰倫", track: 1),
+            song("c1", "Sunny Day", "葉惠美 ", "Jay Chou", track: 3, duration: 270), song("c2", "In the Name of the Father", "葉惠美 ", "Jay Chou", track: 1),
+            // two different albums with a common name: one song that happens to match isn't enough
+            song("d1", "Bohemian Rhapsody", "Greatest Hits", "Queen", track: 1), song("d2", "Another One", "Greatest Hits", "Queen", track: 2),
+            song("e1", "Dancing Queen", "Greatest Hits", "ABBA", track: 1), song("e2", "Waterloo", "Greatest Hits", "ABBA", track: 2, duration: 170),
+        ]
+        let groups = Planner.splitAlbums(tracks).map { $0.map(\.key.album).sorted() }
+        XCTAssertEqual(groups.count, 2)
+        XCTAssertTrue(groups.contains(["Fearless (Taylor's Version)", "Fearless (Taylor’s Version) "]))
+        XCTAssertTrue(groups.contains(["葉惠美", "葉惠美 "]))
+    }
+
+    func testSplitAlbumsJoinsAlbumsARunFoundToBeOne() {
+        let tracks = [song("a", "Gedosanka", "Seiseidoudou", "FY", track: 5), song("b", "外道讃歌", "生生動動", "FY", track: 5),
+                      song("c", "Other", "Else", "FY", track: 1)]
+        let known = [AlbumRecord(key: AlbumKey(album: "Seiseidoudou", albumArtist: "FY"), displayArtist: "FY", status: .change, collectionId: 7),
+                     AlbumRecord(key: AlbumKey(album: "生生動動", albumArtist: "FY"), displayArtist: "FY", status: .noChange, collectionId: 7)]
+        XCTAssertEqual(Planner.splitAlbums(tracks, known: known).map { $0.map(\.key.album) }, [["Seiseidoudou", "生生動動"]])
+    }
+
+    func testSplitAlbumsJoinsSongsThatFillTheTrackNumbersAndKeepsReleasesApart() {
+        let tracks = [song("a", "Diary", "EP", "GorDoN", track: 1), song("b", "Dope", "EP", "GorDoN", track: 2),
+                      song("c", "Better", "EP", "GorDoN", track: 3), song("d", "Same Old", "EP", "國蛋", track: 4),
+                      song("e", "Funny", "EP", "GorDoN", track: 5),
+                      song("f", "Late", "Hits", "Queen", track: 1), song("g", "Bohemian", "Hits", "Queen", track: 3),
+                      song("h", "Dancing", "Hits", "ABBA", track: 7),
+                      song("i", "飛ぶ時", "Fly", "Vaundy & yama", track: 1), song("j", "飛ぼうよ", "Fly", "Vaundy & yama", track: 2),
+                      song("k", "飛ぶ時", "Fly", "yama & Vaundy", track: 1), song("l", "飛ぼうよ", "Fly", "yama & Vaundy", track: 2)]
+        let known = [AlbumRecord(key: AlbumKey(album: "Fly", albumArtist: "Vaundy & yama"), displayArtist: "", status: .noChange, collectionId: 1),
+                     AlbumRecord(key: AlbumKey(album: "Fly", albumArtist: "yama & Vaundy"), displayArtist: "", status: .noChange, collectionId: 2)]
+        XCTAssertEqual(Planner.splitAlbums(tracks, known: known).map { $0.map(\.key.albumArtist) }, [["GorDoN", "國蛋"]])
+    }
+
+    func testSplitAlbumsFindsSameNamesThatMusicFiledTwice() {
+        let tracks = [song("a", "Time to Roll", "Dr. Paper", "國蛋", track: 1), song("b", "1, 2, 1, 2", "Dr. Paper", "國蛋", track: 2),
+                      song("c", "入口", "Dr. Paper", "國蛋", track: 3), song("d", "Whole", "Fine", "X", track: 1)]
+        let filed = ["a": "A1", "b": "A2", "c": "A2", "d": "B"]
+        let groups = Planner.splitAlbums(tracks, filedAs: filed)
+        XCTAssertEqual(groups.map { $0.map(\.memberIDs) }, [[["a"], ["b", "c"]]])
+        XCTAssertEqual(Set(groups[0].map(\.key)).count, 1)
     }
 }

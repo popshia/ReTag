@@ -1,4 +1,5 @@
 import Foundation
+import iTunesLibrary
 import RetagCore
 
 /// Talks to Music.app through JavaScript for Automation, run by /usr/bin/osascript off the main thread.
@@ -170,6 +171,40 @@ enum MusicBridge {
     """
 
     /// Deletes songs from the library. Returns the IDs that are gone and, for the rest, what Music said.
+    /// Song ID -> the album Music files it under, from Music's own library database (read-only, Music isn't asked).
+    /// Songs with the same names can sit under two of these, and Music then shows the album twice.
+    static func albumIDs() async throws -> [String: String] {
+        if Demo.on { return [:] }
+        return try await Task.detached(priority: .userInitiated) {
+            let lib = try ITLibrary(apiVersion: "1.1")
+            var out: [String: String] = [:]
+            for item in lib.allMediaItems where item.mediaKind == .kindSong {
+                out[String(format: "%016llX", item.persistentID.uint64Value)] = String(item.album.persistentID.uint64Value, radix: 16)
+            }
+            return out
+        }.value
+    }
+
+    /// Renames the album of these songs for a moment and back, so Music files them again by their names. Returns how
+    /// many have their own album name again: the others still end in " (ReTag)".
+    static func rejoin(_ ids: [String]) async throws -> Int {
+        let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        return try JSONDecoder().decode(Int.self, from: try await osa(rejoinJS, [arg]))
+    }
+
+    static let rejoinJS = """
+    function run(argv){
+      const lib = Application("Music").libraryPlaylists[0];
+      const want = new Set(JSON.parse(argv[0]));
+      const db = lib.tracks.id(), ts = [];
+      lib.tracks.persistentID().forEach((p, i) => { if (want.has(p)) ts.push(lib.tracks.byId(db[i])); });
+      const names = ts.map(t => t.album());
+      try { ts.forEach((t, i) => t.album = names[i] + " (ReTag)"); delay(1); }
+      finally { ts.forEach((t, i) => { try { t.album = names[i]; } catch (e) {} }); }  // always put the names back
+      return JSON.stringify(ts.filter((t, i) => t.album() === names[i]).length);
+    }
+    """
+
     static func delete(_ ids: [String]) async throws -> (gone: Set<String>, failed: [String: String]) {
         let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
         let res = try JSONDecoder().decode([String: String].self, from: try await osa(deleteJS, [arg]))

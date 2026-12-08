@@ -1,0 +1,30 @@
+import XCTest
+@testable import RetagCore
+
+final class ArtistTests: XCTestCase {
+    let map = ArtistNames.map([ArtistChoice(keep: "GorDoN", others: ["國蛋"]), ArtistChoice(keep: "Soft Lipa", others: ["蛋堡"])])
+
+    func testRenameReplacesWholeNamesOnly() {
+        XCTAssertEqual(ArtistNames.rename("國蛋 & 蛋堡", map), "GorDoN & Soft Lipa")
+        XCTAssertEqual(ArtistNames.rename("White Noise (feat. 蛋堡)", map), "White Noise (feat. Soft Lipa)")
+        XCTAssertEqual(ArtistNames.rename("顏社煮場秀: 國蛋 Live", map), "顏社煮場秀: GorDoN Live")
+        XCTAssertEqual(ArtistNames.rename("蛋堡的歌", map), "蛋堡的歌")
+        XCTAssertEqual(ArtistNames.rename("Soft Lipa", map), "Soft Lipa")
+    }
+
+    func testKeptNamesDropChangesThatWouldUndoThem() {
+        let c = TrackChange(persistentID: "a", before: [.artist: "GorDoN", .name: "Steak"], after: [.artist: "國蛋", .name: "牛排"])
+        XCTAssertEqual(ArtistNames.apply(map, to: c)?.after, [.name: "牛排"])
+        XCTAssertNil(ArtistNames.apply(map, to: TrackChange(persistentID: "b", before: [.artist: "GorDoN"], after: [.artist: "國蛋"])))
+    }
+
+    func testGroupsJoinPairsAndCaseVariants() {
+        func t(_ id: String, _ artist: String) -> LocalTrack {
+            LocalTrack(persistentID: id, name: id, artist: artist, album: "A", albumArtist: artist, trackNumber: 1, discNumber: 1, duration: 1, genre: "")
+        }
+        let lib = [t("1", "GorDoN"), t("2", "GorDoN"), t("3", "國蛋 & 蛋堡"), t("4", "VAUNDY"), t("5", "Vaundy"), t("6", "Solo")]
+        let g = ArtistNames.groups(pairs: ArtistNames.pairs("GorDoN & Soft Lipa", "國蛋 & 蛋堡") + [("Jerry Li", "李權哲")], library: lib)
+        XCTAssertEqual(g.map(\.names), [["GorDoN", "國蛋"], ["VAUNDY", "Vaundy"], ["蛋堡", "Soft Lipa"]])
+        XCTAssertEqual(g[0].songs, ["GorDoN": 2, "國蛋": 1])
+    }
+}

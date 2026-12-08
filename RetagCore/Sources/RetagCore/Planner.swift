@@ -15,6 +15,8 @@ public struct Planner: Sendable {
     public var lookupStores: [String]
     public var regions: Set<Region>
     public var names: NameSource
+    /// Artist names you chose to keep (other name -> kept name): new names never bring the other ones back.
+    public var keepNames: [String: String] = [:]
 
     public init(catalog: Catalog, lookupStores: [String] = ["gb"], regions: Set<Region> = [.jp, .tw, .en], names: NameSource = .own) {
         self.catalog = catalog; self.lookupStores = lookupStores; self.regions = regions; self.names = names
@@ -111,7 +113,8 @@ public struct Planner: Sendable {
             let byID = Dictionary(g.members.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             recs[i].changes = writes.keys.sorted().compactMap { pid in
                 guard let t = byID[pid], let after = writes[pid] else { return nil }
-                return TrackChange(persistentID: pid, before: after.keys.reduce(into: [:]) { $0[$1] = t.value($1) }, after: after, title: t.name)
+                return ArtistNames.apply(keepNames, to: TrackChange(persistentID: pid, before: after.keys.reduce(into: [:]) { $0[$1] = t.value($1) },
+                                                                    after: after, title: t.name))
             }
             recs[i].status = matched.count < g.members.count ? .partial : (recs[i].changes.isEmpty ? .noChange : .change)
         }
@@ -143,13 +146,77 @@ public struct Planner: Sendable {
         return own.isEmpty ? nil : (own.sorted(), appleMusic.sorted())
     }
 
-    /// Local albums that are really one catalog album under different names (a split album).
-    /// Returns groups of records sharing a collection ID, each group sorted by size.
-    public static func splitAlbums(_ records: [AlbumRecord]) -> [[AlbumRecord]] {
-        // shortcut: only albums seen in a run are compared; turn on "whole library" to cover everything
-        Dictionary(grouping: records.filter { $0.collectionId != nil }, by: { $0.collectionId! })
-            .values.filter { Set($0.map(\.key)).count > 1 }
-            .map { $0.sorted { $0.key.album < $1.key.album } }
+    /// Albums Music shows more than once: the same album under names that differ only in spacing, case,
+    /// punctuation or full-width characters, or that a run found to be one catalog album. Name-alike albums
+    /// also need the same album artist, shared songs (same name, or same disc and track number at the same length) or
+    /// songs that fill each other's track numbers, so two different "Greatest Hits" stay apart, and so do two albums
+    /// a run matched to different releases. `known` lends artwork and collection IDs from runs. Groups, each sorted by name.
+    /// `filedAs` (song ID -> Music's own album ID) finds the other kind: songs with the same names that Music still
+    /// files as two albums, listed as one record per Music album under the same names.
+    public static func splitAlbums(_ tracks: [LocalTrack], known: [AlbumRecord] = [], filedAs: [String: String] = [:]) -> [[AlbumRecord]] {
+        let albums = Dictionary(grouping: tracks.filter { !$0.album.isEmpty }, by: \.albumKey)
+        let info = Dictionary(known.map { ($0.key, $0) }, uniquingKeysWith: { a, b in a.collectionId != nil ? a : b })
+        let keys = albums.keys.sorted { ($0.album, $0.albumArtist) < ($1.album, $1.albumArtist) }
+        var root = Dictionary(uniqueKeysWithValues: keys.map { ($0, $0) })
+        func find(_ k: AlbumKey) -> AlbumKey { var k = k; while root[k]! != k { k = root[k]! }; return k }
+        func join(_ a: AlbumKey, _ b: AlbumKey) { root[find(b)] = find(a) }
+
+        for (_, same) in Dictionary(grouping: keys, by: { loose($0.album) }) where same.count > 1 {
+            for (i, a) in same.enumerated() { for b in same[(i + 1)...] where find(a) != find(b) {
+                if let x = info[a]?.collectionId, let y = info[b]?.collectionId, x != y { continue }  // a run found two releases
+                if loose(a.albumArtist) == loose(b.albumArtist) || sharesSongs(albums[a]!, albums[b]!)
+                    || fillsHoles(albums[a]!, albums[b]!) { join(a, b) }
+            } }
+        }
+        let byCatalog = Dictionary(grouping: keys.filter { info[$0]?.collectionId != nil }, by: { info[$0]!.collectionId! })
+        for (_, same) in byCatalog { for k in same.dropFirst() { join(same[0], k) } }
+
+        let named = Dictionary(grouping: keys, by: find).values.filter { $0.count > 1 }
+        let inNamed = Set(named.joined())
+        let filed: [[AlbumRecord]] = keys.filter { !inNamed.contains($0) }.compactMap { k in
+            let parts = Dictionary(grouping: albums[k]!.filter { filedAs[$0.persistentID] != nil }) { filedAs[$0.persistentID]! }
+            guard parts.count > 1 else { return nil }
+            return parts.values.map { record(k, $0.sorted { ($0.discNumber, $0.trackNumber) < ($1.discNumber, $1.trackNumber) }, info[k]) }
+                .sorted { ($0.members?.first?.disc ?? 0, $0.members?.first?.track ?? 0) < ($1.members?.first?.disc ?? 0, $1.members?.first?.track ?? 0) }
+        }
+        return (named.map { $0.map { k in record(k, albums[k]!, info[k]) } } + filed)
             .sorted { $0[0].key.album < $1[0].key.album }
+    }
+
+    /// A name for comparing: full-width folded, lowercased, letters and digits only.
+    static func loose(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.precomposedStringWithCompatibilityMapping.lowercased().unicodeScalars
+            .filter(CharacterSet.alphanumerics.contains)))
+    }
+
+    /// At least two songs (one, for a single) of the smaller album have a twin in the other.
+    static func sharesSongs(_ a: [LocalTrack], _ b: [LocalTrack]) -> Bool {
+        let (small, big) = a.count <= b.count ? (a, b) : (b, a)
+        let names = Set(big.map { loose($0.name) }.filter { !$0.isEmpty })
+        let twins = small.filter { t in
+            names.contains(loose(t.name)) || big.contains { $0.trackNumber > 0 && $0.trackNumber == t.trackNumber
+                && $0.discNumber == t.discNumber && abs($0.duration - t.duration) <= 2 }
+        }
+        return twins.count >= min(2, small.count)
+    }
+
+    /// The smaller album's songs all take numbers the bigger one is missing below its last song: one album whose
+    /// songs got different album artists (GorDoN 1–3, 5, 6 and 國蛋 4).
+    static func fillsHoles(_ a: [LocalTrack], _ b: [LocalTrack]) -> Bool {
+        let (small, big) = a.count <= b.count ? (a, b) : (b, a)
+        guard big.count >= 2 else { return false }
+        let taken = Set(big.map { [$0.discNumber, $0.trackNumber] })
+        let last = Dictionary(big.map { ($0.discNumber, $0.trackNumber) }, uniquingKeysWith: max)
+        return small.allSatisfy { t in t.trackNumber > 0 && !taken.contains([t.discNumber, t.trackNumber])
+            && t.trackNumber < last[t.discNumber, default: 0] }
+    }
+
+    static func record(_ key: AlbumKey, _ tracks: [LocalTrack], _ known: AlbumRecord?) -> AlbumRecord {
+        var r = AlbumRecord(key: key, displayArtist: key.albumArtist.isEmpty ? tracks[0].artist : key.albumArtist,
+                            status: .noChange, collectionId: known?.collectionId)
+        r.artwork = known?.artwork
+        r.memberIDs = tracks.map(\.persistentID)
+        r.members = tracks.map { Member(id: $0.persistentID, disc: $0.discNumber, track: $0.trackNumber, cloud: $0.cloud) }
+        return r
     }
 }

@@ -13,7 +13,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "3.0"
-    CURRENT_PROJECT_VERSION: "20"
+    CURRENT_PROJECT_VERSION: "21"
     SWIFT_EMIT_LOC_STRINGS: YES            # fills Localizable.xcstrings from the code at build time
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 targets:
@@ -33,6 +33,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.music
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSAppleMusicUsageDescription: ReTag reads how Music groups your songs into albums, to find albums Music shows twice.
         NSAppleEventsUsageDescription: ReTag reads your Music playlists and writes original-language song, artist and album names.
         NSHighResolutionCapable: true
         UTImportedTypeDeclarations:          # songs and albums dragged from Music

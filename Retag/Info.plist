@@ -26,6 +26,8 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>ReTag reads your Music playlists and writes original-language song, artist and album names.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>ReTag reads how Music groups your songs into albums, to find albums Music shows twice.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>UTImportedTypeDeclarations</key>
