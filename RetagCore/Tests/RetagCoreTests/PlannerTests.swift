@@ -83,6 +83,31 @@ final class PlannerTests: XCTestCase {
         XCTAssertEqual(rec.changes.first?.after[.artist], "Beyoncé")
     }
 
+    func testWebSearchFindsAlbumUnderAnotherStoresNames() async throws {
+        // a new single the search API doesn't list yet: the web search runs in Taiwan, the library shows US names
+        let song = LocalTrack(persistentID: "C", name: "K21 Cypher: Rap Is…", artist: "Soft Lipa", album: "K21 Cypher: Rap Is… - Single",
+                              albumArtist: "Soft Lipa", trackNumber: 1, discNumber: 1, duration: 372, genre: "Chinese Hip-Hop")
+        func row(_ name: String) -> CatalogTrack {
+            CatalogTrack(trackId: 1, collectionId: id, trackName: name, artistName: "Soft Lipa", collectionName: "\(name) - Single",
+                         trackNumber: 1, trackTimeMillis: 372_352, primaryGenreName: "Chinese Hip-Hop")
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-test-\(UUID())")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        struct Response: Encodable { var results: [CatalogTrack] }
+        for store in ["tw", "us"] {
+            let search = Catalog.cacheName("search", ["term": "\(song.name) \(song.artist)", "entity": "song", "country": store, "limit": "25"])
+            try JSONEncoder().encode(Response(results: [])).write(to: dir.appendingPathComponent(search))
+        }
+        try JSONEncoder().encode([id]).write(to: dir.appendingPathComponent(Catalog.cacheName("web", ["term": song.name, "country": "tw"])))
+        for (store, name) in [("tw", "K21 Cypher: 饒舌歌"), ("us", "K21 Cypher: Rap Is…")] {
+            try JSONEncoder().encode([row(name)]).write(to: dir.appendingPathComponent("album-\(store)-\(id).json"))
+        }
+        var p = Planner(catalog: Catalog(cacheDir: dir), lookupStores: ["tw", "us"], regions: [.tw], names: .taiwan)
+        let rec = try await p.resolve([(song.albumKey, song, [song])])[0]
+        XCTAssertEqual(rec.collectionId, id)
+        XCTAssertEqual(rec.changes.first?.after, [.name: "K21 Cypher: 饒舌歌", .album: "K21 Cypher: 饒舌歌 - Single"])
+    }
+
     func testJapanNamesWhenTaiwanDoesNotSellTheAlbum() async throws {
         let taiwan = try await resolve(tw: [], names: .taiwan)
         XCTAssertEqual(taiwan, [.name: "外道讃歌", .album: "生生動動"])

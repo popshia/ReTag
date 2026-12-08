@@ -134,11 +134,14 @@ public struct Planner: Sendable {
         for store in lookupStores.prefix(1) {
             let ids = await catalog.webAlbums(seed.name, store: store)
             guard !ids.isEmpty else { continue }
-            let rows = try await catalog.albumTracks(ids, store: store)
-            if let hit = ids.lazy.compactMap({ rows[$0] }).joined().first(where: { r in
-                Matcher.norm(r.trackName) == Matcher.norm(seed.name) && Matcher.norm(r.collectionName) == Matcher.norm(seed.album)
-                    && Matcher.closeDuration(seed.duration, r.trackTimeMillis)
-            }) { return (hit, store) }
+            // album IDs are the same in every store, but the library may show another store's names than the one searched
+            for names in lookupStores {
+                let rows = try await catalog.albumTracks(ids, store: names)
+                if let hit = ids.lazy.compactMap({ rows[$0] }).joined().first(where: { r in
+                    Matcher.norm(r.trackName) == Matcher.norm(seed.name) && Matcher.norm(r.collectionName) == Matcher.norm(seed.album)
+                        && Matcher.closeDuration(seed.duration, r.trackTimeMillis)
+                }) { return (hit, names) }
+            }
         }
         return nil
     }
