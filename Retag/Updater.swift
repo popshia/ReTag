@@ -85,6 +85,7 @@ final class Updater: ObservableObject {
 
     /// Downloads and mounts the dmg, stages the new app, then quits; a helper swaps it in and reopens it.
     func install(_ r: Release) async {
+        guard !Demo.on else { return }
         let app = Bundle.main.bundleURL
         guard FileManager.default.isWritableFile(atPath: app.deletingLastPathComponent().path) else {
             NSWorkspace.shared.open(r.page)  // can't replace it ourselves: let the user download it
@@ -227,12 +228,12 @@ struct UpdateSheet: View {
             HStack(spacing: 12) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ReTag \(release.version) is available").font(.title3.bold())
+                    Text("ReTag \(release.version) is available").font(.app(.title3).bold())
                     Text("You have \(Updater.current). Your settings and review list are kept.").foregroundStyle(.secondary)
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("What's new").font(.headline)
+                Text("What's new").font(.app(.headline))
                 ScrollView {
                     // every release since the installed one, so skipping versions doesn't hide their changes
                     VStack(alignment: .leading, spacing: 14) {
@@ -275,17 +276,17 @@ struct ReleaseNotes: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(release.version).font(.body.weight(.semibold).monospacedDigit())
+                Text(release.version).font(.app(.body).weight(.semibold).monospacedDigit())
                 if release.version == Updater.current { Badge(text: "Installed", color: .green) }
                 Spacer(minLength: 0)
-                if let d = release.date { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.caption).foregroundStyle(.secondary) }
+                if let d = release.date { Text(d.formatted(date: .abbreviated, time: .omitted)).font(.app(.caption)).foregroundStyle(.secondary) }
             }
             ForEach(release.changes, id: \.self) { line in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: "•").foregroundStyle(.secondary)
                     Text(line).fixedSize(horizontal: false, vertical: true)
                 }
-                .font(.callout)
+                .font(.app(.callout))
             }
         }
     }

@@ -19,7 +19,7 @@ public actor Catalog {
         comps.queryItems = params.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         let url = comps.url!
         let file = cacheDir.appendingPathComponent(Self.cacheName(endpoint, params))
-        if let data = try? Data(contentsOf: file), let r = try? JSONDecoder().decode(Response.self, from: data) {
+        if let data = Self.fresh(file), let r = try? JSONDecoder().decode(Response.self, from: data) {
             return r.results
         }
         // shortcut: fixed pacing for the free API; an Apple Music API developer token would allow far more
@@ -60,16 +60,12 @@ public actor Catalog {
         try await get("search", ["term": term, "entity": "song", "country": store, "limit": "25"])
     }
 
-    public func albumTracks(_ collectionId: Int, store: String) async throws -> [CatalogTrack] {
-        try await albumTracks([collectionId], store: store)[collectionId] ?? []
-    }
-
     /// Tracks of many albums, up to 10 per request (the lookup endpoint takes comma-separated IDs).
-    /// Each album is cached on its own, so batches and single lookups share the cache.
+    /// Each album is cached on its own, so later batches reuse it whatever albums they group.
     public func albumTracks(_ ids: [Int], store: String) async throws -> [Int: [CatalogTrack]] {
         var out: [Int: [CatalogTrack]] = [:], missing: [Int] = []
         for id in Set(ids) {
-            if let data = try? Data(contentsOf: albumFile(id, store)), let rows = try? JSONDecoder().decode([CatalogTrack].self, from: data) {
+            if let data = Self.fresh(albumFile(id, store)), let rows = try? JSONDecoder().decode([CatalogTrack].self, from: data) {
                 out[id] = rows
             } else {
                 missing.append(id)
@@ -91,6 +87,15 @@ public actor Catalog {
             }
         }
         return out
+    }
+
+    /// Answers are kept for 30 days: stores add albums and fix names, and "not sold here" isn't forever.
+    static let maxAge: TimeInterval = 30 * 24 * 3600
+
+    static func fresh(_ file: URL) -> Data? {
+        guard let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+              Date().timeIntervalSince(date) < maxAge else { return nil }
+        return try? Data(contentsOf: file)
     }
 
     nonisolated func albumFile(_ id: Int, _ store: String) -> URL { cacheDir.appendingPathComponent("album-\(store)-\(id).json") }

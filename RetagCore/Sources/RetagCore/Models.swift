@@ -95,6 +95,13 @@ public struct TrackChange: Codable, Hashable, Sendable {
     public var persistentID: String
     public var before: [Field: String]
     public var after: [Field: String]
+    /// The song's title as Music shows it now, so a change list can say which song an artist change is on.
+    /// Nil in records saved by older versions.
+    public var title: String? = nil
+
+    public init(persistentID: String, before: [Field: String], after: [Field: String], title: String? = nil) {
+        self.persistentID = persistentID; self.before = before; self.after = after; self.title = title
+    }
 }
 
 public enum AlbumStatus: String, Codable, Sendable {

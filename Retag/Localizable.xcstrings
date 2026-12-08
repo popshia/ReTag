@@ -321,6 +321,16 @@
         }
       }
     },
+    "After merging": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合併後"
+          }
+        }
+      }
+    },
     "Album": {
       "localizations": {
         "zh-Hant": {
@@ -337,6 +347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "專輯藝人"
+          }
+        }
+      }
+    },
+    "Album artist: ": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "專輯藝人："
           }
         }
       }
@@ -387,6 +407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ReTag 在 Apple Music 目錄中找不到的專輯"
+          }
+        }
+      }
+    },
+    "Albums by language": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "各語言的專輯"
           }
         }
       }
@@ -497,6 +527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "全部"
+          }
+        }
+      }
+    },
+    "All languages": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有語言"
           }
         }
       }
@@ -761,6 +801,16 @@
         }
       }
     },
+    "Check every song again": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新檢查每首歌"
+          }
+        }
+      }
+    },
     "Check every song in your library instead of only the playlists below": {
       "localizations": {
         "zh-Hant": {
@@ -877,16 +927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在檢查 %@"
-          }
-        }
-      }
-    },
-    "Checking what Music kept": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在確認「音樂」保留的內容"
           }
         }
       }
@@ -1081,6 +1121,26 @@
         }
       }
     },
+    "Default": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "預設"
+          }
+        }
+      }
+    },
+    "Delete %lld of the doubled songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刪除 %lld 首重複的歌曲"
+          }
+        }
+      }
+    },
     "Delete Copies…": {
       "localizations": {
         "zh-Hant": {
@@ -1181,16 +1241,6 @@
         }
       }
     },
-    "English albums getting their original names back": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取回原名的英文專輯"
-          }
-        }
-      }
-    },
     "English songs": {
       "localizations": {
         "zh-Hant": {
@@ -1221,22 +1271,22 @@
         }
       }
     },
+    "Every doubled song would then be listed twice in one album": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重複的歌曲會在同一張專輯中出現兩次"
+          }
+        }
+      }
+    },
     "Every song kept its new names": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "每首歌曲都已改用新名稱"
-          }
-        }
-      }
-    },
-    "Every song would then be listed twice in one album": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這樣每首歌會在同一張專輯中出現兩次"
           }
         }
       }
@@ -1331,6 +1381,16 @@
         }
       }
     },
+    "Give every song the picked name. A backup is saved in History first.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓每首歌都使用選定的名稱。會先在「歷史記錄」中儲存備份。"
+          }
+        }
+      }
+    },
     "Giving the albums one name": {
       "localizations": {
         "zh-Hant": {
@@ -1401,16 +1461,6 @@
         }
       }
     },
-    "Hide track changes": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隱藏歌曲變更"
-          }
-        }
-      }
-    },
     "History": {
       "localizations": {
         "zh-Hant": {
@@ -1421,12 +1471,12 @@
         }
       }
     },
-    "Ignore cache": {
+    "In the library twice": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "忽略快取"
+            "value": "資料庫中有兩份"
           }
         }
       }
@@ -1487,16 +1537,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "日文"
-          }
-        }
-      }
-    },
-    "Japanese albums getting their original names back": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取回原名的日文專輯"
           }
         }
       }
@@ -1611,6 +1651,16 @@
         }
       }
     },
+    "Larger": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大"
+          }
+        }
+      }
+    },
     "Last run %@ · %@": {
       "localizations": {
         "en": {
@@ -1663,6 +1713,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "把每次寫入列成一筆，或把每張專輯分開列出以便逐張還原"
+          }
+        }
+      }
+    },
+    "Merge": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合併"
           }
         }
       }
@@ -1763,6 +1823,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "「音樂」回覆：%@"
+          }
+        }
+      }
+    },
+    "Music shows these as separate albums because their names differ. Pick the name to keep; the differences are marked.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱不同，所以「音樂」把它們顯示成不同的專輯。選一個要保留的名稱，不同的地方已標出來。"
           }
         }
       }
@@ -2057,6 +2127,26 @@
         }
       }
     },
+    "Only the Apple Music copy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有 Apple Music 版本"
+          }
+        }
+      }
+    },
+    "Only your own file": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有你自己的檔案"
+          }
+        }
+      }
+    },
     "Open ReTag": {
       "localizations": {
         "zh-Hant": {
@@ -2297,6 +2387,16 @@
         }
       }
     },
+    "ReTag couldn't find these songs in Music. Run a check, then try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 在「音樂」中找不到這些歌曲。請先執行檢查，再試一次。"
+          }
+        }
+      }
+    },
     "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.": {
       "localizations": {
         "zh-Hant": {
@@ -2373,16 +2473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在讀取「音樂」資料庫⋯"
-          }
-        }
-      }
-    },
-    "Reading the songs back to see that the new names stuck": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在讀回歌曲，確認新名稱已生效"
           }
         }
       }
@@ -2737,6 +2827,16 @@
         }
       }
     },
+    "Show albums in one language only": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只顯示某一種語言的專輯"
+          }
+        }
+      }
+    },
     "Show all %lld tracks": {
       "localizations": {
         "zh-Hant": {
@@ -2757,22 +2857,22 @@
         }
       }
     },
-    "Show changes to ^[%lld track](inflect: true)": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顯示 %lld 首歌的變更"
-          }
-        }
-      }
-    },
     "Show fewer": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "顯示較少"
+          }
+        }
+      }
+    },
+    "Show these albums in Albums": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「專輯」中顯示這些專輯"
           }
         }
       }
@@ -2797,7 +2897,17 @@
         }
       }
     },
-    "Some copies could not be matched, so album name and album artist stay as they are": {
+    "Small": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "小"
+          }
+        }
+      }
+    },
+    "Some copies couldn't be matched, so album name and album artist stay as they are": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -2989,16 +3099,6 @@
         }
       }
     },
-    "Taiwanese albums getting their original names back": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取回原名的中文專輯"
-          }
-        }
-      }
-    },
     "Taiwanese songs": {
       "localizations": {
         "zh-Hant": {
@@ -3025,6 +3125,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ReTag 重新開啟後生效。"
+          }
+        }
+      }
+    },
+    "Text size": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字大小"
           }
         }
       }
@@ -3115,6 +3225,26 @@
         }
       }
     },
+    "The size of text in ReTag's windows.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ReTag 視窗中的文字大小。"
+          }
+        }
+      }
+    },
+    "The write stopped: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "寫入中斷：%@"
+          }
+        }
+      }
+    },
     "Theme": {
       "localizations": {
         "zh-Hant": {
@@ -3131,6 +3261,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "它們仍在待確認中，標示為未寫入並附上原因。備份在紀錄中。"
+          }
+        }
+      }
+    },
+    "This is the demo copy: it doesn't read or change Music.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這是展示版本：不會讀取或更改「音樂」。"
           }
         }
       }
@@ -3205,6 +3345,16 @@
         }
       }
     },
+    "Untitled song": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名歌曲"
+          }
+        }
+      }
+    },
     "Update": {
       "localizations": {
         "zh-Hant": {
@@ -3231,16 +3381,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "你上傳、配對或匯入的檔案。關閉時只檢查 Apple Music 和 iTunes Store 的歌曲。需要開啟 iCloud 音樂資料庫（同步資料庫）才能分辨。拖到 ReTag 的歌曲仍會檢查。"
-          }
-        }
-      }
-    },
-    "Use this name for all": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部使用此名稱"
           }
         }
       }
@@ -3301,7 +3441,7 @@
         }
       }
     },
-    "Weak evidence for the language; look before writing": {
+    "Weak evidence for the language: look before writing": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
@@ -3655,6 +3795,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 首歌曲沒有保留新名稱"
+          }
+        }
+      }
+    },
+    "^[%lld song](inflect: true) didn't take the new name. Your backup is in History.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 首歌曲沒有套用新名稱。備份在「紀錄」中。"
+          }
+        }
+      }
+    },
+    "^[%lld song](inflect: true) twice": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 首歌重複"
           }
         }
       }

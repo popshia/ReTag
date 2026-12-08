@@ -112,9 +112,13 @@ enum MusicBridge {
         if (!hits.length) hits = elsewhere(pid);
         if (!hits.length) { res[pid] = "not found"; continue; }
         try {
-          for (const tr of hits) for (const f in plan.writes[pid]) tr[f] = plan.writes[pid][f];
-          res[pid] = foundIn[pid] ? "ok@" + foundIn[pid] : "ok";
+          const w = plan.writes[pid];
+          for (const tr of hits) for (const f in w) tr[f] = w[f];
+          // read back here, song by song, instead of reading the whole library again afterwards
+          const stuck = hits.every(tr => Object.keys(w).every(f => tr[f]() === w[f]));
+          res[pid] = !stuck ? "unchanged" : foundIn[pid] ? "ok@" + foundIn[pid] : "ok";
         } catch (e) { res[pid] = "error: " + e.message; }
+        if (n % 20 === 0) delay(0.05);  // a breath every 20 songs, so Music can answer clicks and sync between writes
       }
       return JSON.stringify(res);
     }
@@ -191,7 +195,9 @@ enum MusicBridge {
     """
 
     static func osa(_ script: String, _ args: [String]) async throws -> Data {
-        try await withCheckedThrowingContinuation { cont in
+        // every read and write of Music comes through here
+        if Demo.on { throw BridgeError.script(String(localized: "This is the demo copy: it doesn't read or change Music.")) }
+        return try await withCheckedThrowingContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -255,7 +261,9 @@ enum MusicBridge {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// persistentID -> "ok" ("ok@<playlist>" when it was found outside the library and these playlists) or an error. Every copy with that ID in the library or the playlists is written.
+    /// persistentID -> "ok" ("ok@<playlist>" when it was found outside the library and these playlists), "unchanged"
+    /// when Music still shows the old names, "not found" or an error. Every copy with that ID in the library or the
+    /// playlists is written and read back.
     static func write(_ writes: [String: [Field: String]], playlists: [String],
                       progress: (@Sendable (Int, String) async -> Void)? = nil) async throws -> [String: String] {
         struct Plan: Encodable { var playlists: [String]; var writes: [String: [String: String]] }

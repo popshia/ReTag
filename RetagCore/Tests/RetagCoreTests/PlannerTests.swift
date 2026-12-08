@@ -59,6 +59,30 @@ final class PlannerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: p.catalog.albumFile(id, "tw").path))
     }
 
+    func testEnglishAlbumGetsUSNames() async throws {
+        // a Western album that a Chinese-language library shows with the Taiwan store's names
+        let song = LocalTrack(persistentID: "B", name: "Halo", artist: "碧昂絲", album: "雙面碧昂絲", albumArtist: "碧昂絲",
+                              trackNumber: 5, discNumber: 1, duration: 270, genre: "流行")
+        func row(_ artist: String, _ album: String) -> CatalogTrack {
+            CatalogTrack(trackId: 1, collectionId: id, trackName: "Halo", artistName: artist, collectionName: album,
+                         trackNumber: 5, trackTimeMillis: 270_000, primaryGenreName: "Pop")
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-test-\(UUID())")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        struct Response: Encodable { var results: [CatalogTrack] }
+        let search = Catalog.cacheName("search", ["term": "Halo 碧昂絲", "entity": "song", "country": "tw", "limit": "25"])
+        try JSONEncoder().encode(Response(results: [row("碧昂絲", "雙面碧昂絲")])).write(to: dir.appendingPathComponent(search))
+        for (store, rows) in [("tw", [row("碧昂絲", "雙面碧昂絲")]), ("jp", [row("Beyoncé", "I AM...SASHA FIERCE")]),
+                              ("us", [row("Beyoncé", "I AM...SASHA FIERCE")])] {
+            try JSONEncoder().encode(rows).write(to: dir.appendingPathComponent("album-\(store)-\(id).json"))
+        }
+        var p = Planner(catalog: Catalog(cacheDir: dir), lookupStores: ["tw"], regions: [.jp, .tw, .en], names: .own)
+        let rec = try await p.resolve([(song.albumKey, song, [song])])[0]
+        XCTAssertEqual(rec.region, .en)
+        XCTAssertEqual(rec.changes.first?.after[.album], "I AM...SASHA FIERCE")
+        XCTAssertEqual(rec.changes.first?.after[.artist], "Beyoncé")
+    }
+
     func testJapanNamesWhenTaiwanDoesNotSellTheAlbum() async throws {
         let taiwan = try await resolve(tw: [], names: .taiwan)
         XCTAssertEqual(taiwan, [.name: "外道讃歌", .album: "生生動動"])

@@ -10,6 +10,11 @@ enum Theme {
     static let en = Color(white: 0.42)
     static var backdrop: Color { AppTheme.current.backdrop }
     static let vinyl = Color(white: 0.07)
+    /// Red for text: system red reads about 3:1 on the dark background, this lighter red about 4.5:1.
+    static let alert = Color(red: 1, green: 0.55, blue: 0.5)
+    /// Highlighter yellow for what differs between names: one color in every theme, apart from the accent
+    /// (which marks the selected name), with dark text at about 13:1.
+    static let mark = Color(red: 1, green: 0.84, blue: 0.35)
 }
 
 /// A color theme, checked with scripts/palette.py: white text on the accent and on both badges has a contrast of
@@ -43,7 +48,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .forest: Color(red: 0.16, green: 0.52, blue: 0.30)    // green
         case .sakura: Color(red: 0.84, green: 0.29, blue: 0.52)    // cherry-blossom pink
         case .cobalt: Color(red: 0.18, green: 0.40, blue: 0.86)    // blue
-        case .graphite: Color(red: 0.38, green: 0.40, blue: 0.45)  // grey
+        case .graphite: Color(red: 0.48, green: 0.50, blue: 0.56)  // grey, light enough that on and off toggles differ
         }
     }
     var jp: Color {
@@ -85,6 +90,54 @@ enum AppTheme: String, CaseIterable, Identifiable {
     }
 }
 
+/// Text size, from Settings → General. macOS ignores dynamicTypeSize, so the app's fonts scale themselves:
+/// use `.app(.caption)` and `.app(size:)` in place of `.caption` and `.system(size:)` for interface text, and
+/// `TextSize.of(_:)` for a length that holds text (a label column, a text column's width).
+enum TextSize: String, CaseIterable, Identifiable {
+    case small, standard, larger
+    static let key = "textSize"
+    static var current: TextSize { TextSize(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .standard }
+    var id: String { rawValue }
+    var name: LocalizedStringKey {
+        switch self {
+        case .small: "Small"
+        case .standard: "Default"
+        case .larger: "Larger"
+        }
+    }
+    var scale: CGFloat {
+        switch self {
+        case .small: 1  // the system's own sizes
+        case .standard: 1.15
+        case .larger: 1.3
+        }
+    }
+    /// A length at the chosen text size.
+    static func of(_ length: CGFloat) -> CGFloat { length * current.scale }
+}
+
+extension Font {
+    /// A text style at the chosen text size. Small is macOS's own point size for the style.
+    static func app(_ style: Font.TextStyle) -> Font {
+        let (size, weight): (CGFloat, Font.Weight) = switch style {
+        case .largeTitle: (26, .regular)
+        case .title: (22, .regular)
+        case .title2: (17, .regular)
+        case .title3: (15, .regular)
+        case .headline: (13, .bold)
+        case .subheadline: (11, .regular)
+        case .callout: (12, .regular)
+        case .footnote, .caption, .caption2: (10, .regular)
+        default: (13, .regular)  // body
+        }
+        return .system(size: size * TextSize.current.scale, weight: weight)
+    }
+
+    static func app(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
+        .system(size: size * TextSize.current.scale, weight: weight, design: design)
+    }
+}
+
 /// A small picture of a theme for Settings: the window background, a record with the accent label,
 /// the JP and TW badges and a Write button.
 struct ThemePreview: View {
@@ -119,7 +172,7 @@ struct ThemePreview: View {
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? theme.accent : Color.white.opacity(0.12), lineWidth: selected ? 2 : 1))
             HStack(spacing: 4) {
                 if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(theme.accent) }
-                Text(theme.name).font(.callout)
+                Text(theme.name).font(.app(.callout))
             }
         }
         .contentShape(Rectangle())
@@ -397,7 +450,8 @@ struct Tonearm: View {
     }
 }
 
-/// The current artwork, blurred into the window background, like light off a record sleeve.
+/// The current artwork, blurred into the window background, like light off a record sleeve. Without artwork
+/// (every page but the Deck) it's the theme's own color, so text keeps one steady contrast whatever the cover.
 struct AmbientBackground: View {
     var artwork: URL?
     var body: some View {

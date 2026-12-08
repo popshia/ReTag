@@ -12,7 +12,7 @@ THEMES = {  # accent, jp, tw
     "forest":   ((0.16, 0.52, 0.3), (0.78, 0.22, 0.6), (0.12, 0.45, 0.85)),
     "sakura":   ((0.84, 0.29, 0.52), (0.85, 0.3, 0.18), (0.12, 0.5, 0.78)),
     "cobalt":   ((0.18, 0.4, 0.86), (0.8, 0.33, 0.05), (0.02, 0.52, 0.56)),
-    "graphite": ((0.38, 0.4, 0.45), (0.85, 0.3, 0.2), (0.15, 0.47, 0.86)),
+    "graphite": ((0.48, 0.5, 0.56), (0.85, 0.3, 0.2), (0.15, 0.47, 0.86)),
 }
 MIN_TEXT = 3.5  # white bold text on a filled button or badge
 MIN_DE = 20     # CIE76 distance between colors shown together

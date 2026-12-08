@@ -111,7 +111,7 @@ public struct Planner: Sendable {
             let byID = Dictionary(g.members.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             recs[i].changes = writes.keys.sorted().compactMap { pid in
                 guard let t = byID[pid], let after = writes[pid] else { return nil }
-                return TrackChange(persistentID: pid, before: after.keys.reduce(into: [:]) { $0[$1] = t.value($1) }, after: after)
+                return TrackChange(persistentID: pid, before: after.keys.reduce(into: [:]) { $0[$1] = t.value($1) }, after: after, title: t.name)
             }
             recs[i].status = matched.count < g.members.count ? .partial : (recs[i].changes.isEmpty ? .noChange : .change)
         }

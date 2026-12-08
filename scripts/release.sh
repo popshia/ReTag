@@ -25,9 +25,10 @@ ln -s /Applications "$STAGE/Applications"  # drag-to-install target
 hdiutil create -volname "ReTag $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 hdiutil verify "$DMG" >/dev/null
 
-git tag -a "$TAG" -m "ReTag $VERSION"
-git push -q origin "$TAG"
-gh release create "$TAG" "$DMG" --title "ReTag $VERSION" --notes-file "$NOTES"
+# the release creates the tag on GitHub, so a release that fails halfway can simply be run again
+git push -q origin HEAD
+gh release create "$TAG" "$DMG" --target "$(git rev-parse HEAD)" --title "ReTag $VERSION" --notes-file "$NOTES"
+git fetch -q origin tag "$TAG"
 echo "Released $TAG with $DMG"
 
 # Point the Homebrew cask (brew install --cask popshia/tap/retag) at the new dmg.

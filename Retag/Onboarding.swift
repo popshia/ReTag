@@ -211,7 +211,7 @@ struct OnboardingView: View {
                 content
                     .scrollContentBackground(.hidden)
                     .naturalHeight { formHeights[step] = $0 }
-                    .frame(maxWidth: 620)
+                    .frame(maxWidth: TextSize.of(620))
                     .frame(height: natural > 0 ? min(natural, room) : room)
                     .id(step)  // each step starts scrolled to the top
                 footer.padding(.horizontal, 32).padding(.vertical, 16)
@@ -239,9 +239,9 @@ struct OnboardingView: View {
             .animation(.snappy, value: step)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Step \(step.rawValue + 1) of \(SetupStep.allCases.count)")
-            Text(step.title).font(.title.bold()).multilineTextAlignment(.center)
-            Text(step.subtitle).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .frame(maxWidth: 520).fixedSize(horizontal: false, vertical: true)
+            Text(step.title).font(.app(.title).bold()).multilineTextAlignment(.center)
+            Text(step.subtitle).font(.app(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .frame(maxWidth: TextSize.of(520)).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -284,7 +284,7 @@ struct OnboardingView: View {
                 Button("Continue") { go(1) }.glassButton(prominent: true).controlSize(.large).keyboardShortcut(.defaultAction)
             }
         }
-        .frame(maxWidth: 620)
+        .frame(maxWidth: TextSize.of(620))
     }
 
     func go(_ delta: Int) {
@@ -309,7 +309,7 @@ private struct WelcomeStep: View {
                 HStack(spacing: 16) {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Setup takes about a minute.").font(.headline)
+                        Text("Setup takes about a minute.").font(.app(.headline))
                         Text("ReTag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -337,10 +337,10 @@ private struct AccessStep: View {
         Form {
             Section {
                 HStack(spacing: 12) {
-                    statusIcon.font(.title2).frame(width: 28)
+                    statusIcon.font(.app(.title2)).frame(width: 28)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(statusTitle).font(.headline)
-                        Text(statusDetail).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text(statusTitle).font(.app(.headline))
+                        Text(statusDetail).font(.app(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
                     action
@@ -423,7 +423,7 @@ private struct NamesStep: View {
             }
             Section {
                 Text("For example, the artist Kenshi Yonezu & Masaki Suda becomes 米津玄師 & 菅田將暉 with the Taiwan store, and 米津玄師 & 菅田 将暉 with the Japan store.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.app(.callout)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)

@@ -5,6 +5,7 @@ struct SettingsView: View {
     static let tabKey = "settingsTab"
     @AppStorage(tabKey) private var tab = "general"
     @AppStorage(AppTheme.key) private var theme = AppTheme.classic
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
 
     var body: some View {
         TabView(selection: $tab) {
@@ -14,8 +15,9 @@ struct SettingsView: View {
             AdvancedSettings().tabItem { Label("Advanced", systemImage: "gearshape.2") }.tag("advanced")
             AboutSettings().tabItem { Label("About", systemImage: "info.circle") }.tag("about")
         }
-        .frame(width: 560, height: 460)
-        .id(theme)
+        .frame(width: 560 * textSize.scale, height: 460 * textSize.scale)
+        .id("\(theme)-\(textSize)")
+        .font(.app(.body))
         .tint(Theme.accent)
     }
 }
@@ -29,7 +31,7 @@ struct ActionRow<Action: View>: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.app(.subheadline)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             action
@@ -100,7 +102,7 @@ struct SourcesPanel: View {
                 Image(systemName: p.kind == "folderPlaylist" ? "folder" : "music.note.list").foregroundStyle(.secondary)
                 Text(p.name.trimmingCharacters(in: .whitespaces))
                 if p.kind == "folderPlaylist", case let on = includedInside(p, selected, folderOn: byFolder != nil), on > 0 {
-                    Text("\(on) on").font(.caption).foregroundStyle(.tint)  // visible while the folder is collapsed
+                    Text("\(on) on").font(.app(.caption)).foregroundStyle(.tint)  // visible while the folder is collapsed
                 }
                 Spacer()
                 Text("\(p.count)").foregroundStyle(.secondary).monospacedDigit()
@@ -136,7 +138,7 @@ struct SourcesPanel: View {
                     .help("Check every song in your library instead of only the playlists below")
                 if let loadError {
                     HStack {
-                        Text("Couldn't read playlists from Music: \(loadError)").foregroundStyle(.red)
+                        Text("Couldn't read playlists from Music: \(loadError)").foregroundStyle(Theme.alert)
                         Spacer()
                         Button("Try Again") { Task { await load() } }
                     }
@@ -197,6 +199,7 @@ struct GeneralSettings: View {
     @AppStorage(Pref.hideDock) private var hideDock = false
     @AppStorage(Pref.keepAwake) private var keepAwake = true
     @AppStorage(AppTheme.key) private var theme = AppTheme.classic
+    @AppStorage(TextSize.key) private var textSize = TextSize.standard
     @State private var language = AppLanguage.chosen
 
     var body: some View {
@@ -214,6 +217,14 @@ struct GeneralSettings: View {
             } footer: {
                 Text("Colors for buttons, the record label and the language badges. Status colors stay the same: orange for Pending review, green for written.")
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Picker("Text size", selection: $textSize) {
+                    ForEach(TextSize.allCases) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            } footer: {
+                Text("The size of text in ReTag's windows.").foregroundStyle(.secondary)
             }
             Section {
                 Picker("Interface language", selection: $language) {
@@ -324,15 +335,15 @@ struct AboutSettings: View {
             HStack(alignment: .center, spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("ReTag").font(.title2.bold())
+                    Text("ReTag").font(.app(.title2).bold())
                     Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
                     if let installing = updater.installing {
-                        Text(installing).font(.callout).foregroundStyle(.secondary)
+                        Text(installing).font(.app(.callout)).foregroundStyle(.secondary)
                     } else if updater.update != nil && engine.busy {
                         Text(engine.running ? "Stop the current run to update." : "Wait for the write to Music to finish to update.")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.app(.callout)).foregroundStyle(.secondary)
                     } else if let status = updater.status {
-                        Text(status).font(.callout).foregroundStyle(.secondary)
+                        Text(status).font(.app(.callout)).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 12)
@@ -356,7 +367,7 @@ struct AboutSettings: View {
                 .padding(.leading, 64 + 14)  // under the name, not the icon
                 .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
-                Text("What's new").font(.headline)
+                Text("What's new").font(.app(.headline))
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         if updater.releases.isEmpty {
@@ -438,7 +449,7 @@ struct AdvancedSettings: View {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(r.key.album).lineLimit(1)
                                 Text("\(r.displayArtist) · ^[\(r.changes.count) track](inflect: true)")
-                                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                    .font(.app(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer(minLength: 8)
                             Button("Forget") { engine.forgetKept([r]) }.disabled(engine.busy)
