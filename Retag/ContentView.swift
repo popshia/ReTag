@@ -31,11 +31,9 @@ enum AlbumFilter {
 /// Review's language filter: an AlbumOrigin raw value, or "" for every language. The Deck's language bar sets it.
 let albumsLanguageKey = "albumsLanguage"
 
-/// Which store an album's names come from, so groups of albums can be hidden from the lists and counts
-/// (Settings → Advanced). Hidden albums are still checked and written.
-enum AlbumOrigin: String, CaseIterable, Identifiable {
+/// Which store an album's names come from: Review's language picker and the Deck's language bar.
+enum AlbumOrigin: String {
     case jp, tw, en, other, notFound
-    var id: Self { self }
 
     var label: String {
         switch self {
@@ -47,8 +45,6 @@ enum AlbumOrigin: String, CaseIterable, Identifiable {
         }
     }
 
-    static func set(_ raw: String) -> Set<AlbumOrigin> { Set(raw.split(separator: ",").compactMap { AlbumOrigin(rawValue: String($0)) }) }
-    static func raw(_ set: Set<AlbumOrigin>) -> String { allCases.filter(set.contains).map(\.rawValue).joined(separator: ",") }
 }
 
 extension Region {
@@ -74,18 +70,6 @@ extension AlbumRecord {
     }
 }
 
-extension Engine {
-    /// The albums and review waiting list without the origins hidden in Settings.
-    func albums(hiding raw: String) -> [AlbumRecord] {
-        let hidden = AlbumOrigin.set(raw)
-        return hidden.isEmpty ? albums : albums.filter { !hidden.contains($0.origin) }
-    }
-    func reviewCount(hiding raw: String) -> Int {
-        let hidden = AlbumOrigin.set(raw)
-        return review.filter { !hidden.contains($0.origin) }.count
-    }
-}
-
 struct ContentView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var updater: Updater
@@ -96,7 +80,6 @@ struct ContentView: View {
     @AppStorage(Pref.checkUpdates) private var checkUpdates = true
     @State private var dropping = false
     @State private var backdrop: URL?  // the cover the background is tinted from
-    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
     var pane: Binding<Pane?> { Binding(get: { lastPane }, set: { if let p = $0 { lastPane = p } }) }
 
     var body: some View {
@@ -131,7 +114,7 @@ struct ContentView: View {
             List(selection: pane) {
                 SidebarRow(title: "Deck", icon: "opticaldisc").tag(Pane.overview)
                 Section {
-                    SidebarRow(title: "Review", icon: "square.stack", count: engine.reviewCount(hiding: hiddenOrigins)).tag(Pane.albums)
+                    SidebarRow(title: "Review", icon: "square.stack", count: engine.review.count).tag(Pane.albums)
                     SidebarRow(title: "Duplicate artists", icon: "person.2", count: engine.openArtistGroups.count).tag(Pane.artists)
                     SidebarRow(title: "Split albums", icon: "square.split.2x1", count: engine.splits.count).tag(Pane.splits)
                     SidebarRow(title: "History", icon: "clock.arrow.circlepath").tag(Pane.history)
@@ -298,7 +281,6 @@ struct OverviewView: View {
     @Environment(\.openSettings) private var openSettings
     @State private var showSources = false
     @AppStorage(albumsLanguageKey) private var albumsLanguage = ""
-    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
     @AppStorage(Pref.en) private var en = true
@@ -528,7 +510,7 @@ struct OverviewView: View {
     /// A chip with a count of albums: Pending review opens Review, Auto written opens History, where auto writes are marked.
     func chip(_ filter: AlbumFilter, _ label: LocalizedStringKey, tint: Color = .primary) -> some View {
         let inReview = Set(engine.review.map(\.key))
-        return StatChip(value: engine.albums(hiding: hiddenOrigins).filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
+        return StatChip(value: engine.albums.filter { filter.matches($0, inReview: inReview) }.count, label: label, tint: tint) {
             if filter == .review { albumsLanguage = "" }  // so the list shows what the chip counted
             pane = filter == .review ? .albums : .history
         }
@@ -541,7 +523,7 @@ struct OverviewView: View {
                 chip(.review, "Pending review", tint: .orange)
                 chip(.written, "Auto written", tint: .green)
             }
-            LanguageBar(albums: engine.albums(hiding: hiddenOrigins),
+            LanguageBar(albums: engine.albums,
                         languages: [jp ? .jp : nil, tw ? .tw : nil, en ? .en : nil].compactMap { $0 }) { origin in
                 albumsLanguage = origin.rawValue
                 pane = .albums
@@ -667,7 +649,6 @@ struct AlbumListView: View {
     @State private var selection = Set<AlbumKey>()
     @State private var query = ""
     @State private var confirm = false
-    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
     @AppStorage(albumsLanguageKey) private var language = ""
     @State private var focused: AlbumKey?  // the row the arrow keys are on
     @State private var anchor: AlbumKey?   // where a Shift-click range starts
@@ -675,11 +656,7 @@ struct AlbumListView: View {
     @FocusState private var listFocused: Bool
 
     /// Only albums waiting in Pending review: written ones are in History.
-    var records: [AlbumRecord] {
-        let hidden = AlbumOrigin.set(hiddenOrigins)
-        return engine.review.filter { !hidden.contains($0.origin) }
-    }
-    var hiddenCount: Int { engine.review.count - records.count }
+    var records: [AlbumRecord] { engine.review }
     var inReview: Set<AlbumKey> { Set(engine.review.map(\.key)) }
 
     var shown: [AlbumRecord] {
@@ -796,7 +773,6 @@ struct AlbumListView: View {
             Text("A backup is saved first. You can restore it from History.")
         }
         .onChange(of: query) { pruneSelection() }
-        .onChange(of: hiddenOrigins) { pruneSelection() }
         .onChange(of: language) { pruneSelection() }
     }
 
@@ -872,7 +848,6 @@ struct AlbumListView: View {
             ViewThatFits(in: .horizontal) {  // the count gives way first in narrow windows
                 Text(selection.isEmpty ? "^[\(v.all.count) album](inflect: true)" : "\(v.writable.count) of \(v.all.count) selected")
                     .font(.app(.callout)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
-                    .help(hiddenCount > 0 ? String(localized: "\(hiddenCount) more hidden in Settings → Advanced") : "")
                 Color.clear.frame(width: 0, height: 0)
             }
             Button(v.allSelected ? "Select none" : "Select all") {

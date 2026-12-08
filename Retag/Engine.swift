@@ -23,7 +23,6 @@ enum Pref {
     static let onboardingStep = "onboardingStep"   // where setup resumes, e.g. after a relaunch for the interface language
     static let checkUpdates = "checkUpdates"
     static let notify = "notifyBackground"
-    static let hiddenOrigins = "hiddenOrigins"     // AlbumOrigin raw values, comma-separated: left out of lists and counts
     static let fixOwn = "fixOwnFiles"              // also fix songs you added yourself (uploaded, matched, imported); off by default
     static let recheck = "recheckAll"              // languages or name source changed: the next Run checks every song again
     static let checkedRules = "checkedRules"       // the rules songs were last checked under, to notice changes made while closed
@@ -1092,7 +1091,7 @@ final class Engine: ObservableObject {
         out.append("Music " + ((try? await MusicBridge.musicVersion()) ?? "unknown"))
         out += ["", "== settings =="]
         for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.en, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.fixOwn,
-                  Pref.watchLibrary, Pref.scheduleOn, Pref.scheduleHours, Pref.backgroundAutoWrite, Pref.hiddenOrigins,
+                  Pref.watchLibrary, Pref.scheduleOn, Pref.scheduleHours, Pref.backgroundAutoWrite,
                   Pref.sourceStore, Pref.recheck] {
             out.append("\(k) = \(defaults.object(forKey: k).map { "\($0)" } ?? "unset")")
         }

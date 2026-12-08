@@ -46,6 +46,8 @@ struct SourcesPanel: View {
     @EnvironmentObject var engine: Engine
     var languages = true       // setup asks about languages on its own page
     var pruneMissing = false   // setup drops sources this library doesn't have (the defaults are examples)
+    var showNames = false      // Settings → Sources also picks the store names come from
+    @AppStorage(Pref.names) private var names = NameSource.taiwan
     @AppStorage(Pref.sources) private var sourcesJSON = "[]"
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
@@ -125,6 +127,15 @@ struct SourcesPanel: View {
 
     var body: some View {
         Form {
+            if showNames {
+                Section {
+                    NamesPicker()
+                } header: {
+                    Text("Names")
+                } footer: {
+                    Text(names.detail).foregroundStyle(.secondary)
+                }
+            }
             if languages {
                 Section("Songs to fix") {
                     Toggle("Japanese songs", isOn: $jp)
@@ -293,37 +304,7 @@ struct AutomationSettings: View {
 }
 
 struct AlbumSettings: View {
-    @AppStorage(Pref.names) private var names = NameSource.taiwan
-    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
-
-    var body: some View {
-        Form {
-            Section {
-                NamesPicker()
-            } header: {
-                Text("Names")
-            } footer: {
-                Text(names.detail).foregroundStyle(.secondary)
-            }
-            Section {
-                ForEach(AlbumOrigin.allCases) { origin in
-                    Toggle(origin.label, isOn: Binding(
-                        get: { !AlbumOrigin.set(hiddenOrigins).contains(origin) },
-                        set: { show in
-                            var hidden = AlbumOrigin.set(hiddenOrigins)
-                            if show { hidden.remove(origin) } else { hidden.insert(origin) }
-                            hiddenOrigins = AlbumOrigin.raw(hidden)
-                        }))
-                }
-            } header: {
-                Text("Albums to show")
-            } footer: {
-                Text("Turned-off albums are still checked, and Auto write still writes them. They're left out of Review, the Deck's counts and the Pending review badges.")
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-    }
+    var body: some View { SourcesPanel(showNames: true) }
 }
 
 /// What ReTag remembers you chose: albums whose names you kept (Keep current names, or restored from History)

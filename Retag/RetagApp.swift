@@ -30,7 +30,6 @@ struct MenuContent: View {
     @EnvironmentObject var engine: Engine
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
-    @AppStorage(Pref.hiddenOrigins) private var hiddenOrigins = ""
 
     var body: some View {
         if let p = engine.progress, !engine.running {
@@ -42,7 +41,7 @@ struct MenuContent: View {
         } else {
             ForEach(Array(engine.lastSummaryLines.enumerated()), id: \.offset) { Text($0.element) }  // one count a line keeps the menu narrow
         }
-        if case let n = engine.reviewCount(hiding: hiddenOrigins), n > 0 { Text(plain(AttributedString(localized: "^[\(n) album](inflect: true) to review"))) }
+        if case let n = engine.review.count, n > 0 { Text(plain(AttributedString(localized: "^[\(n) album](inflect: true) to review"))) }
         Divider()
         if engine.running {
             Button("Stop") { engine.stop() }

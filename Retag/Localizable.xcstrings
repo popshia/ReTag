@@ -131,16 +131,6 @@
         }
       }
     },
-    "%lld more hidden in Settings → Advanced": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "另有 %lld 張在「設定」→「進階」中隱藏"
-          }
-        }
-      }
-    },
     "%lld of %lld albums. %@": {
       "localizations": {
         "en": {
@@ -477,16 +467,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "維持原名的專輯：名稱已正確、是 ReTag 不認得的語言、名稱來源的商店沒有販售，或該語言已在「來源」中關閉"
-          }
-        }
-      }
-    },
-    "Albums to show": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要顯示的專輯"
           }
         }
       }
@@ -3901,16 +3881,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "請至少開啟一項，否則 ReTag 沒有事可做。"
-          }
-        }
-      }
-    },
-    "Turned-off albums are still checked, and Auto write still writes them. They're left out of Review, the Deck's counts and the Pending review badges.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "關閉的專輯仍會被檢查，「自動寫入」也仍會寫入它們，只是不會出現在「確認」、唱盤的數字和「待確認」標記中。"
           }
         }
       }
