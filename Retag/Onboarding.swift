@@ -135,8 +135,8 @@ extension NameSource {
     }
     var detail: String {
         switch self {
-        case .taiwan: String(localized: "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names.")
-        case .own: String(localized: "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's.")
+        case .taiwan: String(localized: "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names. English songs get the US store's names.")
+        case .own: String(localized: "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's, English songs the US store's.")
         }
     }
 }
@@ -172,9 +172,9 @@ enum SetupStep: Int, CaseIterable {
 
     var subtitle: LocalizedStringKey {
         switch self {
-        case .welcome: "ReTag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first."
+        case .welcome: "ReTag gives songs from any region in Apple Music their titles, artists and albums back in their own language. A few choices first."
         case .access: "ReTag reads your playlists and writes names through the Music app. macOS asks you once."
-        case .sources: "Pick the playlists and folders with your Japanese and Taiwanese songs, or check the whole library."
+        case .sources: "Pick the playlists and folders with the songs to fix, or check the whole library."
         case .names: "Choose which songs to fix and which Apple Music store their original names come from."
         case .automation: "Choose how changes are written and whether ReTag checks new songs by itself."
         case .done: "You can change any of this later on the Deck and in Settings."
@@ -399,6 +399,7 @@ private struct AccessStep: View {
 private struct NamesStep: View {
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
+    @AppStorage(Pref.en) private var en = true
     @AppStorage(Pref.fixOwn) private var fixOwn = false
     @AppStorage(Pref.names) private var names = NameSource.taiwan
 
@@ -407,12 +408,13 @@ private struct NamesStep: View {
             Section {
                 Toggle("Japanese songs", isOn: $jp)
                 Toggle("Taiwanese songs", isOn: $tw)
+                Toggle("English songs", isOn: $en)
                 Toggle("My own upload songs", isOn: $fixOwn)
                     .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
             } header: {
                 Text("Songs to fix")
             } footer: {
-                if !jp && !tw { Text("Turn on at least one, or ReTag has nothing to do.").foregroundStyle(.orange) }
+                if !jp && !tw && !en { Text("Turn on at least one, or ReTag has nothing to do.").foregroundStyle(.orange) }
             }
             Section {
                 NamesPicker(radio: true)
@@ -510,6 +512,7 @@ private struct SummaryStep: View {
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
+    @AppStorage(Pref.en) private var en = true
     @AppStorage(Pref.names) private var names = NameSource.taiwan
 
     var body: some View {
@@ -518,7 +521,7 @@ private struct SummaryStep: View {
                 row("music.note", "Music access", access == .granted ? String(localized: "Allowed") : String(localized: "Not allowed yet"),
                     warn: access != .granted)
                 row("music.note.list", "Sources", sources, warn: !wholeLibrary && engine.sources.isEmpty)
-                row("character.book.closed", "Songs to fix", languages, warn: !jp && !tw)
+                row("character.book.closed", "Songs to fix", languages, warn: !jp && !tw && !en)
                 row("globe", "Names from", names.label)
                 row("square.and.pencil", "Writing", autoWrite ? String(localized: "Auto write") : String(localized: "Review first"))
                 row("clock", "Auto run", autoRun)
@@ -550,7 +553,7 @@ private struct SummaryStep: View {
     }
 
     var languages: String {
-        let on = [jp ? String(localized: "Japanese") : nil, tw ? String(localized: "Taiwanese") : nil].compactMap { $0 }
+        let on = [jp ? String(localized: "Japanese") : nil, tw ? String(localized: "Taiwanese") : nil, en ? String(localized: "English") : nil].compactMap { $0 }
         return on.isEmpty ? String(localized: "None") : on.formatted(.list(type: .and))
     }
 

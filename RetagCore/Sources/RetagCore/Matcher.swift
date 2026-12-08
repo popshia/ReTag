@@ -5,6 +5,8 @@ public enum Matcher {
     public static let durationTolerance = 3.0
     static let jpGenres = ["j-pop", "j-rock", "anime", "enka", "kayokyoku", "japanese", "j-hip-hop", "vocaloid"]
     static let zhGenres = ["mandopop", "cantopop", "c-pop", "taiwanese", "chinese", "hokkien"]
+    /// Asian-language genres that are neither Japanese nor Taiwanese: never treated as English.
+    static let otherAsianGenres = ["k-pop", "korean", "thai", "t-pop", "indonesian", "malaysian", "filipino", "opm", "vietnamese"]
 
     // MARK: script tests
 
@@ -52,12 +54,23 @@ public enum Matcher {
 
     // MARK: region
 
+    /// The region a genre name alone settles: Japanese or Taiwanese, or nil.
+    public static func region(genre: String) -> Region? {
+        let g = norm(genre)
+        if jpGenres.contains(where: g.contains) { return .jp }
+        if zhGenres.contains(where: g.contains) { return .tw }
+        return nil
+    }
+
     /// Apple's catalog has no "original language" field. Each store shows its own language and romanizes
     /// the other's, so comparing the same catalog tracks in the JP and TW stores reveals the origin.
-    public static func pickRegion(genre: String, jp: [CatalogTrack], tw: [CatalogTrack]) -> (Region, Evidence)? {
-        let g = norm(genre)
-        if jpGenres.contains(where: g.contains) { return (.jp, .genre) }
-        if zhGenres.contains(where: g.contains) { return (.tw, .genre) }
+    /// `us` (the US store, English genre names) spots English songs the Taiwan store gives Chinese names.
+    public static func pickRegion(genre: String, jp: [CatalogTrack], tw: [CatalogTrack], us: [CatalogTrack] = []) -> (Region, Evidence)? {
+        for g in [genre, us.first?.primaryGenreName ?? ""] {  // the found song's genre first, then the US store's
+            if let r = region(genre: g) { return (r, .genre) }
+        }
+        let g = norm(genre) + " " + norm(us.first?.primaryGenreName)
+        if isEnglish(genre: g, jp: jp, tw: tw, us: us) { return (.en, .genre) }
         // artist names are not evidence: stores often show Han names for Latin-named artists
         let fields: [Field] = [.name, .album]
         if jp.isEmpty || tw.isEmpty {  // sold in only one store: that store's native script decides
@@ -88,31 +101,44 @@ public enum Matcher {
         return nil
     }
 
+    /// A Western album: a non-Asian US genre, Latin names in the US store, no Japanese script in the Japan store's
+    /// titles, and Latin song titles in the Taiwan store (which may still translate the album or artist).
+    /// The US store translates Taiwanese titles into English, so the Japan and Taiwan stores keep that apart.
+    static func isEnglish(genre g: String, jp: [CatalogTrack], tw: [CatalogTrack], us: [CatalogTrack]) -> Bool {
+        guard !us.isEmpty, us.first?.primaryGenreName != nil, !otherAsianGenres.contains(where: g.contains) else { return false }
+        let fields: [Field] = [.name, .album]
+        return !us.contains { r in (fields + [.artist]).contains { isCJK(r.text($0) ?? "") } }
+            && !jp.contains { r in fields.contains { has(r.text($0) ?? "", hiraganaOrHan) } }
+            && !tw.contains { isCJK($0.trackName ?? "") }
+    }
+
     // MARK: plan
 
     /// Target value only when it is non-Latin and different; official Latin names stay.
-    static func localized(_ current: String, _ target: String?) -> String? {
-        guard let target, !target.isEmpty, isCJK(target), target != current else { return nil }
-        return target
+    /// With `latin` (English songs) the other way round: a Latin target replaces a name in Chinese or Japanese.
+    static func localized(_ current: String, _ target: String?, latin: Bool = false) -> String? {
+        guard let target, !target.isEmpty, target != current else { return nil }
+        if latin { return isCJK(current) && !isCJK(target) ? target : nil }
+        return isCJK(target) ? target : nil
     }
 
     /// persistentID -> new values for one album. Album fields go to every copy or to none.
     public static func planAlbum(members: [LocalTrack], matched: [String: Int], source: [CatalogTrack],
-                                 target: [CatalogTrack]) -> [String: [Field: String]] {
+                                 target: [CatalogTrack], latin: Bool = false) -> [String: [Field: String]] {
         let tgt = Dictionary(target.compactMap { r in r.trackId.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
         let src = Dictionary(source.compactMap { r in r.trackId.map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
         var writes: [String: [Field: String]] = [:]
         for t in members {
             guard let id = matched[t.persistentID], let r = tgt[id] else { continue }
-            if let v = localized(t.name, r.trackName) { writes[t.persistentID, default: [:]][.name] = v }
-            if let v = localized(t.artist, r.artistName) { writes[t.persistentID, default: [:]][.artist] = v }
+            if let v = localized(t.name, r.trackName, latin: latin) { writes[t.persistentID, default: [:]][.name] = v }
+            if let v = localized(t.artist, r.artistName, latin: latin) { writes[t.persistentID, default: [:]][.artist] = v }
         }
         guard matched.count == members.count, !target.isEmpty, let first = members.first else { return writes }
-        let album = localized(first.album, mostCommon(target.compactMap(\.collectionName)))
+        let album = localized(first.album, mostCommon(target.compactMap(\.collectionName)), latin: latin)
         // album artist: translate through a track whose source artist equals the local album artist
         let aaSource = first.albumArtist.isEmpty ? first.artist : first.albumArtist
         let same = src.compactMap { id, s in norm(s.artistName) == norm(aaSource) ? tgt[id]?.artistName : nil }
-        let albumArtist = localized(aaSource, mostCommon(same))
+        let albumArtist = localized(aaSource, mostCommon(same), latin: latin)
         for t in members {
             if let album { writes[t.persistentID, default: [:]][.album] = album }
             if let albumArtist, !t.albumArtist.isEmpty { writes[t.persistentID, default: [:]][.albumArtist] = albumArtist }

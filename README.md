@@ -1,13 +1,13 @@
 <div align="center">
   <img src="Retag/Assets.xcassets/AppIcon.appiconset/icon_256x256.png" width="128" height="128" alt="ReTag icon">
   <h1>ReTag</h1>
-  <p><b>Japanese and Taiwanese songs in Apple Music, back in their own words.</b></p>
+  <p><b>Songs from any region in Apple Music, back in their own words.</b></p>
   <p><a href="https://github.com/popshia/ReTag/releases/latest">Download for macOS</a></p>
 </div>
 
 https://github.com/user-attachments/assets/18b5cb61-309b-43a2-ab32-ae83e2fa5eb5
 
-A macOS app that gives Japanese and Taiwanese songs in Apple Music their song, artist and album names back in the original language. It works on playlist songs (Favourite Songs and others), not just library songs.
+A macOS app that gives songs from any region in Apple Music their song, artist and album names back in the original language: Japanese and Taiwanese songs shown in English, and English songs shown in Chinese. It works on playlist songs (Favourite Songs and others), not just library songs.
 
 ## Using ReTag
 
@@ -29,8 +29,8 @@ Requires macOS 14 or later. Liquid Glass styling needs macOS 26.
 
 - The first launch walks through setup: interface language, access to Music, sources, which songs to fix, where their names come from, writing mode and auto run. Settings → Advanced → Set Up Again runs it again.
 - ReTag reads the playlists and folders you choose under Sources on the Deck. Songs in a playlist such as Favourite Songs are checked even if they aren't in your library. Playlists you follow (Apple's or other people's) aren't offered: Music doesn't let apps rename their songs.
-- It finds each album in the Apple Music catalog and compares the Japanese and Taiwanese store names to tell Japanese songs from Taiwanese ones.
-- It writes the Taiwan store's names by default, or each song's own store's names (Japan for Japanese songs) if you choose that in Settings → Albums.
+- It finds each album in the Apple Music catalog and compares the Japan, Taiwan and US store names to tell Japanese, Taiwanese and English songs apart.
+- It writes the Taiwan store's names by default, or each song's own store's names (Japan for Japanese songs) if you choose that in Settings → Albums. English songs always get the US store's names.
 - It writes a whole album or none of it, library copies included, so albums don't split in Music.
 
 ### The window

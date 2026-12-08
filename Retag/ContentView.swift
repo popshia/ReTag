@@ -10,7 +10,7 @@ func plain(_ text: AttributedString) -> String { String(text.characters) }
 
 /// The Albums page's filters. The Deck's stat chips count with the same rules, so each number matches its list.
 enum AlbumFilter: String, CaseIterable {
-    case review, failed, jp, tw, written, fine, notFound, kept, all
+    case review, failed, jp, tw, en, written, fine, notFound, kept, all
     static let key = "albumsFilter"
 
     var label: String {
@@ -19,6 +19,7 @@ enum AlbumFilter: String, CaseIterable {
         case .failed: String(localized: "Not written")
         case .jp: String(localized: "Japanese")
         case .tw: String(localized: "Taiwanese")
+        case .en: String(localized: "English")
         case .written: String(localized: "Auto written")
         case .fine: String(localized: "No change")
         case .notFound: String(localized: "Not found")
@@ -33,8 +34,9 @@ enum AlbumFilter: String, CaseIterable {
         case .review: String(localized: "Albums with new names waiting for you to write them or keep the current names")
         case .jp: String(localized: "Japanese albums getting their original names back")
         case .tw: String(localized: "Taiwanese albums getting their original names back")
+        case .en: String(localized: "English albums getting their original names back")
         case .written: String(localized: "Albums whose new names were written to Music")
-        case .fine: String(localized: "Albums that keep their names: already right, not Japanese or Taiwanese, not sold in the store the names come from, or in a language turned off in Sources")
+        case .fine: String(localized: "Albums that keep their names: already right, in a language ReTag doesn't know, not sold in the store the names come from, or in a language turned off in Sources")
         case .notFound: String(localized: "Albums ReTag couldn't find in the Apple Music catalog")
         case .kept: String(localized: "Albums you chose to keep the current names for. You can still write them.")
         case .failed: String(localized: "Albums whose last write didn't stick. Each one says why.")
@@ -49,6 +51,7 @@ enum AlbumFilter: String, CaseIterable {
         case .kept: kept.contains(r.key)
         case .jp: r.region == .jp && !r.changes.isEmpty
         case .tw: r.region == .tw && !r.changes.isEmpty
+        case .en: r.region == .en && !r.changes.isEmpty
         case .written: r.written
         case .fine: [.noChange, .notJPTW, .disabledRegion, .notInStore].contains(r.status)
         case .notFound: r.status == .notFound
@@ -60,13 +63,14 @@ enum AlbumFilter: String, CaseIterable {
 /// Which store an album's names come from, so groups of albums can be hidden from the lists and counts
 /// (Settings → Advanced). Hidden albums are still checked and written.
 enum AlbumOrigin: String, CaseIterable, Identifiable {
-    case jp, tw, other, notFound
+    case jp, tw, en, other, notFound
     var id: Self { self }
 
     var label: String {
         switch self {
         case .jp: String(localized: "Japanese")
         case .tw: String(localized: "Taiwanese")
+        case .en: String(localized: "English")
         case .other: String(localized: "Other languages")
         case .notFound: String(localized: "Not found in Apple Music")
         }
@@ -76,11 +80,21 @@ enum AlbumOrigin: String, CaseIterable, Identifiable {
     static func raw(_ set: Set<AlbumOrigin>) -> String { allCases.filter(set.contains).map(\.rawValue).joined(separator: ",") }
 }
 
+extension Region {
+    var color: Color {
+        switch self {
+        case .jp: Theme.jp
+        case .tw: Theme.tw
+        case .en: Theme.en
+        }
+    }
+}
+
 extension AlbumRecord {
     var origin: AlbumOrigin {
         if status == .notFound { return .notFound }
         if status == .notJPTW { return .other }
-        if let region { return region == .jp ? .jp : .tw }
+        if let region { return switch region { case .jp: .jp; case .tw: .tw; case .en: .en } }
         // names already in Japanese or Chinese are skipped before the region is worked out: kana means Japanese
         let text = key.album + key.albumArtist + displayArtist
         if Matcher.has(text, Matcher.kana) { return .jp }
@@ -243,7 +257,7 @@ extension AlbumStatus {
         case .change: String(localized: "Change")
         case .partial: String(localized: "Partial")
         case .noChange: String(localized: "Already fine")
-        case .notJPTW: String(localized: "Not JP/TW")
+        case .notJPTW: String(localized: "Other language")
         case .notFound: String(localized: "Not found")
         case .disabledRegion: String(localized: "Region off")
         case .notInStore: String(localized: "Not in store")
@@ -421,7 +435,7 @@ struct OverviewView: View {
             return engine.lastStopped ? String(localized: "Stopped \(when) · \(engine.lastSummary)")
                                       : String(localized: "Last run \(when) · \(engine.lastSummary)")
         }
-        return String(localized: "Japanese and Taiwanese songs get their titles, artists and albums back in their own language.")
+        return String(localized: "Songs from any region get their titles, artists and albums back in their own language.")
     }
 
     @ViewBuilder var controls: some View {
@@ -755,7 +769,7 @@ struct AlbumRow: View {
     @State private var expanded = false
     static let collapsedTracks = 4
 
-    var accent: Color? { record.region == .jp ? Theme.jp : record.region == .tw ? Theme.tw : nil }
+    var accent: Color? { record.region?.color }
     var selectable: Bool { !record.changes.isEmpty && !record.written }
 
     /// Album-level fields are the same on every track, so they show once instead of once per track.
@@ -818,7 +832,7 @@ struct AlbumRow: View {
 
     @ViewBuilder var badges: some View {
         HStack(spacing: 5) {
-            if let region = record.region { Badge(text: "\(region.rawValue.uppercased())", color: region == .jp ? Theme.jp : Theme.tw) }
+            if let region = record.region { Badge(text: "\(region.rawValue.uppercased())", color: region.color) }
             if record.status == .partial { Badge(text: "Partial", color: .orange).help("Some copies could not be matched, so album name and album artist stay as they are") }
             if !record.changes.isEmpty && !record.isConfident && record.status != .partial {
                 Badge(text: "Check", color: .yellow).help("Weak evidence for the language; look before writing")

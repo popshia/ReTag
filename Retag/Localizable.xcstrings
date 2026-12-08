@@ -411,12 +411,12 @@
         }
       }
     },
-    "Albums that keep their names: already right, not Japanese or Taiwanese, not sold in the store the names come from, or in a language turned off in Sources": {
+    "Albums that keep their names: already right, in a language ReTag doesn't know, not sold in the store the names come from, or in a language turned off in Sources": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "維持原名的專輯：名稱已正確、不是日文或中文、名稱來源的商店沒有販售，或該語言已在「來源」中關閉"
+            "value": "維持原名的專輯：名稱已正確、是 ReTag 不認得的語言、名稱來源的商店沒有販售，或該語言已在「來源」中關閉"
           }
         }
       }
@@ -1001,12 +1001,12 @@
         }
       }
     },
-    "Colors for buttons, the record label and the Japanese and Taiwanese badges. Status colors stay the same: orange for Pending review, green for written.": {
+    "Colors for buttons, the record label and the language badges. Status colors stay the same: orange for Pending review, green for written.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按鈕、唱片標籤和日文、台灣標記的顏色。狀態顏色不變：待確認為橘色，已寫入為綠色。"
+            "value": "按鈕、唱片標籤和語言標記的顏色。狀態顏色不變：待確認為橘色，已寫入為綠色。"
           }
         }
       }
@@ -1167,6 +1167,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "餘燼"
+          }
+        }
+      }
+    },
+    "English": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英文"
+          }
+        }
+      }
+    },
+    "English albums getting their original names back": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取回原名的英文專輯"
+          }
+        }
+      }
+    },
+    "English songs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英文歌曲"
           }
         }
       }
@@ -1471,16 +1501,6 @@
         }
       }
     },
-    "Japanese and Taiwanese songs get their titles, artists and albums back in their own language.": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "讓日文和中文歌曲的名稱、藝人和專輯，恢復成原本的語言。"
-          }
-        }
-      }
-    },
     "Japanese songs": {
       "localizations": {
         "zh-Hant": {
@@ -1491,22 +1511,22 @@
         }
       }
     },
-    "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's.": {
+    "Japanese songs get the Japan store's names, Taiwanese songs the Taiwan store's, English songs the US store's.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日文歌曲使用日本商店的名稱，中文歌曲使用台灣商店的名稱。"
+            "value": "日文歌曲使用日本商店的名稱，中文歌曲使用台灣商店的名稱，英文歌曲使用美國商店的名稱。"
           }
         }
       }
     },
-    "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names.": {
+    "Japanese songs get the Taiwan store's names too. Albums the Taiwan store doesn't sell get the Japan store's names. English songs get the US store's names.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "日文歌曲也使用台灣商店的名稱。台灣商店沒有販售的專輯，則使用日本商店的名稱。"
+            "value": "日文歌曲也使用台灣商店的名稱。台灣商店沒有販售的專輯，則使用日本商店的名稱。英文歌曲使用美國商店的名稱。"
           }
         }
       }
@@ -1917,16 +1937,6 @@
         }
       }
     },
-    "Not JP/TW": {
-      "localizations": {
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "非日文／中文"
-          }
-        }
-      }
-    },
     "Not Now": {
       "localizations": {
         "zh-Hant": {
@@ -2077,6 +2087,16 @@
         }
       }
     },
+    "Other language": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他語言"
+          }
+        }
+      }
+    },
     "Other languages": {
       "localizations": {
         "zh-Hant": {
@@ -2117,12 +2137,12 @@
         }
       }
     },
-    "Pick the playlists and folders with your Japanese and Taiwanese songs, or check the whole library.": {
+    "Pick the playlists and folders with the songs to fix, or check the whole library.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇放有日文和中文歌曲的播放列表和資料夾，或檢查整個資料庫。"
+            "value": "選擇放有要修正歌曲的播放列表和資料夾，或檢查整個資料庫。"
           }
         }
       }
@@ -2287,12 +2307,12 @@
         }
       }
     },
-    "ReTag gives Japanese and Taiwanese songs in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
+    "ReTag gives songs from any region in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 讓 Apple Music 中的日文和中文歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
+            "value": "ReTag 讓 Apple Music 中各地的歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
           }
         }
       }
@@ -2803,6 +2823,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "歌曲名稱"
+          }
+        }
+      }
+    },
+    "Songs from any region get their titles, artists and albums back in their own language.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓各地歌曲的名稱、藝人和專輯，恢復成原本的語言。"
           }
         }
       }

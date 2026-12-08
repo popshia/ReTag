@@ -47,6 +47,7 @@ struct SourcesPanel: View {
     @AppStorage(Pref.wholeLibrary) private var wholeLibrary = false
     @AppStorage(Pref.jp) private var jp = true
     @AppStorage(Pref.tw) private var tw = true
+    @AppStorage(Pref.en) private var en = true
     @AppStorage(Pref.fixOwn) private var fixOwn = false
     @State private var playlists: [MusicBridge.PlaylistInfo] = []
     @State private var loadError: String?
@@ -125,6 +126,7 @@ struct SourcesPanel: View {
                 Section("Songs to fix") {
                     Toggle("Japanese songs", isOn: $jp)
                     Toggle("Taiwanese songs", isOn: $tw)
+                    Toggle("English songs", isOn: $en)
                     Toggle("My own upload songs", isOn: $fixOwn)
                         .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
                 }
@@ -210,7 +212,7 @@ struct GeneralSettings: View {
             } header: {
                 Text("Theme")
             } footer: {
-                Text("Colors for buttons, the record label and the Japanese and Taiwanese badges. Status colors stay the same: orange for Pending review, green for written.")
+                Text("Colors for buttons, the record label and the language badges. Status colors stay the same: orange for Pending review, green for written.")
                     .foregroundStyle(.secondary)
             }
             Section {

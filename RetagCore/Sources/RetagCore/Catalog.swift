@@ -93,7 +93,7 @@ public actor Catalog {
         return out
     }
 
-    func albumFile(_ id: Int, _ store: String) -> URL { cacheDir.appendingPathComponent("album-\(store)-\(id).json") }
+    nonisolated func albumFile(_ id: Int, _ store: String) -> URL { cacheDir.appendingPathComponent("album-\(store)-\(id).json") }
 
     public func clearCache() {
         try? FileManager.default.removeItem(at: cacheDir)

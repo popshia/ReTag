@@ -47,8 +47,9 @@ public enum Field: String, Codable, CodingKeyRepresentable, CaseIterable, Sendab
 }
 
 public enum Region: String, Codable, CaseIterable, Sendable {
-    case jp, tw
-    public var store: String { rawValue }
+    case jp, tw, en
+    /// The store whose names are the original ones: English songs keep the US store's.
+    public var store: String { self == .en ? "us" : rawValue }
 }
 
 /// Why a region was chosen. Weak evidence sends an album to review instead of auto-writing it.
@@ -97,8 +98,8 @@ public struct TrackChange: Codable, Hashable, Sendable {
 }
 
 public enum AlbumStatus: String, Codable, Sendable {
-    case change, partial, noChange, notJPTW, notFound, disabledRegion
-    case notInStore  // Japanese or Taiwanese, but the store its names come from doesn't sell it
+    case change, partial, noChange, notJPTW, notFound, disabledRegion  // notJPTW: no language ReTag knows
+    case notInStore  // a known language, but the store its names come from doesn't sell it
 }
 
 /// One song of a local album, enough to spot the same song twice.
@@ -147,7 +148,7 @@ public struct AlbumRecord: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Safe to write without a human look: complete album, strong evidence, and artist-only renames
-    /// only when the genre itself says JP/TW.
+    /// only when the genre itself says the language.
     public var isConfident: Bool {
         guard status == .change, let evidence, evidence.isStrong else { return false }
         return evidence == .genre || changes.contains { $0.after[.name] != nil || $0.after[.album] != nil }

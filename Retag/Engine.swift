@@ -9,7 +9,7 @@ import ServiceManagement
 enum Pref {
     static let sources = "sources"                 // JSON array of playlist/folder names
     static let wholeLibrary = "wholeLibrary"
-    static let jp = "regionJP", tw = "regionTW"
+    static let jp = "regionJP", tw = "regionTW", en = "regionEN"
     static let autoWrite = "autoWrite"
     static let scheduleOn = "scheduleOn", scheduleHours = "scheduleHours"
     static let watchLibrary = "watchLibrary"
@@ -32,7 +32,7 @@ enum Pref {
     static func register() {
         UserDefaults.standard.register(defaults: [
             sources: (try? String(decoding: JSONEncoder().encode(defaultSources), as: UTF8.self)) ?? "[]",
-            jp: true, tw: true, autoWrite: false, scheduleOn: false, scheduleHours: 6.0,
+            jp: true, tw: true, en: true, autoWrite: false, scheduleOn: false, scheduleHours: 6.0,
             watchLibrary: false, backgroundAutoWrite: true, hideDock: false, keepAwake: true,
             names: NameSource.taiwan.rawValue, checkUpdates: true, notify: true,
         ])
@@ -170,7 +170,7 @@ final class Engine: ObservableObject {
 
     /// What decides an album's new names. Songs already checked under other rules need another look.
     private var currentRules: String {
-        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.string(forKey: Pref.names) ?? "") \(defaults.bool(forKey: Pref.fixOwn))"
+        "\(defaults.bool(forKey: Pref.jp)) \(defaults.bool(forKey: Pref.tw)) \(defaults.bool(forKey: Pref.en)) \(defaults.string(forKey: Pref.names) ?? "") \(defaults.bool(forKey: Pref.fixOwn))"
     }
 
     private func rulesMayHaveChanged() {
@@ -448,6 +448,7 @@ final class Engine: ObservableObject {
             var regions = Set<Region>()
             if defaults.bool(forKey: Pref.jp) { regions.insert(.jp) }
             if defaults.bool(forKey: Pref.tw) { regions.insert(.tw) }
+            if defaults.bool(forKey: Pref.en) { regions.insert(.en) }
             var planner = Planner(catalog: catalog, lookupStores: Store.lookupCandidates, regions: regions,
                                   names: NameSource(rawValue: defaults.string(forKey: Pref.names) ?? "") ?? .taiwan)
             defer { defaults.set(planner.lookupStores.first, forKey: Pref.sourceStore) }  // next run tries it first
@@ -788,7 +789,7 @@ final class Engine: ObservableObject {
         var out = ["ReTag \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
         out.append("Music " + ((try? await MusicBridge.musicVersion()) ?? "unknown"))
         out += ["", "== settings =="]
-        for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.fixOwn,
+        for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.en, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.fixOwn,
                   Pref.watchLibrary, Pref.scheduleOn, Pref.scheduleHours, Pref.backgroundAutoWrite, Pref.hiddenOrigins,
                   Pref.sourceStore, Pref.recheck] {
             out.append("\(k) = \(defaults.object(forKey: k).map { "\($0)" } ?? "unset")")

@@ -54,6 +54,27 @@ final class MatcherTests: XCTestCase {
                                         tw: [row(1, "Kid", 1, "25", artist: "春野")]))  // artist alone is not evidence
     }
 
+    func testEnglishAlbumsGetUSNames() {
+        func us(_ name: String, _ album: String, _ artist: String, genre: String) -> CatalogTrack {
+            CatalogTrack(trackId: 1, trackName: name, artistName: artist, collectionName: album, trackNumber: 1,
+                         trackTimeMillis: 270000, primaryGenreName: genre)
+        }
+        // Taiwan translates the album and artist, the US store keeps the English originals
+        let tw = [row(1, "Halo", 1, "雙面碧昂絲", artist: "碧昂絲")], usRows = [us("Halo", "I AM...SASHA FIERCE", "Beyoncé", genre: "Pop")]
+        let pick = Matcher.pickRegion(genre: "流行樂", jp: [row(1, "Halo", 1, "I AM...SASHA FIERCE", artist: "ビヨンセ")], tw: tw, us: usRows)
+        XCTAssertEqual(pick?.0, .en)
+        let members = [local("A", "Halo", 1, album: "雙面碧昂絲", artist: "碧昂絲")]
+        let plan = Matcher.planAlbum(members: members, matched: Matcher.matchMembers(members, source: tw), source: tw,
+                                     target: usRows, latin: true)
+        XCTAssertEqual(plan["A"], [.album: "I AM...SASHA FIERCE", .artist: "Beyoncé", .albumArtist: "Beyoncé"])
+        // the US store translates Taiwanese titles; the Japan store's Han or Taiwan's Chinese titles keep them Taiwanese
+        XCTAssertNotEqual(Matcher.pickRegion(genre: "Punk", jp: [row(1, "長途夜車", 1, "進擊下半場")], tw: [row(1, "長途夜車", 1, "進擊下半場")],
+                                             us: [us("Southbound Night Bus", "Begin The Second Half", "Fire EX.", genre: "Punk")])?.0, .en)
+        XCTAssertNotEqual(Matcher.pickRegion(genre: "Indie Rock", jp: [], tw: [row(1, "大風吹", 1, "醜奴兒")],
+                                             us: [us("Simon Says", "The Servile", "No Party for Cao Dong", genre: "Indie Rock")])?.0, .en)
+        XCTAssertNotEqual(Matcher.pickRegion(genre: "", jp: [], tw: [row(1, "Love", 1, "X")], us: [us("Love", "X", "IU", genre: "K-Pop")])?.0, .en)
+    }
+
     func testGroupsFoldLibraryCopiesIn() {
         let pl = local("P", "Gedosanka", 5)
         let lib = [local("L1", "Yamu", 14), local("L2", "Other", 1, album: "Different")]

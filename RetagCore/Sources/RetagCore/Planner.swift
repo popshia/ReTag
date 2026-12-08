@@ -4,6 +4,7 @@ import Foundation
 public enum NameSource: String, Codable, Sendable {
     case taiwan  // the Taiwan store for every song; the Japan store only for albums Taiwan doesn't sell
     case own     // each song's own store: Japan for Japanese songs, Taiwan for Taiwanese songs
+    // English songs always take the US store's names.
 }
 
 /// Resolves albums against the catalog. Music.app access stays outside, so this is testable.
@@ -15,7 +16,7 @@ public struct Planner: Sendable {
     public var regions: Set<Region>
     public var names: NameSource
 
-    public init(catalog: Catalog, lookupStores: [String] = ["gb"], regions: Set<Region> = [.jp, .tw], names: NameSource = .own) {
+    public init(catalog: Catalog, lookupStores: [String] = ["gb"], regions: Set<Region> = [.jp, .tw, .en], names: NameSource = .own) {
         self.catalog = catalog; self.lookupStores = lookupStores; self.regions = regions; self.names = names
     }
 
@@ -76,25 +77,37 @@ public struct Planner: Sendable {
         for (store, found) in Dictionary(grouping: hits.values, by: \.store) {
             source.merge(try await catalog.albumTracks(found.compactMap(\.track.collectionId), store: store)) { a, _ in a }
         }
-        let jpAll = try await catalog.albumTracks(ids, store: "jp")
-        let twAll = try await catalog.albumTracks(ids, store: "tw")
+        // only the stores each album needs: a genre that settles the region leaves just the store the names come
+        // from, a region turned off leaves none, so a batch of such albums skips whole requests
+        let byGenre = hits.values.reduce(into: [Int: Region]()) { out, h in
+            out[h.track.collectionId!] = Matcher.region(genre: h.track.primaryGenreName ?? "")
+        }
+        func needing(_ keep: (Region?) -> Bool) -> [Int] { ids.filter { keep(byGenre[$0]) } }
+        let regions = regions, names = names
+        let off = { (r: Region?) in r.map { !regions.contains($0) } ?? false }
+        let twAll = try await catalog.albumTracks(needing { !off($0) && ($0 != .jp || names == .taiwan) }, store: "tw")
+        let jpAll = try await catalog.albumTracks(needing { r in !off(r) && r != .tw && (r != .jp || names == .own) }
+                                                  + needing { $0 == .jp && !off($0) && names == .taiwan }.filter { twAll[$0]?.isEmpty ?? true },
+                                                  store: "jp")
+        let usAll = regions.contains(.en) ? try await catalog.albumTracks(needing { $0 == nil }, store: "us") : [:]
         for (i, (hit, _)) in hits {
             let g = batch[i], cid = hit.collectionId!
-            let src = source[cid] ?? [], jp = jpAll[cid] ?? [], tw = twAll[cid] ?? []
+            let src = source[cid] ?? [], jp = jpAll[cid] ?? [], tw = twAll[cid] ?? [], us = usAll[cid] ?? []
             let matched = Matcher.matchMembers(g.members, source: src)
-            guard let (region, evidence) = Matcher.pickRegion(genre: hit.primaryGenreName ?? g.seed.genre, jp: jp, tw: tw) else {
+            guard let (region, evidence) = Matcher.pickRegion(genre: hit.primaryGenreName ?? g.seed.genre, jp: jp, tw: tw, us: us) else {
                 recs[i].status = .notJPTW
                 continue
             }
             recs[i].region = region
             recs[i].evidence = evidence
             guard regions.contains(region) else { recs[i].status = .disabledRegion; continue }
-            let target = switch names {
-            case .own: region == .jp ? jp : tw
-            case .taiwan: tw.isEmpty && region == .jp ? jp : tw  // a Japanese album Taiwan doesn't sell keeps the Japan store's names
+            let target = switch (region, names) {
+            case (.en, _): us
+            case (_, .own): region == .jp ? jp : tw
+            case (_, .taiwan): tw.isEmpty && region == .jp ? jp : tw  // a Japanese album Taiwan doesn't sell keeps the Japan store's names
             }
             guard !target.isEmpty else { recs[i].status = .notInStore; continue }  // no names to take: not "already fine"
-            let writes = Matcher.planAlbum(members: g.members, matched: matched, source: src, target: target)
+            let writes = Matcher.planAlbum(members: g.members, matched: matched, source: src, target: target, latin: region == .en)
             let byID = Dictionary(g.members.map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             recs[i].changes = writes.keys.sorted().compactMap { pid in
                 guard let t = byID[pid], let after = writes[pid] else { return nil }

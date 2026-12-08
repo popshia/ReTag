@@ -50,6 +50,15 @@ final class PlannerTests: XCTestCase {
         XCTAssertTrue(rec.changes.isEmpty)
     }
 
+    func testGenreSkipsStoresItsNamesDoNotComeFrom() async throws {
+        // a J-Pop album found in the US store, with each song's own store: Taiwan is never looked up
+        var p = try planner(tw: [], names: .own)
+        try FileManager.default.removeItem(at: p.catalog.albumFile(id, "tw"))
+        let rec = try await p.resolve([(seed.albumKey, seed, [seed])])[0]
+        XCTAssertEqual(rec.changes.first?.after, [.name: "外道讃歌", .album: "生生動動"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: p.catalog.albumFile(id, "tw").path))
+    }
+
     func testJapanNamesWhenTaiwanDoesNotSellTheAlbum() async throws {
         let taiwan = try await resolve(tw: [], names: .taiwan)
         XCTAssertEqual(taiwan, [.name: "外道讃歌", .album: "生生動動"])

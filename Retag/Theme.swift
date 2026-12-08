@@ -6,6 +6,8 @@ enum Theme {
     static var accent: Color { AppTheme.current.accent }
     static var jp: Color { AppTheme.current.jp }
     static var tw: Color { AppTheme.current.tw }
+    /// English badges: one neutral grey in every theme, apart from the JP and TW colors.
+    static let en = Color(white: 0.42)
     static var backdrop: Color { AppTheme.current.backdrop }
     static let vinyl = Color(white: 0.07)
 }
@@ -84,7 +86,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 }
 
 /// A small picture of a theme for Settings: the window background, a record with the accent label,
-/// the Japanese and Taiwanese badges and a Write button.
+/// the JP and TW badges and a Write button.
 struct ThemePreview: View {
     var theme: AppTheme
     var selected: Bool
