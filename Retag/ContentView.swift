@@ -962,8 +962,9 @@ struct MissedBar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(plain(AttributedString(localized: "^[\(engine.missed.count) album](inflect: true) not found in Apple Music")))
                         .font(.app(.callout).weight(.semibold))
+                    // no fixedSize here: it makes Review's minimum height the text's height at zero width, and the page spills off the window
                     Text("New releases can take a few days to reach Apple's search. ReTag looks again every week.")
-                        .font(.app(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.app(.caption)).foregroundStyle(.secondary).lineLimit(3)
                 }
                 Spacer(minLength: 8)
                 Button(open ? "Hide" : "Show") { withAnimation(.snappy) { open.toggle() } }.glassButton()
@@ -972,6 +973,7 @@ struct MissedBar: View {
                     .help("Look for these albums in Apple Music now")
             }
             if open {
+                ScrollView {  // a long list scrolls instead of pushing Review off the window
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(engine.missed, id: \.record.key) { m in
                         HStack(spacing: 10) {
@@ -988,6 +990,8 @@ struct MissedBar: View {
                     }
                 }
                 .padding(.leading, 36)
+                }
+                .frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
