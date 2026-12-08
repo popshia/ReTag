@@ -185,6 +185,26 @@ enum MusicBridge {
         }.value
     }
 
+    /// Each album's own cover from Music's library database, saved as a file the Deck can show. Albums whose songs
+    /// have no artwork are left out.
+    static func covers(_ tracks: [LocalTrack]) async -> [AlbumKey: String] {
+        if Demo.on { return [:] }
+        let albumOf = Dictionary(tracks.map { ($0.persistentID, $0.albumKey) }, uniquingKeysWith: { a, _ in a })
+        return await Task.detached(priority: .userInitiated) {
+            guard let lib = try? ITLibrary(apiVersion: "1.1") else { return [:] }
+            let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Covers")
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var out: [AlbumKey: String] = [:]
+            for item in lib.allMediaItems where item.hasArtworkAvailable {
+                let id = String(format: "%016llX", item.persistentID.uint64Value)
+                guard let key = albumOf[id], out[key] == nil, let data = item.artwork?.imageData else { continue }
+                let file = dir.appendingPathComponent("\(id).art")
+                if (try? data.write(to: file, options: .atomic)) != nil { out[key] = file.absoluteString }
+            }
+            return out
+        }.value
+    }
+
     /// Renames the album of these songs for a moment and back, so Music files them again by their names. Returns how
     /// many have their own album name again: the others still end in " (ReTag)".
     static func rejoin(_ ids: [String]) async throws -> Int {

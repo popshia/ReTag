@@ -407,6 +407,7 @@ final class Engine: ObservableObject {
     var sources: [String] { Pref.sourceList }
     private var droppedTracks: [LocalTrack] = []  // the last drop, read from Music's selection
     private var dropPlaylists: [String] = []      // the playlists those songs were dragged from
+    private var dropCovers: [AlbumKey: String] = [:]  // their albums' covers from Music, for albums the catalog has no cover for
     /// Where a write looks for songs: the library, the sources, and the playlists songs were last dragged from.
     private var writePlaces: [String] { sources + dropPlaylists.filter { d in !sources.contains(d) } }
 
@@ -432,6 +433,13 @@ final class Engine: ObservableObject {
                 }
                 droppedTracks = picked.tracks
                 dropPlaylists = picked.playlists
+                // the Deck shows what was dropped at once, with its cover from Music
+                dropCovers = await MusicBridge.covers(picked.tracks)
+                if let t = picked.tracks.first {
+                    var cur = AlbumRecord(key: t.albumKey, displayArtist: t.albumArtist.isEmpty ? t.artist : t.albumArtist, status: .notFound)
+                    cur.artwork = dropCovers[t.albumKey]
+                    current = cur
+                }
                 start(.songs(Set(picked.tracks.map(\.persistentID))))
             } catch {
                 report(error)
@@ -473,7 +481,8 @@ final class Engine: ObservableObject {
     }
 
     private func run(_ mode: Mode, autoWrite: Bool, background: Bool, reason: String?) async {
-        running = true; stopping = false; error = nil; done = 0; total = 0; current = nil
+        running = true; stopping = false; error = nil; done = 0; total = 0
+        if case .songs = mode {} else { current = nil; dropCovers = [:] }  // a drop already put its album on the Deck
         startedAt = Date()
         lastStopped = false
         defaults.set(false, forKey: "lastStopped")
@@ -556,13 +565,14 @@ final class Engine: ObservableObject {
                     await MainActor.run {
                         self.phase = String(localized: "Checking \(key.album)")
                         // the Deck's record moves on once the album's cover is known, so its label and cover match
-                        guard let artwork else { return }
+                        guard let artwork = artwork ?? self.dropCovers[key] else { return }
                         var cur = AlbumRecord(key: key, displayArtist: key.albumArtist, status: .notFound)
                         cur.artwork = artwork
                         self.current = cur
                     }
                 }
-                for (g, rec) in zip(batch, recs) {
+                for (g, var rec) in zip(batch, recs) {
+                    if rec.artwork == nil { rec.artwork = dropCovers[rec.key] }  // so the Deck stays on a dropped album the catalog doesn't have
                     results.removeAll { $0.key == rec.key }  // a background check revisits an album when it gains a song
                     results.append(rec)
                     missed.removeAll { $0.record.key == rec.key }
