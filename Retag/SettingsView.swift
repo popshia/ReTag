@@ -376,6 +376,14 @@ struct MemorySettings: View {
             } footer: {
                 Text("Albums you chose Keep Separate for on Split albums. Check Library doesn't list them together again.").foregroundStyle(.secondary)
             }
+            if engine.sharedFile != nil {
+                Section {
+                    Text("Albums and artist names you keep, and albums you remove from Not found, are shared with ReTag on your other Macs through iCloud Drive, in its ReTag folder.")
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Your other Macs")
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -479,7 +487,7 @@ struct AdvancedSettings: View {
                 }
             }
             Section {
-                ActionRow(title: "Checked songs", detail: "The next run looks at every song again, not only new ones.") {
+                ActionRow(title: "Checked songs", detail: "The next run looks at every song again, not only new ones, and lists albums you removed from Not found again.") {
                     Button("Forget") { engine.forgetSeen(); done = String(localized: "The next run will look at every song again.") }
                 }
                 ActionRow(title: "Catalog cache", detail: "Album lookups saved on this Mac. The next run asks Apple's store again, so it's slower.") {

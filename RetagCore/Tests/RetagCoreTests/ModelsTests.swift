@@ -21,3 +21,18 @@ final class ModelsTests: XCTestCase {
         XCTAssertTrue(r.droppingApplied(["A": track("A", "あぶく"), "B": track("B", "雨"), "C": track("C", "太陽")]).changes.isEmpty)
     }
 }
+
+/// A Mac's first sync with what other Macs shared.
+final class SharedMemoryTests: XCTestCase {
+    func testFirstSyncJoinsLocalDecisionsAndSharedArtistChoiceWins() {
+        let a = AlbumKey(album: "Stay Sober", albumArtist: "Jerry Li"), b = AlbumKey(album: "33", albumArtist: "HYUKOH")
+        let shared = SharedMemory(dismissed: [a], kept: [a], artists: [ArtistChoice(keep: "Jerry Li", others: ["李權哲"])])
+        let local = SharedMemory(dismissed: [b], kept: [b], artists: [ArtistChoice(keep: "李權哲", others: ["Jerry Li"]),
+                                                                       ArtistChoice(keep: "GorDoN", others: ["國蛋"])])
+        let out = shared.joined(with: local)
+        XCTAssertEqual(out.dismissed, [a, b])
+        XCTAssertEqual(out.kept, [a, b])
+        XCTAssertEqual(out.artists, [ArtistChoice(keep: "Jerry Li", others: ["李權哲"]), ArtistChoice(keep: "GorDoN", others: ["國蛋"])])
+        XCTAssertEqual(SharedMemory().joined(with: local), local)  // nothing shared yet: this Mac's decisions start it
+    }
+}

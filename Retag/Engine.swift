@@ -28,6 +28,7 @@ enum Pref {
     static let checkedRules = "checkedRules"       // the rules songs were last checked under, to notice changes made while closed
     static let splitsChecked = "splitsChecked"     // when the library was last checked for split albums
     static let artistsChecked = "artistsChecked"   // when the library was last checked for artists with two names
+    static let sharedJoined = "sharedJoined"       // this Mac's own decisions joined the ones shared through iCloud Drive
 
     static let defaultSources = ["Favourite Songs", "中", "日", "書單", "anime"]
 
@@ -145,6 +146,99 @@ final class Engine: ObservableObject {
     @Published var missed: [Missed] = []
     struct Missed: Codable { var record: AlbumRecord; var checked: Date }
     static let retryAfter: TimeInterval = 7 * 24 * 3600
+    /// Albums you removed from the not-found list, by name: never listed there again, even after Check every song.
+    private var dismissed: Set<AlbumKey> = []
+
+    /// Stops looking for an album the catalog didn't find: its songs count as checked, like any found album's.
+    func dismissMissed(_ key: AlbumKey) {
+        guard let i = missed.firstIndex(where: { $0.record.key == key }) else { return }
+        seen.formUnion(missed.remove(at: i).record.memberIDs)
+        dismissed.insert(key)
+        save(missed, "missed.json"); save(seen, "seen.json"); save(dismissed, "dismissed.json")
+        pushShared()
+    }
+
+    // MARK: shared with your other Macs
+
+    /// iCloud Drive's ReTag folder, when iCloud Drive is on (never in the demo).
+    let sharedFile: URL? = {
+        let drive = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        return Demo.on || !FileManager.default.fileExists(atPath: drive.path) ? nil : drive.appendingPathComponent("ReTag/memory.json")
+    }()
+    /// Albums kept on any Mac, by name; `kept` holds this Mac's records of them, with its own song IDs.
+    private var sharedKept: Set<AlbumKey> = []
+    private var keptKeys: Set<AlbumKey> = []  // kept's albums at the last save, to share only what changed
+    private var sharedRead: Date?             // the shared file's date when last read
+    private var sharedReady = false           // read once: until then nothing is written over it
+
+    /// Takes what other Macs decided, when the shared file changed since the last read.
+    /// shortcut: read on launch, on activation and before runs, so a change on a Mac left open in the background can
+    /// overwrite one made elsewhere meanwhile; an NSFilePresenter would see changes as they come.
+    func pullShared() {
+        guard let file = sharedFile else { return }
+        let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        if sharedReady && date != nil && date == sharedRead { return }
+        let local = SharedMemory(dismissed: dismissed, kept: sharedKept, artists: artistChoices)
+        var shared: SharedMemory?
+        if date != nil {
+            guard let data = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(SharedMemory.self, from: data) else {
+                log("iCloud Drive: can't read \(file.path), not sharing until it can be read")
+                return  // never written over: it may hold another Mac's decisions
+            }
+            shared = s
+        }
+        sharedRead = date
+        let first = !defaults.bool(forKey: Pref.sharedJoined)
+        let next = first ? (shared ?? SharedMemory()).joined(with: local) : shared ?? local  // a deleted file is made again
+        sharedReady = true
+        defaults.set(true, forKey: Pref.sharedJoined)
+        apply(next)
+        if next != shared { pushShared() }
+    }
+
+    private func apply(_ s: SharedMemory) {
+        let artistsChanged = s.artists != artistChoices
+        dismissed = s.dismissed
+        sharedKept = s.kept
+        artistChoices = s.artists
+        // removed on another Mac: off the list here too
+        for m in missed where dismissed.contains(m.record.key) { seen.formUnion(m.record.memberIDs) }
+        missed.removeAll { dismissed.contains($0.record.key) }
+        // kept on another Mac: out of Review here too
+        let keep = review.filter { sharedKept.contains($0.key) && !keptKeys.contains($0.key) }
+        if !keep.isEmpty {
+            review.removeAll { r in keep.contains { $0.key == r.key } }
+            kept += keep
+            save(review, "review.json"); saveKept()
+        }
+        save(dismissed, "dismissed.json"); save(missed, "missed.json"); save(seen, "seen.json"); save(artistChoices, "artists.json")
+        if artistsChanged { settleKeptNames() }
+    }
+
+    /// Writes this Mac's decisions for the others.
+    private func pushShared() {
+        guard let file = sharedFile, sharedReady else { return }
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try enc.encode(SharedMemory(dismissed: dismissed, kept: sharedKept, artists: artistChoices)).write(to: file, options: .atomic)
+            sharedRead = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        } catch {
+            log("iCloud Drive: can't write \(file.path): \(error.localizedDescription)")
+        }
+    }
+
+    /// Saves `kept` and shares the albums added to it or taken out.
+    private func saveKept() {
+        save(kept, "kept.json")
+        let now = Set(kept.map(\.key))
+        guard now != keptKeys else { return }
+        sharedKept.formUnion(now.subtracting(keptKeys))
+        sharedKept.subtract(keptKeys.subtracting(now))
+        keptKeys = now
+        pushShared()
+    }
+
     /// The last write, merge or rename, for the Undo notice it brings up.
     @Published var undoable: Backup?
     @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
@@ -184,12 +278,14 @@ final class Engine: ObservableObject {
         trimLog()
         results = load("results.json") ?? []
         kept = load("kept.json") ?? []
+        keptKeys = Set(kept.map(\.key)); sharedKept = keptKeys
         splits = load("splits.json") ?? []
         apart = load("apart.json") ?? []
         missed = load("missed.json") ?? []
+        dismissed = load("dismissed.json") ?? []
         // albums not found before 3.3 were marked seen and never looked at again: look again on the next Run
         let known = Set(missed.map(\.record.key))
-        for r in results where r.status == .notFound && !known.contains(r.key) {
+        for r in results where r.status == .notFound && !known.contains(r.key) && !dismissed.contains(r.key) {
             missed.append(Missed(record: r, checked: .distantPast))
             seen.subtract(r.memberIDs)
         }
@@ -222,6 +318,10 @@ final class Engine: ObservableObject {
             MainActor.assumeIsolated { self?.rulesMayHaveChanged() }
         }
         applySettings()
+        pullShared()
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pullShared() }
+        }
     }
 
     /// What decides an album's new names. Songs already checked under other rules need another look.
@@ -417,6 +517,7 @@ final class Engine: ObservableObject {
 
     func start(_ mode: Mode, autoWrite: Bool? = nil, background: Bool = false, reason: String? = nil) {
         guard !busy else { return }
+        pullShared()  // albums and artists kept on another Mac since
         let autoWrite = autoWrite ?? defaults.bool(forKey: Pref.autoWrite)
         task = Task { await run(mode, autoWrite: autoWrite, background: background, reason: reason) }
     }
@@ -577,10 +678,13 @@ final class Engine: ObservableObject {
                 }
                 for (g, var rec) in zip(batch, recs) {
                     if rec.artwork == nil { rec.artwork = dropCovers[rec.key] }  // so the Deck stays on a dropped album the catalog doesn't have
-                    results.removeAll { $0.key == rec.key }  // a background check revisits an album when it gains a song
+                    // a background check revisits an album when it gains a song; a shared song means an entry from
+                    // before the album or its artist was renamed
+                    let ids = Set(rec.memberIDs)
+                    results.removeAll { $0.key == rec.key || !ids.isDisjoint(with: $0.memberIDs) }
                     results.append(rec)
-                    missed.removeAll { $0.record.key == rec.key }
-                    if rec.status == .notFound { missed.append(Missed(record: rec, checked: Date())) }
+                    missed.removeAll { $0.record.key == rec.key || !ids.isDisjoint(with: $0.record.memberIDs) }
+                    if rec.status == .notFound && !dismissed.contains(rec.key) { missed.append(Missed(record: rec, checked: Date())) }
                     if !rec.changes.isEmpty {
                         changed += 1
                         // albums you kept or restored stay as they are: never written behind your back
@@ -632,9 +736,13 @@ final class Engine: ObservableObject {
     private func addToReview(_ rec: AlbumRecord) {
         if let i = kept.firstIndex(where: { $0.key == rec.key }) {
             // kept by you: stays kept unless the suggestion itself changed
-            if kept[i].changes.map(\.after) == rec.changes.map(\.after) { kept[i] = rec; save(kept, "kept.json"); return }
+            if kept[i].changes.map(\.after) == rec.changes.map(\.after) { kept[i] = rec; saveKept(); return }
             kept.remove(at: i)
-            save(kept, "kept.json")
+            saveKept()
+        } else if sharedKept.contains(rec.key) {  // kept on another Mac, which knew what it was suggested
+            kept.append(rec)
+            saveKept()
+            return
         }
         review.removeAll { $0.key == rec.key }
         review.append(rec)
@@ -682,7 +790,7 @@ final class Engine: ObservableObject {
             kept.removeAll { $0.key == r.key }
         }
         save(review, "review.json")
-        save(kept, "kept.json")
+        saveKept()
         save(results, "results.json")
         syncFailures()
         if notWritten > 0 && error == nil { writeIssue = notWritten }
@@ -712,7 +820,7 @@ final class Engine: ObservableObject {
             pruneSplits(gone: gone)
             review.removeAll { $0.changes.isEmpty }
             gone.forEach { tracksByID[$0] = nil }
-            save(results, "results.json"); save(review, "review.json"); save(kept, "kept.json")
+            save(results, "results.json"); save(review, "review.json"); saveKept()
         } catch {
             report(error)
         }
@@ -1004,6 +1112,7 @@ final class Engine: ObservableObject {
         artistChoices.removeAll { c in group.names.contains(c.keep) || c.others.contains(where: group.names.contains) }
         artistChoices.append(ArtistChoice(keep: keep, others: others))
         save(artistChoices, "artists.json")
+        pushShared()
         writing = true
         defer { writing = false }
         if let plan, !plan.after.isEmpty {
@@ -1044,7 +1153,7 @@ final class Engine: ObservableObject {
         review.removeAll { $0.changes.isEmpty }
         kept.removeAll { $0.changes.isEmpty }
         save(review, "review.json")
-        save(kept, "kept.json")
+        saveKept()
     }
 
     func isApart(_ group: [AlbumRecord]) -> Bool { apart.contains { Set($0) == Set(group.map(\.key)) } }
@@ -1084,7 +1193,7 @@ final class Engine: ObservableObject {
         kept += review.filter { keys.contains($0.key) }
         review.removeAll { keys.contains($0.key) }
         save(review, "review.json")
-        save(kept, "kept.json")
+        saveKept()
         syncFailures()
     }
 
@@ -1108,7 +1217,7 @@ final class Engine: ObservableObject {
         }
         prune(&review); prune(&kept)
         guard dropped > 0 else { return }
-        save(review, "review.json"); save(kept, "kept.json"); syncFailures()
+        save(review, "review.json"); saveKept(); syncFailures()
         log("removed \(dropped) songs only in followed playlists from Pending review and Kept")
     }
 
@@ -1132,7 +1241,7 @@ final class Engine: ObservableObject {
         }
         prune(&review); prune(&kept)
         guard dropped > 0 else { return }
-        save(review, "review.json"); save(kept, "kept.json"); syncFailures()
+        save(review, "review.json"); saveKept(); syncFailures()
         log("\(dropped) songs in Pending review and Kept already have their new names in Music")
     }
 
@@ -1155,7 +1264,8 @@ final class Engine: ObservableObject {
 
     /// You kept this album's names and the suggestion is still the same one.
     private func isKept(_ rec: AlbumRecord) -> Bool {
-        kept.contains { $0.key == rec.key && $0.changes.map(\.after) == rec.changes.map(\.after) }
+        guard let mine = kept.first(where: { $0.key == rec.key }) else { return sharedKept.contains(rec.key) }  // kept on another Mac
+        return mine.changes.map(\.after) == rec.changes.map(\.after)
     }
 
     /// Restored albums are remembered like "Keep current names": runs suggest their names again only if the
@@ -1175,7 +1285,7 @@ final class Engine: ObservableObject {
             kept.append(r)
             review.removeAll { $0.key == key }
         }
-        save(kept, "kept.json")
+        saveKept()
         save(review, "review.json")
     }
 
@@ -1193,6 +1303,7 @@ final class Engine: ObservableObject {
     func forgetArtist(_ choice: ArtistChoice) {
         artistChoices.removeAll { $0 == choice }
         save(artistChoices, "artists.json")
+        pushShared()
     }
 
     /// Undoes "Keep current names": the albums go back to Pending review with the names they were suggested.
@@ -1203,7 +1314,7 @@ final class Engine: ObservableObject {
         review.removeAll { keys.contains($0.key) }
         review += back
         save(review, "review.json")
-        save(kept, "kept.json")
+        saveKept()
     }
 
     /// A text report for whoever helps debug Retag: versions, settings, what's saved, split albums with every
@@ -1261,8 +1372,11 @@ final class Engine: ObservableObject {
     func forgetSeen() {
         seen = []
         missed = []
+        dismissed = []
         save(seen, "seen.json")
         save(missed, "missed.json")
+        save(dismissed, "dismissed.json")
+        pushShared()
     }
 
     func clearCache() async { await catalog.clearCache() }

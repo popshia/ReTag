@@ -421,6 +421,16 @@
         }
       }
     },
+    "Albums and artist names you keep, and albums you remove from Not found, are shared with ReTag on your other Macs through iCloud Drive, in its ReTag folder.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你保留的專輯與演出者名稱，以及你從「找不到」移除的專輯，會透過 iCloud 雲碟的 ReTag 資料夾，與你其他 Mac 上的 ReTag 共用。"
+          }
+        }
+      }
+    },
     "Albums by language": {
       "localizations": {
         "zh-Hant": {
@@ -2907,6 +2917,26 @@
         }
       }
     },
+    "Remove from List": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從清單移除"
+          }
+        }
+      }
+    },
+    "Remove from list: ReTag stops looking for this album": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "從清單移除：ReTag 不再尋找這張專輯"
+          }
+        }
+      }
+    },
     "Rename": {
       "localizations": {
         "zh-Hant": {
@@ -3721,6 +3751,16 @@
         }
       }
     },
+    "The next run looks at every song again, not only new ones, and lists albums you removed from Not found again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次執行會重新檢查每首歌，不只新歌，並再次列出你從「找不到」移除的專輯。"
+          }
+        }
+      }
+    },
     "The next run looks at every song again, not only new ones.": {
       "localizations": {
         "zh-Hant": {
@@ -4309,6 +4349,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的資料庫中有 %lld 首歌同時存在你自己的檔案和 Apple Music 版本，所以「音樂」顯示成兩張專輯。刪除其中一份即可修正。"
+          }
+        }
+      }
+    },
+    "Your other Macs": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的其他 Mac"
           }
         }
       }

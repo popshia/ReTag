@@ -991,6 +991,10 @@ struct MissedBar: View {
                                 Text("Checked \(m.checked.formatted(.relative(presentation: .named)))")
                                     .foregroundStyle(.tertiary)
                             }
+                            Button { withAnimation(.snappy) { engine.dismissMissed(m.record.key) } } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(engine.running)
+                                .help("Remove from list: ReTag stops looking for this album")
+                                .accessibilityLabel("Remove from List")
                         }
                         .font(.app(.caption))
                     }
