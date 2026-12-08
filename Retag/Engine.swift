@@ -107,7 +107,8 @@ final class Engine: ObservableObject {
     @Published var writing = false                  // a write, merge or restore is changing Music
     @Published var progress: WriteProgress?         // where that write is, for the progress bar
     /// One thing at a time touches Music: no run during a write, no write during a run or another write.
-    var busy: Bool { running || writing || checkingSplits || checkingArtists }
+    var busy: Bool { running || writing || checkingSplits || checkingArtists || planning }
+    @Published var planning = false  // reading Music to say what Keep would rename
     /// Albums Music shows more than once, from the last split album check; saved, so the list outlives a relaunch.
     @Published var splits: [[AlbumRecord]] = []
     @Published var splitsChecked: Date?
@@ -139,6 +140,12 @@ final class Engine: ObservableObject {
     private var lastWrite: [String: String] = [:]
     @Published var apart: [[AlbumKey]] = []  // "Keep Separate" on Split albums: not listed together again
     @Published var kept: [AlbumRecord] = []  // "Keep current names": not suggested again, but can still be written
+    /// Albums the catalog didn't find, and when: their songs aren't marked seen, so Run looks again once a week.
+    @Published var missed: [Missed] = []
+    struct Missed: Codable { var record: AlbumRecord; var checked: Date }
+    static let retryAfter: TimeInterval = 7 * 24 * 3600
+    /// The last write, merge or rename, for the Undo notice it brings up.
+    @Published var undoable: Backup?
     @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
     @Published var recheck = false                 // settings changed since songs were checked: Run looks at every song
     @Published var upToDate: Date?                 // when Run last found no new songs, so the last run's results stay
@@ -178,6 +185,14 @@ final class Engine: ObservableObject {
         kept = load("kept.json") ?? []
         splits = load("splits.json") ?? []
         apart = load("apart.json") ?? []
+        missed = load("missed.json") ?? []
+        // albums not found before 3.3 were marked seen and never looked at again: look again on the next Run
+        let known = Set(missed.map(\.record.key))
+        for r in results where r.status == .notFound && !known.contains(r.key) {
+            missed.append(Missed(record: r, checked: .distantPast))
+            seen.subtract(r.memberIDs)
+        }
+        if missed.count > known.count { save(missed, "missed.json"); save(seen, "seen.json") }
         splitsChecked = defaults.object(forKey: Pref.splitsChecked) as? Date
         artistGroups = load("artistGroups.json") ?? []
         artistChoices = load("artists.json") ?? []
@@ -344,14 +359,46 @@ final class Engine: ObservableObject {
 
     func backgroundRun(reason: String) {
         guard !busy else { return }
+        // talking to Music opens it: a check you didn't start waits until you open Music yourself
+        guard NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.apple.Music" }) else {
+            log("\(reason): Music isn't open, not checking")
+            return
+        }
         Task {
             // Music also saves its library for play counts: read only the IDs first and stop if no song is new
             let wholeLibrary = defaults.bool(forKey: Pref.wholeLibrary)
-            if let ids = try? await MusicBridge.ids(wholeLibrary ? nil : sources), ids.allSatisfy(seen.contains) {
+            let waiting = notDue
+            if let ids = try? await MusicBridge.ids(wholeLibrary ? nil : sources), ids.allSatisfy({ seen.contains($0) || waiting.contains($0) }) {
                 log("\(reason): no new songs in \(wholeLibrary ? "the library" : "the sources")")
                 return
             }
             start(.newOnly, autoWrite: defaults.bool(forKey: Pref.backgroundAutoWrite), background: true, reason: reason)
+        }
+    }
+
+    /// Songs of albums the catalog didn't find in the last week: Run leaves them until then.
+    private var notDue: Set<String> {
+        Set(missed.filter { Date().timeIntervalSince($0.checked) < Self.retryAfter }.flatMap(\.record.memberIDs))
+    }
+
+    /// Looks for albums the catalog didn't find again now, as if their songs had been dragged in.
+    func searchAgain(_ records: [AlbumRecord]) {
+        guard !busy else { return }
+        let ids = Set(records.flatMap(\.memberIDs))
+        Task {
+            do {
+                let read = try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)
+                droppedTracks = read.filter { ids.contains($0.persistentID) }
+                dropPlaylists = []
+                guard !droppedTracks.isEmpty else {
+                    missed.removeAll { m in records.contains { $0.key == m.record.key } }  // gone from Music
+                    save(missed, "missed.json")
+                    return
+                }
+                start(.songs(Set(droppedTracks.map(\.persistentID))))
+            } catch {
+                report(error)
+            }
         }
     }
 
@@ -431,6 +478,7 @@ final class Engine: ObservableObject {
         lastStopped = false
         defaults.set(false, forKey: "lastStopped")
         var toWrite: [AlbumRecord] = []  // confident albums, written at the end; kept for review if the run doesn't get there
+        var changed = 0  // albums of this run with new names
         let activity = defaults.bool(forKey: Pref.keepAwake)
             ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "ReTag run") : nil
         defer {
@@ -475,12 +523,13 @@ final class Engine: ObservableObject {
             }
             tracksByID = Dictionary((library + source).map { ($0.persistentID, $0) }, uniquingKeysWith: { a, _ in a })
             dropApplied(tracksByID)
-            let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen) : nil
+            if !dropped { missed.removeAll { !$0.record.memberIDs.contains { tracksByID[$0] != nil } } }  // gone from Music
+            let only = mode == .newOnly ? Set(source.map(\.persistentID)).subtracting(seen).subtracting(notDue) : nil
             let groups = Planner.groups(sourceTracks: source, libraryTracks: library, only: only)
             if mode == .newOnly && groups.isEmpty {
                 // nothing new: keep the last run's results and say so rather than reporting 0 albums checked
                 log("run new songs: none since the last run (\(source.count) songs in \(wholeLibrary ? "the library" : "the sources"))")
-                seen.formUnion(allSource.map(\.persistentID))
+                markSeen(allSource)
                 save(seen, "seen.json")
                 if !background { upToDate = Date() }
                 return
@@ -516,45 +565,50 @@ final class Engine: ObservableObject {
                 for (g, rec) in zip(batch, recs) {
                     results.removeAll { $0.key == rec.key }  // a background check revisits an album when it gains a song
                     results.append(rec)
+                    missed.removeAll { $0.record.key == rec.key }
+                    if rec.status == .notFound { missed.append(Missed(record: rec, checked: Date())) }
                     if !rec.changes.isEmpty {
+                        changed += 1
                         // albums you kept or restored stay as they are: never written behind your back
                         if autoWrite && rec.isConfident && !isKept(rec) { toWrite.append(rec) } else { addToReview(rec) }
                     } else if rec.status != .notFound {  // nothing to change any more: drop old suggestions
                         review.removeAll { $0.key == rec.key }
                         kept.removeAll { $0.key == rec.key }
                     }
-                    seen.formUnion(g.members.map(\.persistentID))
+                    markSeen(g.members)
                     done += 1
                 }
                 save(seen, "seen.json")
                 save(results, "results.json")
+                save(missed, "missed.json")
             }
-            seen.formUnion(allSource.map(\.persistentID))  // songs without an album, and skipped songs, are not revisited either
+            markSeen(allSource)  // songs without an album, and skipped songs, are not revisited either
             if mode == .full && recheck { recheck = false; defaults.set(false, forKey: Pref.recheck) }
-            finish(toWrite: toWrite, background: background, reason: reason)
+            finish(toWrite: toWrite, changed: changed, background: background, reason: reason)
         } catch is CancellationError {
             log("stopped after \(done) of \(total) albums")
             lastStopped = true
             defaults.set(true, forKey: "lastStopped")
             toWrite.forEach(addToReview)  // their songs count as checked, so they'd never come back otherwise
-            finish(toWrite: [], background: background, reason: reason)
+            finish(toWrite: [], changed: changed, background: background, reason: reason)
         } catch {
             report(error)
             toWrite.forEach(addToReview)
-            finish(toWrite: [], background: background, reason: reason)  // still records the run and saves what was checked
+            finish(toWrite: [], changed: changed, background: background, reason: reason)  // still records the run and saves what was checked
         }
     }
 
-    private func finish(toWrite: [AlbumRecord], background: Bool, reason: String?) {
+    private func finish(toWrite: [AlbumRecord], changed changes: Int, background: Bool, reason: String?) {
         save(seen, "seen.json")
         save(results, "results.json")
+        save(missed, "missed.json")
+        let checked = done  // this run's albums, not the whole list a drop or background check adds to
         Task {
             var written = 0
             if !toWrite.isEmpty { written = await write(toWrite, auto: true) }
-            let changes = results.filter { !$0.changes.isEmpty }.count
             lastRun = Date()
-            lastCounts = [results.count, changes, written]  // Review's count is live on the Deck
-            log("finished: \(results.count) albums checked, \(changes) with changes, \(written) songs written")
+            lastCounts = [checked, changes, written]  // Review's count is live on the Deck
+            log("finished: \(checked) albums checked, \(changes) with changes, \(written) songs written")
             defaults.set(lastRun, forKey: "lastRun")
             defaults.set(lastCounts, forKey: "lastCounts")
             if background && (written > 0 || changes > 0) { notify(title: reason ?? "ReTag", body: lastSummary) }
@@ -571,6 +625,12 @@ final class Engine: ObservableObject {
         review.removeAll { $0.key == rec.key }
         review.append(rec)
         save(review, "review.json")
+    }
+
+    /// Marks songs as checked, except those of albums the catalog didn't find, which Run looks at again later.
+    private func markSeen(_ tracks: [LocalTrack]) {
+        let waiting = Set(missed.flatMap(\.record.memberIDs))
+        seen.formUnion(tracks.map(\.persistentID).filter { !waiting.contains($0) })
     }
 
     // MARK: writing
@@ -695,6 +755,7 @@ final class Engine: ObservableObject {
         let file = historyDir.appendingPathComponent(backup.file)
         defer { loadHistory(); phase = String(localized: "Ready"); endProgress() }
         lastWrite = [:]  // so a failed write never shows the reasons of the one before
+        undoable = nil
         var saved = false
         do {
             try enc.encode(backup).write(to: file, options: .atomic)  // before any write
@@ -709,6 +770,7 @@ final class Engine: ObservableObject {
             var done = backup  // saved again with what didn't stick, for History
             done.failed = Dictionary(uniqueKeysWithValues: after.keys.filter { !ok.contains($0) }.map { ($0, Self.reason(res[$0])) })
             try? enc.encode(done).write(to: file, options: .atomic)
+            if kind != .restore && !ok.isEmpty { undoable = done }
             return ok
         } catch {
             report(error)
@@ -891,9 +953,38 @@ final class Engine: ObservableObject {
         }
     }
 
-    /// Gives every song that uses another of the artist's names `keep` instead, after a backup, and keeps that name
-    /// in later runs.
-    func keepArtist(_ group: ArtistGroup, keep: String) async {
+    /// What keeping `keep` would change: every song that uses another of the artist's names, read from Music now.
+    struct RenamePlan {
+        var keep: String
+        var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
+        var titles: Int { after.values.filter { $0[.name] != nil }.count }
+        var albums: Int { Set(after.compactMap { $0.value[.album] }).count }
+    }
+
+    func renamePlan(_ group: ArtistGroup, keep: String) async -> RenamePlan? {
+        guard !busy else { return nil }
+        planning = true
+        defer { planning = false }
+        do {
+            let tracks = try await MusicBridge.tracks(nil)
+            for t in tracks { tracksByID[t.persistentID] = t }
+            let map = Dictionary(group.names.filter { $0 != keep }.map { ($0, keep) }, uniquingKeysWith: { a, _ in a })
+            var plan = RenamePlan(keep: keep)
+            for t in tracks {
+                for f in Field.allCases {
+                    let v = t.value(f), n = ArtistNames.rename(v, field: f, map)
+                    if n != v { plan.after[t.persistentID, default: [:]][f] = n; plan.before[t.persistentID, default: [:]][f] = v }
+                }
+            }
+            return plan
+        } catch {
+            report(error)
+            return nil
+        }
+    }
+
+    /// Keeps `keep` for this artist in later runs and, with a plan, gives its songs that name now, after a backup.
+    func keepArtist(_ group: ArtistGroup, keep: String, plan: RenamePlan? = nil) async {
         guard !busy else { return }
         let others = group.names.filter { $0 != keep }
         artistChoices.removeAll { c in group.names.contains(c.keep) || c.others.contains(where: group.names.contains) }
@@ -901,43 +992,31 @@ final class Engine: ObservableObject {
         save(artistChoices, "artists.json")
         writing = true
         defer { writing = false }
-        do {
-            let tracks = try await MusicBridge.tracks(nil)
-            for t in tracks { tracksByID[t.persistentID] = t }
-            let map = Dictionary(others.map { ($0, keep) }, uniquingKeysWith: { a, _ in a })
-            var after: [String: [Field: String]] = [:], before: [String: [Field: String]] = [:]
-            for t in tracks {
-                for f in Field.allCases {
-                    let v = t.value(f), n = ArtistNames.rename(v, map)
-                    if n != v { after[t.persistentID, default: [:]][f] = n; before[t.persistentID, default: [:]][f] = v }
-                }
+        if let plan, !plan.after.isEmpty {
+            var labels: [String: AlbumRecord] = [:]
+            for (pid, a) in plan.after {
+                guard let t = tracksByID[pid] else { continue }
+                let key = AlbumKey(album: a[.album] ?? t.album, albumArtist: a[.albumArtist] ?? t.albumArtist)
+                labels[pid] = albums.first { $0.memberIDs.contains(pid) } ?? AlbumRecord(key: key, displayArtist: keep, status: .noChange)
             }
-            if !after.isEmpty {
-                var labels: [String: AlbumRecord] = [:]
-                for (pid, a) in after {
-                    let t = tracksByID[pid]!, key = AlbumKey(album: a[.album] ?? t.album, albumArtist: a[.albumArtist] ?? t.albumArtist)
-                    labels[pid] = albums.first { $0.memberIDs.contains(pid) } ?? AlbumRecord(key: key, displayArtist: keep, status: .noChange)
-                }
-                let ok = await apply(after: after, before: before, albums: Array(Set(labels.values.map(\.key.album))), labels: labels, kind: .rename)
-                log("keep artist name \(keep) for \(others): \(ok.count) of \(after.count) songs")
-                if ok.count < after.count && error == nil {
-                    error = plain(AttributedString(localized: "^[\(after.count - ok.count) song](inflect: true) didn't take the new name. Your backup is in History."))
-                }
-                let keys = Set(ok.compactMap { tracksByID[$0]?.albumKey })
-                await rejoinSplit(Set(tracksByID.values.filter { keys.contains($0.albumKey) }.map(\.persistentID)))
+            let ok = await apply(after: plan.after, before: plan.before, albums: Array(Set(labels.values.map(\.key.album))), labels: labels, kind: .rename)
+            log("keep artist name \(keep) for \(others): \(ok.count) of \(plan.after.count) songs")
+            if ok.count < plan.after.count && error == nil {
+                error = plain(AttributedString(localized: "^[\(plan.after.count - ok.count) song](inflect: true) didn't take the new name. Your backup is in History."))
             }
-            settleKeptNames()
-            let now = Array(tracksByID.values)
-            artistGroups = artistGroups.map { g in
-                guard g.names.contains(keep) else { return g }
-                var g = g
-                for n in g.names { g.songs[n] = now.filter { Set(ArtistNames.split($0.artist) + ArtistNames.split($0.albumArtist)).contains(n) }.count }
-                return g
-            }
-            save(artistGroups, "artistGroups.json")
-        } catch {
-            report(error)
+            let keys = Set(ok.compactMap { tracksByID[$0]?.albumKey })
+            await rejoinSplit(Set(tracksByID.values.filter { keys.contains($0.albumKey) }.map(\.persistentID)))
         }
+        settleKeptNames()
+        let now = Array(tracksByID.values)
+        guard !now.isEmpty else { return }  // nothing read: the counts stay as the last check found them
+        artistGroups = artistGroups.map { g in
+            guard g.names.contains(keep) else { return g }
+            var g = g
+            for n in g.names { g.songs[n] = now.filter { Set(ArtistNames.split($0.artist) + ArtistNames.split($0.albumArtist)).contains(n) }.count }
+            return g
+        }
+        save(artistGroups, "artistGroups.json")
     }
 
     /// Suggestions waiting for you lose the names you chose not to keep; albums left with nothing to change go.
@@ -1167,7 +1246,9 @@ final class Engine: ObservableObject {
 
     func forgetSeen() {
         seen = []
+        missed = []
         save(seen, "seen.json")
+        save(missed, "missed.json")
     }
 
     func clearCache() async { await catalog.clearCache() }

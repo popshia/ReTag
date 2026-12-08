@@ -17,6 +17,14 @@ final class ArtistTests: XCTestCase {
         XCTAssertEqual(ArtistNames.rename("Asiaboy & 國蛋", asia), "Asiaboy 禁藥王 & 國蛋")
     }
 
+    func testSongAndAlbumNamesChangeOnlyInTheFeaturingPart() {
+        let lucky = ["LUCKY": "Lucky"]
+        XCTAssertEqual(ArtistNames.rename("GET LUCKY", field: .name, lucky), "GET LUCKY")
+        XCTAssertEqual(ArtistNames.rename("Run (feat. LUCKY & 國蛋)", field: .name, lucky), "Run (feat. Lucky & 國蛋)")
+        XCTAssertEqual(ArtistNames.rename("Run [with LUCKY]", field: .album, lucky), "Run [with Lucky]")
+        XCTAssertEqual(ArtistNames.rename("LUCKY & 國蛋", field: .artist, lucky), "Lucky & 國蛋")
+    }
+
     func testKeptNamesDropChangesThatWouldUndoThem() {
         let c = TrackChange(persistentID: "a", before: [.artist: "GorDoN", .name: "Steak"], after: [.artist: "國蛋", .name: "牛排"])
         XCTAssertEqual(ArtistNames.apply(map, to: c)?.after, [.name: "牛排"])

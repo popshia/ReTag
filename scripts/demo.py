@@ -206,7 +206,9 @@ def write_data():
     for f in os.listdir(os.path.join(DATA, "History")):
         os.remove(os.path.join(DATA, "History", f))
     for name, value in (("results.json", recs), ("review.json", review), ("kept.json", kept), ("failures.json", failures), ("seen.json", []),
-                        ("splits.json", splits), ("artistGroups.json", ARTISTS), ("artists.json", [{"keep": "Jerry Li", "others": ["李權哲"]}])):
+                        ("splits.json", splits), ("artistGroups.json", ARTISTS), ("artists.json", [{"keep": "Jerry Li", "others": ["李權哲"]}]),
+                        ("missed.json", [{"record": r, "checked": (datetime.now(timezone.utc) - timedelta(days=2)).replace(microsecond=0).isoformat().replace("+00:00", "Z")}
+                                         for r in recs if r["status"] == "notFound"])):
         json.dump(value, open(os.path.join(DATA, name), "w"), ensure_ascii=False)
     for b in backups:
         json.dump(b, open(os.path.join(DATA, "History", b["file"]), "w"), ensure_ascii=False)

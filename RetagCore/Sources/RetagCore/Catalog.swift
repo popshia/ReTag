@@ -100,6 +100,25 @@ public actor Catalog {
 
     nonisolated func albumFile(_ id: Int, _ store: String) -> URL { cacheDir.appendingPathComponent("album-\(store)-\(id).json") }
 
+    /// Album IDs from Apple Music's own web search, for songs the search API doesn't list yet: new releases reach
+    /// it days after they reach the store. Only answers that found something are kept.
+    /// shortcut: reads album links out of the search page; the Apple Music API with a developer token searches directly.
+    public func webAlbums(_ term: String, store: String) async -> [Int] {
+        let file = cacheDir.appendingPathComponent(Self.cacheName("web", ["term": term, "country": store]))
+        if let data = Self.fresh(file), let ids = try? JSONDecoder().decode([Int].self, from: data) { return ids }
+        var comps = URLComponents(string: "https://music.apple.com/\(store)/search")!
+        comps.queryItems = [URLQueryItem(name: "term", value: term)]
+        guard let url = comps.url else { return [] }
+        var req = URLRequest(url: url, timeoutInterval: 20)
+        req.setValue("retag/1.0", forHTTPHeaderField: "User-Agent")
+        guard let (data, _) = try? await URLSession.shared.data(for: req), let html = String(data: data, encoding: .utf8) else { return [] }
+        var ids: [Int] = []
+        for m in html.matches(of: #/\/album\/[^\/"?\\]+\/(\d+)/#) { if let id = Int(m.1), !ids.contains(id) { ids.append(id) } }
+        ids = Array(ids.prefix(5))
+        if !ids.isEmpty, let data = try? JSONEncoder().encode(ids) { try? data.write(to: file, options: .atomic) }
+        return ids
+    }
+
     /// The artist's picture on Apple Music, read from the artist page's preview image (the free search API has none).
     /// shortcut: depends on the page's og:image tag; the Apple Music API with a developer token has artwork directly.
     public func artistPhoto(id: Int, store: String) async -> URL? {

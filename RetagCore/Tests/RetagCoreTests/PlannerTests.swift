@@ -94,7 +94,7 @@ final class DuplicateTests: XCTestCase {
     func record(_ artist: String, _ songs: [(String, Int, String?)]) -> AlbumRecord {
         var r = AlbumRecord(key: AlbumKey(album: "hue", albumArtist: artist), displayArtist: "hue", status: .noChange, collectionId: 1)
         r.memberIDs = songs.map(\.0)
-        r.members = songs.map { Member(id: $0.0, disc: 1, track: $0.1, cloud: $0.2) }
+        r.members = songs.map { Member(id: $0.0, disc: 1, track: $0.1, cloud: $0.2, title: "Song \($0.1)") }
         return r
     }
 
@@ -104,6 +104,16 @@ final class DuplicateTests: XCTestCase {
         let dup = Planner.duplicates([own, am])
         XCTAssertEqual(dup?.own, ["o1", "o2"])  // o3 has no Apple Music twin: it stays
         XCTAssertEqual(dup?.appleMusic, ["a1", "a2"])
+    }
+
+    func testADifferentSongAtTheSameNumberStays() {
+        // the Apple Music re-release has a bonus song at 2, so only song 1 is in the library twice
+        var am = record("hue", [("a1", 1, "subscription"), ("a2", 2, "subscription")])
+        am.members![1].title = "Bonus"
+        XCTAssertEqual(Planner.duplicates([record("", [("o1", 1, "uploaded"), ("o2", 2, "uploaded")]), am])?.own, ["o1"])
+        var untitled = record("", [("o1", 1, "uploaded")])
+        untitled.members![0].title = nil  // saved before song names were kept: never a twin
+        XCTAssertNil(Planner.duplicates([untitled, record("hue", [("a1", 1, "subscription")])]))
     }
 
     func testDifferentNamesAreNotDuplicates() {

@@ -60,6 +60,18 @@ public enum ArtistNames {
 
     static func isWordChar(_ c: Character) -> Bool { c.isLetter || c.isNumber }
 
+    /// `rename` for one field: artist fields are credits, so every name in them; song and album names only inside a
+    /// featuring part ("Song (feat. 國蛋)"), so a song or album that merely contains the name ("GET LUCKY") stays.
+    public static func rename(_ s: String, field: Field, _ map: [String: String]) -> String {
+        if field == .artist || field == .albumArtist { return rename(s, map) }
+        var out = "", i = s.startIndex
+        for m in s.matches(of: #/[(\[](?i:feat\.|ft\.|featuring|with)\s[^)\]]*[)\]]/#) {
+            out += s[i..<m.range.lowerBound] + rename(String(s[m.range]), map)
+            i = m.range.upperBound
+        }
+        return out + s[i...]
+    }
+
     /// The single artists in a credit: "國蛋 & 蛋堡", "A, B & C", "A feat. B".
     public static func split(_ credit: String) -> [String] {
         credit.split(separator: #/\s*(?:&|,|、|＆)\s*|\s+(?:x|X|feat\.|ft\.|with)\s+/#)
@@ -101,7 +113,7 @@ public enum ArtistNames {
         guard !map.isEmpty else { return change }
         var c = change
         for (f, v) in change.after {
-            let kept = rename(v, map)
+            let kept = rename(v, field: f, map)
             if kept == change.before[f] { c.after[f] = nil; c.before[f] = nil } else { c.after[f] = kept }
         }
         return c.after.isEmpty ? nil : c

@@ -149,9 +149,12 @@ struct ContentView: View {
             .overlay(alignment: .bottom) {
                 if let p = engine.progress, lastPane != .overview {
                     WriteBar(progress: p).padding(20).transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let b = engine.undoable, !engine.busy {
+                    UndoNotice(backup: b).padding(20).transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .animation(.easeOut(duration: 0.2), value: engine.progress == nil)
+            .animation(.easeOut(duration: 0.2), value: engine.undoable?.file)
         }
         // songs and albums dragged from Music: Retag checks just their albums
         .onDrop(of: [.musicItems, .musicPlaylistItems], isTargeted: $dropping) { _ in
@@ -226,6 +229,44 @@ extension AlbumStatus {
 }
 
 /// What a write, merge or restore is doing: the album it has reached and how many songs are done.
+/// After a write, merge or rename: what changed, and Undo, which restores it as History would. Goes after 10 seconds.
+struct UndoNotice: View {
+    @EnvironmentObject var engine: Engine
+    var backup: Backup
+
+    var title: String {
+        let n = backup.after.count - (backup.failed?.count ?? 0)
+        return switch backup.kind {
+        case "merge": plain(AttributedString(localized: "Merged ^[\(n) song](inflect: true)"))
+        case "rename": plain(AttributedString(localized: "Renamed ^[\(n) song](inflect: true)"))
+        default: plain(AttributedString(localized: "Wrote new names to ^[\(n) song](inflect: true)"))
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.app(.title3))
+            Text(title).font(.app(.callout).weight(.semibold)).monospacedDigit()
+            Spacer(minLength: 12)
+            Button("Undo") {
+                engine.undoable = nil
+                Task { await engine.restore(backup) }
+            }
+            .glassButton()
+            .help("Put back the names these songs had before. History keeps this change too.")
+            Button { engine.undoable = nil } label: { Image(systemName: "xmark") }
+                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Dismiss")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: 520)
+        .glassPanel(cornerRadius: 14)
+        .task(id: backup.file) {
+            try? await Task.sleep(for: .seconds(10))
+            if engine.undoable?.file == backup.file { engine.undoable = nil }
+        }
+    }
+}
+
 struct WriteBar: View {
     var progress: WriteProgress
 
@@ -688,6 +729,9 @@ struct AlbumListView: View {
         let v = visible()
         VStack(spacing: 0) {
             header(v)
+            if !engine.missed.isEmpty && query.isEmpty {
+                MissedBar().padding(.horizontal, 20).padding(.bottom, 8).frame(maxWidth: 1240)
+            }
             if v.all.isEmpty {
                 Group {
                 if !query.isEmpty {
@@ -903,6 +947,51 @@ struct AlbumListView: View {
         .padding(.horizontal, 20).padding(.vertical, 12)
         .frame(maxWidth: 1240)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Albums the catalog didn't find: why, when ReTag looks again, and a button to look now.
+struct MissedBar: View {
+    @EnvironmentObject var engine: Engine
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.app(.title3)).frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(plain(AttributedString(localized: "^[\(engine.missed.count) album](inflect: true) not found in Apple Music")))
+                        .font(.app(.callout).weight(.semibold))
+                    Text("New releases can take a few days to reach Apple's search. ReTag looks again every week.")
+                        .font(.app(.caption)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button(open ? "Hide" : "Show") { withAnimation(.snappy) { open.toggle() } }.glassButton()
+                Button("Search Again") { engine.searchAgain(engine.missed.map(\.record)) }
+                    .glassButton().disabled(engine.busy)
+                    .help("Look for these albums in Apple Music now")
+            }
+            if open {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(engine.missed, id: \.record.key) { m in
+                        HStack(spacing: 10) {
+                            Sleeve(artwork: m.record.artworkURL(size: 80), size: 28)
+                            Text(verbatim: m.record.key.album).lineLimit(1)
+                            Text(verbatim: m.record.displayArtist).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 8)
+                            if m.checked > .distantPast {
+                                Text("Checked \(m.checked.formatted(.relative(presentation: .named)))")
+                                    .foregroundStyle(.tertiary)
+                            }
+                        }
+                        .font(.app(.caption))
+                    }
+                }
+                .padding(.leading, 36)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .glassPanel(cornerRadius: 14)
     }
 }
 
@@ -1350,6 +1439,7 @@ struct ArtistLine: View {
     @EnvironmentObject var engine: Engine
     var group: ArtistGroup
     @State private var picked: String?
+    @State private var plan: Engine.RenamePlan?  // asks before renaming
 
     var chosen: String? { engine.artistChoices.first { group.names.contains($0.keep) }?.keep }
     var keep: String { picked ?? chosen ?? group.names[0] }
@@ -1394,12 +1484,39 @@ struct ArtistLine: View {
             }
             .padding(2)
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.06)))
-            Button("Keep") { Task { await engine.keepArtist(group, keep: keep) } }
+            Button("Keep") {
+                let keep = keep
+                Task {
+                    guard toRename > 0 else { await engine.keepArtist(group, keep: keep); return }
+                    guard let p = await engine.renamePlan(group, keep: keep) else { return }
+                    if p.after.isEmpty { await engine.keepArtist(group, keep: keep) } else { plan = p }
+                }
+            }
                 .glassButton(prominent: true).disabled(engine.busy || (toRename == 0 && chosen == keep))
                 .help(toRename > 0 ? plain(AttributedString(localized: "^[\(toRename) song](inflect: true) will be renamed to \(keep). A backup is saved in History first."))
                                    : String(localized: "Later runs keep \(keep)"))
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
+        .confirmationDialog(plain(AttributedString(localized: "Rename ^[\(plan?.after.count ?? 0) song](inflect: true) to \(plan?.keep ?? "")?")),
+                            isPresented: Binding(get: { plan != nil }, set: { if !$0 { plan = nil } })) {
+            Button("Rename") {
+                guard let p = plan else { return }
+                plan = nil
+                Task { await engine.keepArtist(group, keep: p.keep, plan: p) }
+            }
+        } message: {
+            Text(Self.planDetail(plan))
+        }
+    }
+
+    /// What the rename touches besides the artist: names that credit the artist in a featuring part.
+    static func planDetail(_ plan: Engine.RenamePlan?) -> String {
+        guard let plan else { return "" }
+        var parts: [String] = []
+        if plan.titles > 0 { parts.append(plain(AttributedString(localized: "^[\(plan.titles) song name](inflect: true) with the artist in “feat.” change too."))) }
+        if plan.albums > 0 { parts.append(plain(AttributedString(localized: "^[\(plan.albums) album name](inflect: true) with the artist in “feat.” change too."))) }
+        parts.append(String(localized: "A backup is saved in History first."))
+        return parts.joined(separator: " ")
     }
 
     func option(_ name: String) -> some View {
@@ -1542,8 +1659,18 @@ struct SplitGroupCard: View {
                 }
             }
         } message: {
-            Text("Deleted songs leave your library and every playlist, with their play counts and ratings. Your own files are also removed from iCloud Music Library on your other devices. This can't be undone from History.")
+            Text(verbatim: (dup.map { songList($0.own) } ?? "") + "\n\n"
+                 + String(localized: "Deleted songs leave your library and every playlist, with their play counts and ratings. Your own files are also removed from iCloud Music Library on your other devices. This can't be undone from History."))
         }
+    }
+
+    /// The doubled songs by name, for the delete confirmation: the same songs whichever copy goes.
+    func songList(_ ids: [String]) -> String {
+        let byID = Dictionary(group.flatMap { $0.members ?? [] }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let songs = ids.compactMap { byID[$0] }.sorted { ($0.disc, $0.track) < ($1.disc, $1.track) }
+        var lines = songs.prefix(12).map { "\($0.track). \($0.title ?? engine.songName($0.id) ?? "")" }
+        if songs.count > 12 { lines.append(plain(AttributedString(localized: "and ^[\(songs.count - 12) more song](inflect: true)"))) }
+        return lines.joined(separator: "\n")
     }
 
     func nameRow(_ r: AlbumRecord) -> some View {

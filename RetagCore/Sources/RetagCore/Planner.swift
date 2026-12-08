@@ -129,19 +129,33 @@ public struct Planner: Sendable {
                 return (hit, store)
             }
         }
+        // not in the search API yet: Apple Music's web search, then the albums it lists, by song, album and length
+        // (not artist: the artists may carry names you kept)
+        for store in lookupStores.prefix(1) {
+            let ids = await catalog.webAlbums(seed.name, store: store)
+            guard !ids.isEmpty else { continue }
+            let rows = try await catalog.albumTracks(ids, store: store)
+            if let hit = ids.lazy.compactMap({ rows[$0] }).joined().first(where: { r in
+                Matcher.norm(r.trackName) == Matcher.norm(seed.name) && Matcher.norm(r.collectionName) == Matcher.norm(seed.album)
+                    && Matcher.closeDuration(seed.duration, r.trackTimeMillis)
+            }) { return (hit, store) }
+        }
         return nil
     }
 
     /// Songs that are in the library twice, once as your own file and once from Apple Music, spread over the
     /// albums of one split group. Music shows the two copies as two albums when their album artists differ.
-    /// Only songs with a twin on the same disc and track count: a song in one copy only stays out.
+    /// Only songs with a twin of the same name on the same disc and track: a song in one copy only stays out, and
+    /// so does a different song at that number (an edition with a bonus track in the middle), or a song whose name
+    /// ReTag doesn't know.
     public static func duplicates(_ group: [AlbumRecord]) -> (own: [String], appleMusic: [String])? {
         let members = group.flatMap { $0.members ?? [] }.filter { $0.cloud != nil && $0.track > 0 }
+        let twins = { (a: Member, b: Member) in a.title.map(loose).map { !$0.isEmpty && $0 == b.title.map(loose) } ?? false }
         var own: [String] = [], appleMusic: [String] = []
         for (_, same) in Dictionary(grouping: members, by: { [$0.disc, $0.track] }) {
             let am = same.filter(\.isAppleMusic), mine = same.filter { !$0.isAppleMusic }
-            guard !am.isEmpty && !mine.isEmpty else { continue }
-            own += mine.map(\.id); appleMusic += am.map(\.id)
+            own += mine.filter { m in am.contains { twins($0, m) } }.map(\.id)
+            appleMusic += am.filter { a in mine.contains { twins(a, $0) } }.map(\.id)
         }
         return own.isEmpty ? nil : (own.sorted(), appleMusic.sorted())
     }

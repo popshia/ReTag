@@ -45,7 +45,6 @@ public struct AlbumKey: Codable, Hashable, Sendable {
 /// The four fields retag rewrites.
 public enum Field: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
     case name, artist, album, albumArtist
-    public var isAlbumLevel: Bool { self == .album || self == .albumArtist }
 }
 
 public enum Region: String, Codable, CaseIterable, Sendable {
