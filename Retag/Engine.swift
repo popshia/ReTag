@@ -109,6 +109,7 @@ final class Engine: ObservableObject {
     /// One thing at a time touches Music: no run during a write, no write during a run or another write.
     var busy: Bool { running || writing || checkingSplits || checkingArtists || planning }
     @Published var planning = false  // reading Music to say what Keep would rename
+    @Published var searchingAgain = false  // Search Again, from reading Music until its run ends (not in busy: its run must start)
     /// Albums Music shows more than once, from the last split album check; saved, so the list outlives a relaunch.
     @Published var splits: [[AlbumRecord]] = []
     @Published var splitsChecked: Date?
@@ -383,9 +384,11 @@ final class Engine: ObservableObject {
 
     /// Looks for albums the catalog didn't find again now, as if their songs had been dragged in.
     func searchAgain(_ records: [AlbumRecord]) {
-        guard !busy else { return }
+        guard !busy, !searchingAgain else { return }
         let ids = Set(records.flatMap(\.memberIDs))
+        searchingAgain = true
         Task {
+            defer { searchingAgain = false }
             do {
                 let read = try await MusicBridge.tracks(nil) + MusicBridge.tracks(sources)
                 droppedTracks = read.filter { ids.contains($0.persistentID) }
@@ -396,6 +399,7 @@ final class Engine: ObservableObject {
                     return
                 }
                 start(.songs(Set(droppedTracks.map(\.persistentID))))
+                await task?.value
             } catch {
                 report(error)
             }

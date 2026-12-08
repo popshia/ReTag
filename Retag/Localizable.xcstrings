@@ -3143,6 +3143,16 @@
         }
       }
     },
+    "Searching…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在搜尋…"
+          }
+        }
+      }
+    },
     "Select %@": {
       "localizations": {
         "zh-Hant": {

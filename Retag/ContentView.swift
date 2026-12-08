@@ -968,8 +968,14 @@ struct MissedBar: View {
                 }
                 Spacer(minLength: 8)
                 Button(open ? "Hide" : "Show") { withAnimation(.snappy) { open.toggle() } }.glassButton()
-                Button("Search Again") { engine.searchAgain(engine.missed.map(\.record)) }
-                    .glassButton().disabled(engine.busy)
+                Button { engine.searchAgain(engine.missed.map(\.record)) } label: {
+                    if engine.searchingAgain {
+                        HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Searching…") }
+                    } else {
+                        Text("Search Again")
+                    }
+                }
+                    .glassButton().disabled(engine.busy || engine.searchingAgain)
                     .help("Look for these albums in Apple Music now")
             }
             if open {
