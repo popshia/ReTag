@@ -36,6 +36,11 @@ final class Updater: ObservableObject {
             let (data, _) = try await URLSession.shared.data(for: Self.feedRequest)
             releases = ReleaseFeed.parse(data).map { PastRelease(version: $0.version, date: $0.date, html: $0.html) }
             historyError = releases.isEmpty ? String(localized: "No releases found.") : nil
+            // a release out since the last check: About offers Install Update for it
+            if let latest = releases.first, Self.current.compare(latest.version, options: .numeric) == .orderedAscending {
+                update = Release(version: latest.version)
+                status = String(localized: "ReTag \(latest.version) is available.")
+            }
         } catch {
             historyError = error.localizedDescription
         }
