@@ -31,17 +31,18 @@ public enum ArtistNames {
     /// space, punctuation or the ends ("GorDoN & 蛋堡", "(feat. 蛋堡)"), never inside a longer word.
     public static func rename(_ s: String, _ map: [String: String]) -> String {
         guard !map.isEmpty, !s.isEmpty else { return s }
-        var out = s
-        for (from, to) in map.sorted(by: { $0.key.count > $1.key.count }) where out.contains(from) {
-            var result = "", rest = out[...]
-            while let r = rest.range(of: from) {
-                let before = r.lowerBound == out.startIndex ? nil : out[out.index(before: r.lowerBound)]
-                let after = r.upperBound == out.endIndex ? nil : out[r.upperBound]
-                let whole = !(before.map(isWordChar) ?? false) && !(after.map(isWordChar) ?? false)
-                result += String(rest[..<r.lowerBound]) + (whole ? to : from)
-                rest = out[r.upperBound...]
+        // One pass, longest name first, kept names included: "Asiaboy" inside a kept "Asiaboy 禁藥王" stays, and
+        // what was put in is never renamed again.
+        let names = Set(map.keys).union(map.values).sorted { $0.count > $1.count }
+        var out = "", i = s.startIndex
+        scan: while i < s.endIndex {
+            if i == s.startIndex || !isWordChar(s[s.index(before: i)]) {
+                for n in names where s[i...].hasPrefix(n) {
+                    let end = s.index(i, offsetBy: n.count)
+                    if end == s.endIndex || !isWordChar(s[end]) { out += map[n] ?? n; i = end; continue scan }
+                }
             }
-            out = result + rest
+            out.append(s[i]); i = s.index(after: i)
         }
         return out
     }

@@ -451,6 +451,16 @@
         }
       }
     },
+    "Albums kept apart": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分開保留的專輯"
+          }
+        }
+      }
+    },
     "Albums that keep their names": {
       "localizations": {
         "zh-Hant": {
@@ -507,6 +517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "有新名稱、等你決定寫入或保留目前名稱的專輯"
+          }
+        }
+      }
+    },
+    "Albums you chose Keep Separate for on Split albums. Check Library doesn't list them together again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在分散的專輯選了分開保留的專輯，檢查資料庫不會再把它們列在一起。"
           }
         }
       }
@@ -1831,6 +1851,16 @@
         }
       }
     },
+    "Keep Separate": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分開保留"
+          }
+        }
+      }
+    },
     "Keep current names": {
       "localizations": {
         "zh-Hant": {
@@ -1943,6 +1973,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "稍後"
+          }
+        }
+      }
+    },
+    "Let Check Library list these albums together again": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓檢查資料庫再把這些專輯列在一起"
           }
         }
       }
@@ -2243,6 +2283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你在「重複的藝人」選的名稱，之後執行不會改回去。"
+          }
+        }
+      }
+    },
+    "Names you kept are listed in Settings → Memory": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留的名字列在設定 → 記憶"
           }
         }
       }
@@ -3257,6 +3307,16 @@
         }
       }
     },
+    "Show Kept Names": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看保留的名字"
+          }
+        }
+      }
+    },
     "Show albums": {
       "localizations": {
         "zh-Hant": {
@@ -3751,6 +3811,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "主題"
+          }
+        }
+      }
+    },
+    "These are different albums. Check Library won't list them together again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這些是不同的專輯，檢查資料庫不會再把它們列在一起。"
           }
         }
       }
@@ -4333,12 +4403,12 @@
         }
       }
     },
-    "^[%lld artist](inflect: true) with songs under two names": {
+    "^[%lld artist](inflect: true) with more than one name": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 位藝人的歌曲用了兩個名字"
+            "value": "%lld 位藝人有不只一個名字"
           }
         }
       }

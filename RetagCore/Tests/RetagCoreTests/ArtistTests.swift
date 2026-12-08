@@ -10,6 +10,11 @@ final class ArtistTests: XCTestCase {
         XCTAssertEqual(ArtistNames.rename("顏社煮場秀: 國蛋 Live", map), "顏社煮場秀: GorDoN Live")
         XCTAssertEqual(ArtistNames.rename("蛋堡的歌", map), "蛋堡的歌")
         XCTAssertEqual(ArtistNames.rename("Soft Lipa", map), "Soft Lipa")
+        // a name inside the kept one stays, and a doubled name goes back to the kept one
+        let asia = ["Asiaboy": "Asiaboy 禁藥王", "Asiaboy 禁藥王 禁藥王": "Asiaboy 禁藥王"]
+        XCTAssertEqual(ArtistNames.rename("Asiaboy 禁藥王", asia), "Asiaboy 禁藥王")
+        XCTAssertEqual(ArtistNames.rename("Asiaboy 禁藥王 禁藥王", asia), "Asiaboy 禁藥王")
+        XCTAssertEqual(ArtistNames.rename("Asiaboy & 國蛋", asia), "Asiaboy 禁藥王 & 國蛋")
     }
 
     func testKeptNamesDropChangesThatWouldUndoThem() {

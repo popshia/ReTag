@@ -132,7 +132,7 @@ struct ContentView: View {
                 SidebarRow(title: "Deck", icon: "opticaldisc").tag(Pane.overview)
                 Section {
                     SidebarRow(title: "Review", icon: "square.stack", count: engine.reviewCount(hiding: hiddenOrigins)).tag(Pane.albums)
-                    SidebarRow(title: "Duplicate artists", icon: "person.2", count: engine.artistGroups.filter { $0.inUse.count > 1 }.count).tag(Pane.artists)
+                    SidebarRow(title: "Duplicate artists", icon: "person.2", count: engine.openArtistGroups.count).tag(Pane.artists)
                     SidebarRow(title: "Split albums", icon: "square.split.2x1", count: engine.splits.count).tag(Pane.splits)
                     SidebarRow(title: "History", icon: "clock.arrow.circlepath").tag(Pane.history)
                 } header: {
@@ -1200,9 +1200,11 @@ struct SplitsView: View {
 /// Artists whose songs carry names in more than one language: one card each, to pick the name to keep.
 struct ArtistsView: View {
     @EnvironmentObject var engine: Engine
+    @AppStorage(SettingsView.tabKey) private var settingsTab = "general"
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let groups = engine.artistGroups
+        let groups = engine.openArtistGroups
         Group {
             if groups.isEmpty {
                 ContentUnavailableView {
@@ -1213,11 +1215,16 @@ struct ArtistsView: View {
                          : "No artist in your library goes by more than one name.")
                 } actions: {
                     checkButton(prominent: true)
+                    if !engine.artistChoices.isEmpty {
+                        Button { settingsTab = "memory"; openSettings() } label: { Label("Show Kept Names", systemImage: "brain") }
+                            .glassButton(prominent: false)
+                            .help("Names you kept are listed in Settings → Memory")
+                    }
                 }
             } else {
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        header(groups.filter { $0.inUse.count > 1 }.count)
+                        header(groups.count)
                         ForEach(groups, id: \.self) { ArtistCard(group: $0) }
                     }
                     .padding(20)
@@ -1232,7 +1239,7 @@ struct ArtistsView: View {
     func header(_ count: Int) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("^[\(count) artist](inflect: true) with songs under two names").font(.app(.headline))
+                Text("^[\(count) artist](inflect: true) with more than one name").font(.app(.headline))
                 if let date = engine.artistsChecked {
                     Text("Checked \(date.formatted(.relative(presentation: .named))). Pick the name to keep on each card.")
                         .font(.app(.caption)).foregroundStyle(.secondary)
@@ -1356,8 +1363,9 @@ struct SplitGroupCard: View {
                 }
             }
             .glassPanel(cornerRadius: 12)
-            HStack {
+            HStack(spacing: 12) {
                 Spacer()
+                separateButton
                 Button("Rejoin") { Task { await engine.rejoin(group) } }
                     .glassButton(prominent: true).disabled(engine.busy)
                     .help("The names stay as they are")
@@ -1365,6 +1373,12 @@ struct SplitGroupCard: View {
         }
         .padding(16)
         .card()
+    }
+
+    var separateButton: some View {
+        Button("Keep Separate") { engine.keepApart(group) }
+            .glassButton(prominent: false).disabled(engine.busy)
+            .help("These are different albums. Check Library won't list them together again.")
     }
 
     /// "Tracks 2, 3, 4, 7" ("1-2, 2-5" on more than one disc): which songs Music put in this copy.
@@ -1411,6 +1425,7 @@ struct SplitGroupCard: View {
                         .glassButton(prominent: true).tint(.red).disabled(engine.busy)
                         .help("Delete \(dup.own.count) of the doubled songs")
                 }
+                separateButton
                 Button("Merge") { Task { await engine.merge(group, keep: keep) } }
                     .glassButton(prominent: dup == nil).disabled(engine.busy)
                     .help("Give every song the picked name. A backup is saved in History first.")

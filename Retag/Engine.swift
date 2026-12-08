@@ -119,6 +119,13 @@ final class Engine: ObservableObject {
     @Published var artistsChecked: Date?
     @Published var checkingArtists = false
     var keepNames: [String: String] { ArtistNames.map(artistChoices) }
+    /// Groups that still need you: no name kept yet, or songs left under another name.
+    var openArtistGroups: [ArtistGroup] {
+        artistGroups.filter { g in
+            guard let keep = artistChoices.first(where: { g.names.contains($0.keep) })?.keep else { return true }
+            return g.names.contains { $0 != keep && (g.songs[$0] ?? 0) > 0 }
+        }
+    }
     // persisted
     @Published var review: [AlbumRecord] = []  // changes waiting for a human
     @Published var history: [Backup] = []
@@ -130,6 +137,7 @@ final class Engine: ObservableObject {
     /// Set after a write with albums that didn't stick: how many, for the alert that offers to show them.
     @Published var writeIssue: Int?
     private var lastWrite: [String: String] = [:]
+    @Published var apart: [[AlbumKey]] = []  // "Keep Separate" on Split albums: not listed together again
     @Published var kept: [AlbumRecord] = []  // "Keep current names": not suggested again, but can still be written
     @Published var missingSources: [String] = []   // sources Music no longer has, as of the last run
     @Published var recheck = false                 // settings changed since songs were checked: Run looks at every song
@@ -169,6 +177,7 @@ final class Engine: ObservableObject {
         results = load("results.json") ?? []
         kept = load("kept.json") ?? []
         splits = load("splits.json") ?? []
+        apart = load("apart.json") ?? []
         splitsChecked = defaults.object(forKey: Pref.splitsChecked) as? Date
         artistGroups = load("artistGroups.json") ?? []
         artistChoices = load("artists.json") ?? []
@@ -783,7 +792,7 @@ final class Engine: ObservableObject {
         guard let filed = try? await MusicBridge.albumIDs(), !filed.isEmpty else { return }
         let keys = Set(ids.compactMap { tracksByID[$0]?.albumKey })
         let raw = Planner.splitAlbums(tracksByID.values.filter { keys.contains($0.albumKey) }, known: albums, filedAs: filed)
-            .filter { Set($0.map(\.key)).count == 1 }
+            .filter { Set($0.map(\.key)).count == 1 && !isApart($0) }
         guard !raw.isEmpty else { return }
         let foundKeys = Set(raw.map { $0[0].key })
         let found = await withCovers(raw)
@@ -818,7 +827,7 @@ final class Engine: ObservableObject {
             for t in tracks { tracksByID[t.persistentID] = t }
             var filed: [String: String] = [:]
             do { filed = try await MusicBridge.albumIDs() } catch { log("split check: can't read Music's albums: \(error)") }
-            splits = await withCovers(Planner.splitAlbums(tracks, known: albums, filedAs: filed))
+            splits = await withCovers(Planner.splitAlbums(tracks, known: albums, filedAs: filed).filter { !isApart($0) })
             splitsChecked = Date()
             defaults.set(splitsChecked, forKey: Pref.splitsChecked)
             save(splits, "splits.json")
@@ -925,6 +934,22 @@ final class Engine: ObservableObject {
         kept.removeAll { $0.changes.isEmpty }
         save(review, "review.json")
         save(kept, "kept.json")
+    }
+
+    func isApart(_ group: [AlbumRecord]) -> Bool { apart.contains { Set($0) == Set(group.map(\.key)) } }
+
+    /// "Keep Separate": these are different albums, so Check Library stops listing them together.
+    func keepApart(_ group: [AlbumRecord]) {
+        apart.append(Array(Set(group.map(\.key))).sorted { $0.album < $1.album })
+        splits.removeAll(where: isApart)
+        save(apart, "apart.json")
+        save(splits, "splits.json")
+    }
+
+    /// Lets Check Library list these albums together again.
+    func forgetApart(_ keys: [AlbumKey]) {
+        apart.removeAll { $0 == keys }
+        save(apart, "apart.json")
     }
 
     /// Drops songs, and then albums and groups, that a merge or delete settled.

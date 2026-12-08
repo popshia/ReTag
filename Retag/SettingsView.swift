@@ -375,8 +375,33 @@ struct MemorySettings: View {
             } footer: {
                 Text("Names you chose on Duplicate artists. Runs never change them back.").foregroundStyle(.secondary)
             }
+            Section {
+                if engine.apart.isEmpty {
+                    Text("No albums yet").foregroundStyle(.secondary)
+                }
+                ForEach(engine.apart, id: \.self) { keys in
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Self.unique(keys.map(\.album))).lineLimit(1)
+                            Text(Self.unique(keys.map(\.albumArtist))).font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Forget") { engine.forgetApart(keys) }
+                            .help("Let Check Library list these albums together again")
+                    }
+                }
+            } header: {
+                Text("Albums kept apart")
+            } footer: {
+                Text("Albums you chose Keep Separate for on Split albums. Check Library doesn't list them together again.").foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+
+    static func unique(_ names: [String]) -> String {
+        var seen = Set<String>()
+        return names.filter { seen.insert($0).inserted }.joined(separator: " · ")
     }
 }
 
