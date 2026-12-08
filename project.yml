@@ -12,8 +12,8 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.0"
-    CURRENT_PROJECT_VERSION: "21"
+    MARKETING_VERSION: "3.1"
+    CURRENT_PROJECT_VERSION: "22"
     SWIFT_EMIT_LOC_STRINGS: YES            # fills Localizable.xcstrings from the code at build time
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 targets:

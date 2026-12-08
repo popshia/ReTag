@@ -775,15 +775,36 @@ final class Engine: ObservableObject {
         }
     }
 
-    /// After a write: the written albums that Music now files as more than one album are rejoined.
+    /// After a write: written albums that Music now files as more than one album are listed on Split albums, to
+    /// rejoin from there. Not rejoined here: renaming many albums back and forth right after a write left Music
+    /// showing them without artist or cover until it was restarted.
     private func rejoinSplit(_ ids: Set<String>) async {
-        try? await Task.sleep(for: .seconds(2))
+        try? await Task.sleep(for: .seconds(2))  // Music saves its library a moment after a write
         guard let filed = try? await MusicBridge.albumIDs(), !filed.isEmpty else { return }
-        let byKey = Dictionary(grouping: ids.compactMap { tracksByID[$0] }, by: \.albumKey)
-        let stuck = byKey.values.filter { Set($0.compactMap { filed[$0.persistentID] }).count > 1 }.flatMap { $0.map(\.persistentID) }
-        guard !stuck.isEmpty else { return }
-        let back = (try? await MusicBridge.rejoin(stuck)) ?? 0
-        log("rejoin after write: \(back) of \(stuck.count) songs")
+        let keys = Set(ids.compactMap { tracksByID[$0]?.albumKey })
+        let raw = Planner.splitAlbums(tracksByID.values.filter { keys.contains($0.albumKey) }, known: albums, filedAs: filed)
+            .filter { Set($0.map(\.key)).count == 1 }
+        guard !raw.isEmpty else { return }
+        let foundKeys = Set(raw.map { $0[0].key })
+        let found = await withCovers(raw)
+        splits = (splits.filter { !$0.contains { foundKeys.contains($0.key) } } + found).sorted { $0[0].key.album < $1[0].key.album }
+        save(splits, "splits.json")
+        log("after write: \(found.count) albums filed twice by Music, listed on Split albums")
+    }
+
+    /// Groups no run has seen get their cover from the catalog: one search for the album's first song.
+    private func withCovers(_ groups: [[AlbumRecord]]) async -> [[AlbumRecord]] {
+        var out = groups
+        for (i, group) in groups.enumerated() where !group.contains(where: { $0.artwork != nil }) {
+            guard let seed = group.lazy.flatMap(\.memberIDs).compactMap({ self.tracksByID[$0] }).first else { continue }
+            for store in Store.lookupCandidates.prefix(2) {
+                guard let found = try? await catalog.searchSong("\(seed.name) \(seed.artist)", store: store),
+                      let art = Matcher.findCollection(seed, in: found)?.artworkUrl100 else { continue }
+                for j in out[i].indices { out[i][j].artwork = art }
+                break
+            }
+        }
+        return out
     }
 
     /// Reads the whole library and lists the albums Music shows more than once. Runs lend what they know:
@@ -797,7 +818,7 @@ final class Engine: ObservableObject {
             for t in tracks { tracksByID[t.persistentID] = t }
             var filed: [String: String] = [:]
             do { filed = try await MusicBridge.albumIDs() } catch { log("split check: can't read Music's albums: \(error)") }
-            splits = Planner.splitAlbums(tracks, known: albums, filedAs: filed)
+            splits = await withCovers(Planner.splitAlbums(tracks, known: albums, filedAs: filed))
             splitsChecked = Date()
             defaults.set(splitsChecked, forKey: Pref.splitsChecked)
             save(splits, "splits.json")
