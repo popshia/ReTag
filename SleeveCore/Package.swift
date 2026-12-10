@@ -3,11 +3,11 @@ import PackageDescription
 
 // Matching and catalog logic, kept as a package so it builds and tests without the app (`swift test`).
 let package = Package(
-    name: "RetagCore",
+    name: "SleeveCore",
     platforms: [.macOS(.v14)],
-    products: [.library(name: "RetagCore", targets: ["RetagCore"])],
+    products: [.library(name: "SleeveCore", targets: ["SleeveCore"])],
     targets: [
-        .target(name: "RetagCore"),
-        .testTarget(name: "RetagCoreTests", dependencies: ["RetagCore"]),
+        .target(name: "SleeveCore"),
+        .testTarget(name: "SleeveCoreTests", dependencies: ["SleeveCore"]),
     ]
 )

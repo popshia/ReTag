@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the themes in Retag/Theme.swift: white text on the accent and badges, and whether colors that sit
+"""Checks the themes in Sleeve/Theme.swift: white text on the accent and badges, and whether colors that sit
 together stay apart, also with deuteranopia and protanopia (Machado 2009). Keep the values in step with
 AppTheme. Exits 1 if a check fails."""
 import math, sys

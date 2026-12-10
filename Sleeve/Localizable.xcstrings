@@ -291,12 +291,12 @@
         }
       }
     },
-    "A text file with ReTag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.": {
+    "A text file with Sleeve's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "一份文字檔，包含 ReTag 的版本、設定、分散的專輯和最近的活動，可傳給協助你的人。檔案中會有專輯和歌曲名稱。"
+            "value": "一份文字檔，包含 Sleeve 的版本、設定、分散的專輯和最近的活動，可傳給協助你的人。檔案中會有專輯和歌曲名稱。"
           }
         }
       }
@@ -421,12 +421,12 @@
         }
       }
     },
-    "Albums and artist names you keep, and albums you remove from Not found, are shared with ReTag on your other Macs through iCloud Drive, in its ReTag folder.": {
+    "Albums and artist names you keep, and albums you remove from Not found, are shared with Sleeve on your other Macs through iCloud Drive, in its Sleeve folder.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你保留的專輯與演出者名稱，以及你從「找不到」移除的專輯，會透過 iCloud 雲碟的 ReTag 資料夾，與你其他 Mac 上的 ReTag 共用。"
+            "value": "你保留的專輯與演出者名稱，以及你從「找不到」移除的專輯，會透過 iCloud 雲碟的 Sleeve 資料夾，與你其他 Mac 上的 Sleeve 共用。"
           }
         }
       }
@@ -521,12 +521,12 @@
         }
       }
     },
-    "Allow ReTag to use Music": {
+    "Allow Sleeve to use Music": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "允許 ReTag 使用「音樂」"
+            "value": "允許 Sleeve 使用「音樂」"
           }
         }
       }
@@ -701,22 +701,22 @@
         }
       }
     },
-    "Background checks only look at songs ReTag has not seen before.": {
+    "Background checks only look at songs Sleeve has not seen before.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景檢查只會看 ReTag 還沒看過的歌曲。"
+            "value": "背景檢查只會看 Sleeve 還沒看過的歌曲。"
           }
         }
       }
     },
-    "Background checks only look at songs ReTag hasn't seen before.": {
+    "Background checks only look at songs Sleeve hasn't seen before.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "背景檢查只會查看 ReTag 尚未看過的歌曲。"
+            "value": "背景檢查只會查看 Sleeve 尚未看過的歌曲。"
           }
         }
       }
@@ -891,12 +891,12 @@
         }
       }
     },
-    "Check for updates when ReTag opens": {
+    "Check for updates when Sleeve opens": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開啟 ReTag 時檢查更新"
+            "value": "開啟 Sleeve 時檢查更新"
           }
         }
       }
@@ -921,12 +921,12 @@
         }
       }
     },
-    "Check songs in your sources that ReTag hasn't seen yet (⌘R)": {
+    "Check songs in your sources that Sleeve hasn't seen yet (⌘R)": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檢查來源中 ReTag 還沒看過的歌曲（⌘R）"
+            "value": "檢查來源中 Sleeve 還沒看過的歌曲（⌘R）"
           }
         }
       }
@@ -1041,12 +1041,12 @@
         }
       }
     },
-    "Choose how changes are written and whether ReTag checks new songs by itself.": {
+    "Choose how changes are written and whether Sleeve checks new songs by itself.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇變更的寫入方式，以及 ReTag 是否自動檢查新歌曲。"
+            "value": "選擇變更的寫入方式，以及 Sleeve 是否自動檢查新歌曲。"
           }
         }
       }
@@ -1101,12 +1101,12 @@
         }
       }
     },
-    "Click Allow, then OK when macOS asks whether ReTag may control Music.": {
+    "Click Allow, then OK when macOS asks whether Sleeve may control Music.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按一下「允許」，macOS 詢問是否允許 ReTag 控制「音樂」時，按一下「好」。"
+            "value": "按一下「允許」，macOS 詢問是否允許 Sleeve 控制「音樂」時，按一下「好」。"
           }
         }
       }
@@ -1281,12 +1281,12 @@
         }
       }
     },
-    "Downloading ReTag %@…": {
+    "Downloading Sleeve %@…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在下載 ReTag %@⋯"
+            "value": "正在下載 Sleeve %@⋯"
           }
         }
       }
@@ -2107,12 +2107,12 @@
         }
       }
     },
-    "Music opens in the background if it isn't running. ReTag only changes song, artist and album names, and saves a backup before every write.": {
+    "Music opens in the background if it isn't running. Sleeve only changes song, artist and album names, and saves a backup before every write.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "如果「音樂」沒有開啟，會在背景開啟。ReTag 只會更改歌曲、藝人和專輯名稱，且每次寫入前都會先備份。"
+            "value": "如果「音樂」沒有開啟，會在背景開啟。Sleeve 只會更改歌曲、藝人和專輯名稱，且每次寫入前都會先備份。"
           }
         }
       }
@@ -2257,12 +2257,12 @@
         }
       }
     },
-    "New releases can take a few days to reach Apple's search. ReTag looks again every week.": {
+    "New releases can take a few days to reach Apple's search. Sleeve looks again every week.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新發行的作品要過幾天才搜得到。ReTag 每週會再找一次。"
+            "value": "新發行的作品要過幾天才搜得到。Sleeve 每週會再找一次。"
           }
         }
       }
@@ -2487,12 +2487,12 @@
         }
       }
     },
-    "Open ReTag": {
+    "Open Sleeve": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開 ReTag"
+            "value": "打開 Sleeve"
           }
         }
       }
@@ -2637,12 +2637,12 @@
         }
       }
     },
-    "Quit ReTag": {
+    "Quit Sleeve": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "結束 ReTag"
+            "value": "結束 Sleeve"
           }
         }
       }
@@ -2657,162 +2657,162 @@
         }
       }
     },
-    "ReTag": {
+    "Sleeve": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag"
+            "value": "Sleeve"
           }
         }
       }
     },
-    "ReTag %@ is available": {
+    "Sleeve %@ is available": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag %@ 已推出"
+            "value": "Sleeve %@ 已推出"
           }
         }
       }
     },
-    "ReTag %@ is available.": {
+    "Sleeve %@ is available.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag %@ 已推出。"
+            "value": "Sleeve %@ 已推出。"
           }
         }
       }
     },
-    "ReTag %@ is the latest version.": {
+    "Sleeve %@ is the latest version.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag %@ 已是最新版本。"
+            "value": "Sleeve %@ 已是最新版本。"
           }
         }
       }
     },
-    "ReTag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.": {
+    "Sleeve asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 會詢問「音樂」的取用權限、要檢查的歌曲，以及變更的寫入方式。在你同意之前，不會寫入任何內容。"
+            "value": "Sleeve 會詢問「音樂」的取用權限、要檢查的歌曲，以及變更的寫入方式。在你同意之前，不會寫入任何內容。"
           }
         }
       }
     },
-    "ReTag can use Music": {
+    "Sleeve can use Music": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 可以使用「音樂」"
+            "value": "Sleeve 可以使用「音樂」"
           }
         }
       }
     },
-    "ReTag can't reach Apple's store. Check the internet connection and try again.": {
+    "Sleeve can't reach Apple's store. Check the internet connection and try again.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 無法連上 Apple 商店。請檢查網路連線後再試。"
+            "value": "Sleeve 無法連上 Apple 商店。請檢查網路連線後再試。"
           }
         }
       }
     },
-    "ReTag checks the album each song is on, using your Mode and Sources language settings.": {
+    "Sleeve checks the album each song is on, using your Mode and Sources language settings.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 會檢查每首歌所在的專輯，並依照「模式」與「來源」中的語言設定處理。"
+            "value": "Sleeve 會檢查每首歌所在的專輯，並依照「模式」與「來源」中的語言設定處理。"
           }
         }
       }
     },
-    "ReTag couldn't find these songs in Music. Run a check, then try again.": {
+    "Sleeve couldn't find these songs in Music. Run a check, then try again.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 在「音樂」中找不到這些歌曲。請先執行檢查，再試一次。"
+            "value": "Sleeve 在「音樂」中找不到這些歌曲。請先執行檢查，再試一次。"
           }
         }
       }
     },
-    "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.": {
+    "Sleeve couldn't tell which songs you dragged. Select them in Music, then drag them here again.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 無法判斷你拖移了哪些歌曲。請在「音樂」中選取它們，再拖到這裡一次。"
+            "value": "Sleeve 無法判斷你拖移了哪些歌曲。請在「音樂」中選取它們，再拖到這裡一次。"
           }
         }
       }
     },
-    "ReTag gives songs from any region in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
+    "Sleeve gives songs from any region in Apple Music their titles, artists and albums back in their own language. A few choices first.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 讓 Apple Music 中各地的歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
+            "value": "Sleeve 讓 Apple Music 中各地的歌曲，以原本的語言顯示歌名、藝人和專輯。先做幾個選擇。"
           }
         }
       }
     },
-    "ReTag is checking songs": {
+    "Sleeve is checking songs": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 正在檢查歌曲"
+            "value": "Sleeve 正在檢查歌曲"
           }
         }
       }
     },
-    "ReTag is writing to Music": {
+    "Sleeve is writing to Music": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 正在寫入「音樂」"
+            "value": "Sleeve 正在寫入「音樂」"
           }
         }
       }
     },
-    "ReTag isn't allowed to control Music. Turn on Music under ReTag in System Settings → Privacy & Security → Automation.": {
+    "Sleeve isn't allowed to control Music. Turn on Music under Sleeve in System Settings → Privacy & Security → Automation.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 未獲准控制「音樂」。請到「系統設定」→「隱私權與安全性」→「自動化」，在 ReTag 下方開啟「音樂」。"
+            "value": "Sleeve 未獲准控制「音樂」。請到「系統設定」→「隱私權與安全性」→「自動化」，在 Sleeve 下方開啟「音樂」。"
           }
         }
       }
     },
-    "ReTag reads your playlists and writes names through the Music app. macOS asks you once.": {
+    "Sleeve reads your playlists and writes names through the Music app. macOS asks you once.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 透過「音樂」App 讀取播放列表並寫入名稱。macOS 只會詢問你一次。"
+            "value": "Sleeve 透過「音樂」App 讀取播放列表並寫入名稱。macOS 只會詢問你一次。"
           }
         }
       }
     },
-    "ReTag reopens in the new language and continues setup.": {
+    "Sleeve reopens in the new language and continues setup.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 會以新語言重新開啟並繼續設定。"
+            "value": "Sleeve 會以新語言重新開啟並繼續設定。"
           }
         }
       }
@@ -2927,12 +2927,12 @@
         }
       }
     },
-    "Remove from list: ReTag stops looking for this album": {
+    "Remove from list: Sleeve stops looking for this album": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "從清單移除：ReTag 不再尋找這張專輯"
+            "value": "從清單移除：Sleeve 不再尋找這張專輯"
           }
         }
       }
@@ -3073,12 +3073,12 @@
         }
       }
     },
-    "Run checks every song in your sources again, not only songs ReTag hasn't seen": {
+    "Run checks every song in your sources again, not only songs Sleeve hasn't seen": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「執行」會重新檢查來源中的每一首歌，而不只是 ReTag 還沒看過的歌曲"
+            "value": "「執行」會重新檢查來源中的每一首歌，而不只是 Sleeve 還沒看過的歌曲"
           }
         }
       }
@@ -3253,12 +3253,12 @@
         }
       }
     },
-    "Settings or ReTag changed: the next run checks every song again": {
+    "Settings or Sleeve changed: the next run checks every song again": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定或 ReTag 已更新：下次執行會重新檢查所有歌曲"
+            "value": "設定或 Sleeve 已更新：下次執行會重新檢查所有歌曲"
           }
         }
       }
@@ -3655,12 +3655,12 @@
         }
       }
     },
-    "Takes effect when ReTag reopens.": {
+    "Takes effect when Sleeve reopens.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 重新開啟後生效。"
+            "value": "Sleeve 重新開啟後生效。"
           }
         }
       }
@@ -3721,22 +3721,22 @@
         }
       }
     },
-    "The language of ReTag's own windows and menus. Song names are covered next.": {
+    "The language of Sleeve's own windows and menus. Song names are covered next.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 視窗和選單的語言。歌曲名稱稍後設定。"
+            "value": "Sleeve 視窗和選單的語言。歌曲名稱稍後設定。"
           }
         }
       }
     },
-    "The language of ReTag's own windows and menus. Song names come from the store chosen under Albums.": {
+    "The language of Sleeve's own windows and menus. Song names come from the store chosen under Albums.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 自己的視窗和選單使用的語言。歌曲名稱來自「專輯」中選擇的商店。"
+            "value": "Sleeve 自己的視窗和選單使用的語言。歌曲名稱來自「專輯」中選擇的商店。"
           }
         }
       }
@@ -3791,12 +3791,12 @@
         }
       }
     },
-    "The size of text in ReTag's windows.": {
+    "The size of text in Sleeve's windows.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "ReTag 視窗中的文字大小。"
+            "value": "Sleeve 視窗中的文字大小。"
           }
         }
       }
@@ -3881,22 +3881,22 @@
         }
       }
     },
-    "Turn on Music under ReTag in System Settings → Privacy & Security → Automation, then come back.": {
+    "Turn on Music under Sleeve in System Settings → Privacy & Security → Automation, then come back.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請到「系統設定」→「隱私權與安全性」→「自動化」，在 ReTag 下方開啟「音樂」，然後回到這裡。"
+            "value": "請到「系統設定」→「隱私權與安全性」→「自動化」，在 Sleeve 下方開啟「音樂」，然後回到這裡。"
           }
         }
       }
     },
-    "Turn on at least one, or ReTag has nothing to do.": {
+    "Turn on at least one, or Sleeve has nothing to do.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請至少開啟一項，否則 ReTag 沒有事可做。"
+            "value": "請至少開啟一項，否則 Sleeve 沒有事可做。"
           }
         }
       }
@@ -3971,12 +3971,12 @@
         }
       }
     },
-    "Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.": {
+    "Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Sleeve are checked anyway.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你上傳、配對或匯入的檔案。關閉時只檢查 Apple Music 和 iTunes Store 的歌曲。需要開啟 iCloud 音樂資料庫（同步資料庫）才能分辨。拖到 ReTag 的歌曲仍會檢查。"
+            "value": "你上傳、配對或匯入的檔案。關閉時只檢查 Apple Music 和 iTunes Store 的歌曲。需要開啟 iCloud 音樂資料庫（同步資料庫）才能分辨。拖到 Sleeve 的歌曲仍會檢查。"
           }
         }
       }
@@ -4047,12 +4047,12 @@
         }
       }
     },
-    "Welcome to ReTag": {
+    "Welcome to Sleeve": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歡迎使用 ReTag"
+            "value": "歡迎使用 Sleeve"
           }
         }
       }
@@ -4107,22 +4107,22 @@
         }
       }
     },
-    "When you run ReTag": {
+    "When you run Sleeve": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "執行 ReTag 時"
+            "value": "執行 Sleeve 時"
           }
         }
       }
     },
-    "Which copies should ReTag delete?": {
+    "Which copies should Sleeve delete?": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "要讓 ReTag 刪除哪一份？"
+            "value": "要讓 Sleeve 刪除哪一份？"
           }
         }
       }
@@ -4561,12 +4561,12 @@
         }
       }
     },
-    "^[%lld song](inflect: true) kept a temporary album name ending in “(ReTag)”. Rename them in Music.": {
+    "^[%lld song](inflect: true) kept a temporary album name ending in “(Sleeve)”. Rename them in Music.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "有 %lld 首歌的專輯名稱仍以「(ReTag)」結尾，請在「音樂」中改回來。"
+            "value": "有 %lld 首歌的專輯名稱仍以「(Sleeve)」結尾，請在「音樂」中改回來。"
           }
         }
       }

@@ -1,11 +1,11 @@
 import XCTest
-@testable import RetagCore
+@testable import SleeveCore
 
-/// Hits the real iTunes API. Run with: RETAG_LIVE=1 swift test --filter LiveTests
+/// Hits the real iTunes API. Run with: SLEEVE_LIVE=1 swift test --filter LiveTests
 final class LiveTests: XCTestCase {
     func testBatchedResolveAgainstCatalog() async throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["RETAG_LIVE"] == "1")
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-live-\(UUID())")
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLEEVE_LIVE"] == "1")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-live-\(UUID())")
         var planner = Planner(catalog: Catalog(cacheDir: dir))
         func t(_ pid: String, _ name: String, _ artist: String, _ album: String, _ no: Int, _ dur: Double, _ genre: String) -> LocalTrack {
             LocalTrack(persistentID: pid, name: name, artist: artist, album: album, albumArtist: artist,

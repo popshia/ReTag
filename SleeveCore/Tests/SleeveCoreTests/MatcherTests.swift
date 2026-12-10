@@ -1,5 +1,5 @@
 import XCTest
-@testable import RetagCore
+@testable import SleeveCore
 
 final class MatcherTests: XCTestCase {
     func local(_ pid: String, _ name: String, _ no: Int, album: String = "Seiseidoudou",

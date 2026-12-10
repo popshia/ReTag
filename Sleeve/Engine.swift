@@ -1,7 +1,7 @@
 import AppKit
 import CoreServices
 import Foundation
-import RetagCore
+import SleeveCore
 import ServiceManagement
 @preconcurrency import UserNotifications
 
@@ -47,11 +47,19 @@ enum Pref {
     }
 }
 
-/// A debug build started with -RetagDemo: its own data folder (filled by scripts/demo.py) and no access to
-/// Music, so the interface can be tried on made-up albums next to the real ReTag.
+/// The app was called ReTag, with folders named Retag: moves the old folder to the new name, once.
+/// Nothing in these folders stores its own path, so the move breaks nothing.
+private func renamed(_ dir: URL) -> URL {
+    let fm = FileManager.default, old = dir.deletingLastPathComponent().appendingPathComponent("Retag")
+    if !Demo.on, !fm.fileExists(atPath: dir.path), fm.fileExists(atPath: old.path) { try? fm.moveItem(at: old, to: dir) }
+    return dir
+}
+
+/// A debug build started with -SleeveDemo: its own data folder (filled by scripts/demo.py) and no access to
+/// Music, so the interface can be tried on made-up albums next to the real Sleeve.
 enum Demo {
     #if DEBUG
-    static let on = ProcessInfo.processInfo.arguments.contains("-RetagDemo")
+    static let on = ProcessInfo.processInfo.arguments.contains("-SleeveDemo")
     #else
     static let on = false
     #endif
@@ -79,8 +87,8 @@ struct HistoryAlbum: Identifiable {
     var artist: String
     var artwork: URL?
     var ids: [String]
-    var changes: [TrackChange]   // every song's change, titled where ReTag knows the song
-    var members: [Member]?       // where the songs sit on the album, when ReTag knows the album
+    var changes: [TrackChange]   // every song's change, titled where Sleeve knows the song
+    var members: [Member]?       // where the songs sit on the album, when Sleeve knows the album
     var failed: [String: String]  // this album's songs that didn't stick, and why
     var id: String { backup.file + "|" + album }
     /// Nil for backups from before failures were saved.
@@ -160,7 +168,8 @@ final class Engine: ObservableObject {
 
     // MARK: shared with your other Macs
 
-    /// iCloud Drive's ReTag folder, when iCloud Drive is on (never in the demo).
+    /// iCloud Drive's ReTag folder, when iCloud Drive is on (never in the demo). It keeps the app's old name:
+    /// Macs still running ReTag share the same file.
     let sharedFile: URL? = {
         let drive = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
         return Demo.on || !FileManager.default.fileExists(atPath: drive.path) ? nil : drive.appendingPathComponent("ReTag/memory.json")
@@ -266,8 +275,8 @@ final class Engine: ObservableObject {
     private var rules = ""
     private let defaults = UserDefaults.standard
 
-    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Demo.on ? "Retag Demo" : "Retag")
-    lazy var catalog = Catalog(cacheDir: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Retag"))
+    let support = renamed(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Demo.on ? "Sleeve Demo" : "Sleeve"))
+    lazy var catalog = Catalog(cacheDir: renamed(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Sleeve")))
     var historyDir: URL { support.appendingPathComponent("History") }
 
     init() {
@@ -330,7 +339,7 @@ final class Engine: ObservableObject {
     }
 
     /// Songs checked under other rules get another look. At launch `old` is what was saved, so a change made
-    /// while ReTag was closed counts too, and so does an update that adds a language (nothing saved yet).
+    /// while Sleeve was closed counts too, and so does an update that adds a language (nothing saved yet).
     private func rulesMayHaveChanged(since old: String? = nil) {
         let now = currentRules
         let changed = now != (old ?? rules)
@@ -366,7 +375,7 @@ final class Engine: ObservableObject {
     private var historyGroups: [String: [HistoryAlbum]] = [:]
 
     /// A write split into its albums, worked out once per backup. Older backups don't say which album each
-    /// song belonged to: those songs are matched to the albums ReTag knows now, then by the album name written.
+    /// song belonged to: those songs are matched to the albums Sleeve knows now, then by the album name written.
     func historyAlbums(_ b: Backup) -> [HistoryAlbum] {
         if let cached = historyGroups[b.file] { return cached }
         var known: [String: AlbumRecord] = [:]
@@ -522,7 +531,7 @@ final class Engine: ObservableObject {
         task = Task { await run(mode, autoWrite: autoWrite, background: background, reason: reason) }
     }
 
-    /// The Run button: songs Retag hasn't checked yet, or every song in the sources when Check every song again is on.
+    /// The Run button: songs Sleeve hasn't checked yet, or every song in the sources when Check every song again is on.
     func runNow() { start(defaults.bool(forKey: Pref.ignoreCache) || recheck ? .full : .newOnly) }
 
     /// Songs or albums dragged from Music onto the window. The drag only carries Music's own IDs, but Music
@@ -533,7 +542,7 @@ final class Engine: ObservableObject {
             do {
                 let picked = try await MusicBridge.selection()
                 guard !picked.tracks.isEmpty else {
-                    error = String(localized: "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
+                    error = String(localized: "Sleeve couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
                     return
                 }
                 droppedTracks = picked.tracks
@@ -553,7 +562,7 @@ final class Engine: ObservableObject {
     }
 
     /// Shows the error; missing Music access also gets the alert's Open System Settings button.
-    /// Appends a line to retag.log, which the debug report includes. Trimmed at launch to stay near 1 MB.
+    /// Appends a line to sleeve.log, which the debug report includes. Trimmed at launch to stay near 1 MB.
     func log(_ line: String) {
         let data = Data("\(Date().formatted(.iso8601)) \(line)\n".utf8)
         if let h = try? FileHandle(forWritingTo: logFile) {
@@ -563,7 +572,7 @@ final class Engine: ObservableObject {
         }
     }
 
-    var logFile: URL { support.appendingPathComponent("retag.log") }
+    var logFile: URL { support.appendingPathComponent("sleeve.log") }
 
     private func trimLog() {
         guard let data = try? Data(contentsOf: logFile), data.count > 1_000_000 else { return }
@@ -573,7 +582,7 @@ final class Engine: ObservableObject {
     private func report(_ error: Error) {
         self.error = switch (error as? URLError)?.code {
         case nil: error.localizedDescription
-        case .notConnectedToInternet?, .networkConnectionLost?: String(localized: "ReTag can't reach Apple's store. Check the internet connection and try again.")
+        case .notConnectedToInternet?, .networkConnectionLost?: String(localized: "Sleeve can't reach Apple's store. Check the internet connection and try again.")
         default: String(localized: "Apple's store didn't answer. It limits how often apps can search, so try again in a few minutes.")
         }
         accessDenied = (error as? MusicBridge.BridgeError).map { if case .notAuthorized = $0 { true } else { false } } ?? false
@@ -594,7 +603,7 @@ final class Engine: ObservableObject {
         var toWrite: [AlbumRecord] = []  // confident albums, written at the end; kept for review if the run doesn't get there
         var changed = 0  // albums of this run with new names
         let activity = defaults.bool(forKey: Pref.keepAwake)
-            ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "ReTag run") : nil
+            ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Sleeve run") : nil
         defer {
             if let activity { ProcessInfo.processInfo.endActivity(activity) }
             running = false; stopping = false; current = nil
@@ -613,7 +622,7 @@ final class Engine: ObservableObject {
                 let known = Set(library.map(\.persistentID))
                 library += source.filter { !known.contains($0.persistentID) }  // checked with the rest of its album
                 guard !source.isEmpty else {
-                    error = String(localized: "ReTag couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
+                    error = String(localized: "Sleeve couldn't tell which songs you dragged. Select them in Music, then drag them here again.")
                     return  // nothing checked: the last run's results stay
                 }
             } else if wholeLibrary {
@@ -729,7 +738,7 @@ final class Engine: ObservableObject {
             log("finished: \(checked) albums checked, \(changes) with changes, \(written) songs written")
             defaults.set(lastRun, forKey: "lastRun")
             defaults.set(lastCounts, forKey: "lastCounts")
-            if background && (written > 0 || changes > 0) { notify(title: reason ?? "ReTag", body: lastSummary) }
+            if background && (written > 0 || changes > 0) { notify(title: reason ?? "Sleeve", body: lastSummary) }
         }
     }
 
@@ -849,7 +858,7 @@ final class Engine: ObservableObject {
             }
         }
         guard !after.isEmpty else {
-            error = String(localized: "ReTag couldn't find these songs in Music. Run a check, then try again.")
+            error = String(localized: "Sleeve couldn't find these songs in Music. Run a check, then try again.")
             return
         }
         let ok = await apply(after: after, before: before, albums: group.map(\.key.album), labels: after.mapValues { _ in keep }, kind: .merge)
@@ -952,7 +961,7 @@ final class Engine: ObservableObject {
             let back = try await MusicBridge.rejoin(ids)
             log("rejoin \(group[0].key.album) / \(group[0].key.albumArtist): \(back) of \(ids.count) songs")
             if back < ids.count {
-                error = plain(AttributedString(localized: "^[\(ids.count - back) song](inflect: true) kept a temporary album name ending in “(ReTag)”. Rename them in Music."))
+                error = plain(AttributedString(localized: "^[\(ids.count - back) song](inflect: true) kept a temporary album name ending in “(Sleeve)”. Rename them in Music."))
                 return
             }
             try await Task.sleep(for: .seconds(2))  // Music saves its library a moment after a change
@@ -1197,7 +1206,7 @@ final class Engine: ObservableObject {
         syncFailures()
     }
 
-    /// Takes songs ReTag can't rename (only in playlists you follow) out of Pending review and Kept. They got
+    /// Takes songs Sleeve can't rename (only in playlists you follow) out of Pending review and Kept. They got
     /// there from earlier versions, which also read followed playlists.
     func pruneUnwritable() async {
         // only the songs asked about: songs without changes, and albums added while Music answered, stay
@@ -1317,10 +1326,10 @@ final class Engine: ObservableObject {
         saveKept()
     }
 
-    /// A text report for whoever helps debug Retag: versions, settings, what's saved, split albums with every
+    /// A text report for whoever helps debug Sleeve: versions, settings, what's saved, split albums with every
     /// character of their names spelled out, and the recent log.
     func debugReport() async -> String {
-        var out = ["ReTag \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
+        var out = ["Sleeve \(Updater.current) (\(Updater.build))", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)"]
         out.append("Music " + ((try? await MusicBridge.musicVersion()) ?? "unknown"))
         out += ["", "== settings =="]
         for k in [Pref.sources, Pref.wholeLibrary, Pref.jp, Pref.tw, Pref.en, Pref.names, Pref.autoWrite, Pref.ignoreCache, Pref.fixOwn,

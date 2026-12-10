@@ -29,7 +29,7 @@ public actor Catalog {
             if wait > 0 { try await Task.sleep(for: .seconds(wait)) }
             last = Date()
             var req = URLRequest(url: url, timeoutInterval: 20)
-            req.setValue("retag/1.0", forHTTPHeaderField: "User-Agent")
+            req.setValue("sleeve/1.0", forHTTPHeaderField: "User-Agent")
             do {
                 let (data, resp) = try await URLSession.shared.data(for: req)
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -110,7 +110,7 @@ public actor Catalog {
         comps.queryItems = [URLQueryItem(name: "term", value: term)]
         guard let url = comps.url else { return [] }
         var req = URLRequest(url: url, timeoutInterval: 20)
-        req.setValue("retag/1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("sleeve/1.0", forHTTPHeaderField: "User-Agent")
         guard let (data, _) = try? await URLSession.shared.data(for: req), let html = String(data: data, encoding: .utf8) else { return [] }
         var ids: [Int] = []
         for m in html.matches(of: #/\/album\/[^\/"?\\]+\/(\d+)/#) { if let id = Int(m.1), !ids.contains(id) { ids.append(id) } }
@@ -126,7 +126,7 @@ public actor Catalog {
         if let s = try? String(contentsOf: file, encoding: .utf8) { return URL(string: s) }
         guard let page = URL(string: "https://music.apple.com/\(store)/artist/\(id)") else { return nil }
         var req = URLRequest(url: page, timeoutInterval: 20)
-        req.setValue("retag/1.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("sleeve/1.0", forHTTPHeaderField: "User-Agent")
         guard let (data, _) = try? await URLSession.shared.data(for: req), let html = String(data: data, encoding: .utf8),
               let m = html.firstMatch(of: #/<meta property="og:image" content="([^"]+)"/#) else { return nil }
         // the preview is a 1200x630 banner: ask the image server for a square instead

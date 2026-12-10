@@ -1,5 +1,5 @@
 import XCTest
-@testable import RetagCore
+@testable import SleeveCore
 
 final class ArtistTests: XCTestCase {
     let map = ArtistNames.map([ArtistChoice(keep: "GorDoN", others: ["國蛋"]), ArtistChoice(keep: "Soft Lipa", others: ["蛋堡"])])

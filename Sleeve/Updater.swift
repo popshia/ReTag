@@ -5,7 +5,7 @@ import SwiftUI
 /// Reads the public releases Atom feed rather than the REST API, which allows only 60 anonymous calls an hour per IP.
 @MainActor
 final class Updater: ObservableObject {
-    nonisolated static let repo = "popshia/ReTag"
+    nonisolated static let repo = "popshia/Sleeve"
     static let skipKey = "skippedVersion"
     static var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static var build: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
@@ -14,7 +14,7 @@ final class Updater: ObservableObject {
         var version: String
         var id: String { version }
         var page: URL { URL(string: "https://github.com/\(Updater.repo)/releases/tag/v\(version)")! }
-        var dmg: URL { URL(string: "https://github.com/\(Updater.repo)/releases/download/v\(version)/ReTag-\(version).dmg")! }
+        var dmg: URL { URL(string: "https://github.com/\(Updater.repo)/releases/download/v\(version)/Sleeve-\(version).dmg")! }
     }
 
     @Published var available: Release?  // presents the update sheet
@@ -39,7 +39,7 @@ final class Updater: ObservableObject {
             // a release out since the last check: About offers Install Update for it
             if let latest = releases.first, Self.current.compare(latest.version, options: .numeric) == .orderedAscending {
                 update = Release(version: latest.version)
-                status = String(localized: "ReTag \(latest.version) is available.")
+                status = String(localized: "Sleeve \(latest.version) is available.")
             }
         } catch {
             historyError = error.localizedDescription
@@ -68,13 +68,13 @@ final class Updater: ObservableObject {
             let newer = Self.current.compare(latest.version, options: .numeric) == .orderedAscending
             if !newer {
                 update = nil
-                status = String(localized: "ReTag \(Self.current) is the latest version.")
+                status = String(localized: "Sleeve \(Self.current) is the latest version.")
             } else {
                 update = Release(version: latest.version)
                 if userInitiated {
-                    status = String(localized: "ReTag \(latest.version) is available.")
+                    status = String(localized: "Sleeve \(latest.version) is available.")
                 } else if UserDefaults.standard.string(forKey: Self.skipKey) != latest.version {
-                    status = String(localized: "ReTag \(latest.version) is available.")
+                    status = String(localized: "Sleeve \(latest.version) is available.")
                     available = update
                 }
             }
@@ -97,22 +97,22 @@ final class Updater: ObservableObject {
             return
         }
         do {
-            installing = String(localized: "Downloading ReTag \(r.version)…")
+            installing = String(localized: "Downloading Sleeve \(r.version)…")
             let (file, response) = try await URLSession.shared.download(from: r.dmg)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError(String(localized: "The download for \(r.version) isn't there.")) }
             installing = String(localized: "Installing…")
-            let work = FileManager.default.temporaryDirectory.appendingPathComponent("RetagUpdate-\(UUID().uuidString)")
-            let mount = work.appendingPathComponent("mount"), staged = work.appendingPathComponent("ReTag.app")
+            let work = FileManager.default.temporaryDirectory.appendingPathComponent("SleeveUpdate-\(UUID().uuidString)")
+            let mount = work.appendingPathComponent("mount"), staged = work.appendingPathComponent("Sleeve.app")
             try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
             try await run("/usr/bin/hdiutil", "attach", file.path, "-nobrowse", "-readonly", "-mountpoint", mount.path)
             defer { Task { try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet") } }
-            try await run("/usr/bin/ditto", mount.appendingPathComponent("ReTag.app").path, staged.path)
+            try await run("/usr/bin/ditto", mount.appendingPathComponent("Sleeve.app").path, staged.path)
             let version = Bundle(url: staged)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             guard version == r.version else { throw UpdateError(String(localized: "The downloaded app is version \(version ?? "?"), not \(r.version).")) }
             try? await run("/usr/bin/hdiutil", "detach", mount.path, "-quiet")
 
-            // installed under the new name, so an older Retag.app becomes ReTag.app
-            let target = app.deletingLastPathComponent().appendingPathComponent("ReTag.app")
+            // installed under the new name, so an older ReTag.app becomes Sleeve.app
+            let target = app.deletingLastPathComponent().appendingPathComponent("Sleeve.app")
             try Self.relauncher(pid: ProcessInfo.processInfo.processIdentifier, old: app, staged: staged, target: target).run()
             available = nil  // AppKit won't quit while the sheet is up
             try? await Task.sleep(for: .milliseconds(400))
@@ -124,9 +124,9 @@ final class Updater: ObservableObject {
         }
     }
 
-    /// A helper that outlives ReTag: it waits for this process to quit, swaps the new bundle in and opens it.
+    /// A helper that outlives Sleeve: it waits for this process to quit, swaps the new bundle in and opens it.
     /// If the swap fails it still opens whichever copy is there, so the app always comes back. It logs to
-    /// update.log in ReTag's support folder.
+    /// update.log in Sleeve's support folder.
     nonisolated static func relauncher(pid: Int32, old: URL, staged: URL, target: URL) throws -> Process {
         let script = #"""
         echo "$(date -u +%FT%TZ) waiting for $0 to quit"
@@ -136,9 +136,9 @@ final class Updater: ObservableObject {
           [ -d "$app" ] || continue
           for try in 1 2 3; do /usr/bin/open "$app" && { echo "opened $app"; exit 0; }; sleep 1; done
         done
-        echo "couldn't open ReTag"
+        echo "couldn't open Sleeve"
         """#
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Retag")
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sleeve")
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         let log = support.appendingPathComponent("update.log")
         FileManager.default.createFile(atPath: log.path, contents: nil)
@@ -233,7 +233,7 @@ struct UpdateSheet: View {
             HStack(spacing: 12) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ReTag \(release.version) is available").font(.app(.title3).bold())
+                    Text("Sleeve \(release.version) is available").font(.app(.title3).bold())
                     Text("You have \(Updater.current). Your settings and review list are kept.").foregroundStyle(.secondary)
                 }
             }

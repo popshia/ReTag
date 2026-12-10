@@ -1,5 +1,5 @@
 import XCTest
-@testable import RetagCore
+@testable import SleeveCore
 
 final class ModelsTests: XCTestCase {
     func track(_ id: String, _ name: String) -> LocalTrack {

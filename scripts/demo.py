@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fills the demo copy's data folder with albums built from the real Apple Music catalog, then builds and opens
-"ReTag Demo": a Debug build with its own bundle ID, its own settings and data, and no access to Music
-(see Demo in Engine.swift). The real ReTag keeps running untouched.
+"Sleeve Demo": a Debug build with its own bundle ID, its own settings and data, and no access to Music
+(see Demo in Engine.swift). The real Sleeve keeps running untouched.
 
 Usage: scripts/demo.py            (build and open)
        scripts/demo.py --data     (only rewrite the demo data)
@@ -10,8 +10,8 @@ import hashlib, json, os, subprocess, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.expanduser("~/Library/Application Support/Retag Demo")
-CACHE = os.path.join(os.path.expanduser("~/Library/Caches"), "Retag Demo Catalog")
+DATA = os.path.expanduser("~/Library/Application Support/Sleeve Demo")
+CACHE = os.path.join(os.path.expanduser("~/Library/Caches"), "Sleeve Demo Catalog")
 BUNDLE = "local.retag.demo"
 os.makedirs(CACHE, exist_ok=True)
 
@@ -228,19 +228,19 @@ def beyonce_songs(recs):
 
 def build_and_open():
     out = os.path.join(ROOT, "build", "demo")
-    subprocess.run(["xcodebuild", "-project", "Retag.xcodeproj", "-scheme", "Retag", "-configuration", "Debug",
+    subprocess.run(["xcodebuild", "-project", "Sleeve.xcodeproj", "-scheme", "Sleeve", "-configuration", "Debug",
                     "-derivedDataPath", out, "-quiet", "build", f"PRODUCT_BUNDLE_IDENTIFIER={BUNDLE}"], cwd=ROOT)
-    built = os.path.join(out, "Build", "Products", "Debug", "ReTag.app")
-    app = os.path.join(out, "ReTag Demo.app")
+    built = os.path.join(out, "Build", "Products", "Debug", "Sleeve.app")
+    app = os.path.join(out, "Sleeve Demo.app")
     subprocess.run(["rm", "-rf", app], check=True)
     subprocess.run(["cp", "-R", built, app], check=True)
     plist = os.path.join(app, "Contents", "Info.plist")
     for k in ("CFBundleName", "CFBundleDisplayName"):
-        subprocess.run(["plutil", "-replace", k, "-string", "ReTag Demo", plist], check=True)
+        subprocess.run(["plutil", "-replace", k, "-string", "Sleeve Demo", plist], check=True)
     subprocess.run(["codesign", "--force", "--deep", "-s", "-", app], check=True, capture_output=True)
-    subprocess.run(["pkill", "-f", "ReTag Demo.app/Contents/MacOS"])  # never the real ReTag
+    subprocess.run(["pkill", "-f", "Sleeve Demo.app/Contents/MacOS"])  # never the real Sleeve
     time.sleep(1)
-    subprocess.run(["open", "-n", app, "--args", "-RetagDemo", *sys.argv[1:]], check=True)
+    subprocess.run(["open", "-n", app, "--args", "-SleeveDemo", *sys.argv[1:]], check=True)
     print(f"Opened {app}")
 
 

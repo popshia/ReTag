@@ -1,14 +1,14 @@
-import RetagCore
+import SleeveCore
 import SwiftUI
 
 @main
-struct RetagApp: App {
+struct SleeveApp: App {
     @StateObject private var engine = Engine()
     @StateObject private var updater = Updater()
     @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
-        Window("ReTag", id: "main") {
+        Window("Sleeve", id: "main") {
             ContentView()
                 .environmentObject(engine)
                 .environmentObject(updater)
@@ -49,22 +49,22 @@ struct MenuContent: View {
             Button("Run") { engine.runNow() }.disabled(engine.writing)
         }
         Divider()
-        Button("Open ReTag") {
+        Button("Open Sleeve") {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
         Button("Settings…") {
-            NSApp.activate(ignoringOtherApps: true)  // in front of other apps, also when Retag has no Dock icon
+            NSApp.activate(ignoringOtherApps: true)  // in front of other apps, also when Sleeve has no Dock icon
             openSettings()
         }
         .keyboardShortcut(",")
         Divider()
-        Button("Quit ReTag") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        Button("Quit Sleeve") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
 }
 
-/// With "Hide Dock icon" on, Retag is a menu bar app while no window is open. macOS shows an app's own menus
-/// (Retag ▸ Settings…) only for a regular app, so Retag is one, Dock icon included, while a window is open.
+/// With "Hide Dock icon" on, Sleeve is a menu bar app while no window is open. macOS shows an app's own menus
+/// (Sleeve ▸ Settings…) only for a regular app, so Sleeve is one, Dock icon included, while a window is open.
 @MainActor
 enum DockIcon {
     private static var observing = false
@@ -78,7 +78,7 @@ enum DockIcon {
         let policy: NSApplication.ActivationPolicy = UserDefaults.standard.bool(forKey: Pref.hideDock) && !windowOpen ? .accessory : .regular
         guard app.activationPolicy() != policy else { return }
         app.setActivationPolicy(policy)
-        if policy == .regular && windowOpen { app.activate(ignoringOtherApps: true) }  // so the menu bar shows Retag's menus
+        if policy == .regular && windowOpen { app.activate(ignoringOtherApps: true) }  // so the menu bar shows Sleeve's menus
     }
 
     private static func startObserving() {

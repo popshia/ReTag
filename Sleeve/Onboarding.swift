@@ -1,13 +1,13 @@
 import AppKit
 import CoreServices
-import RetagCore
+import SleeveCore
 import SwiftUI
 @preconcurrency import UserNotifications
 
 // MARK: - Music access
 
-/// Whether macOS lets Retag send Apple events to Music (Privacy & Security → Automation).
-/// The osascript processes Retag starts count as Retag, so this is the same permission runs need.
+/// Whether macOS lets Sleeve send Apple events to Music (Privacy & Security → Automation).
+/// The osascript processes Sleeve starts count as Sleeve, so this is the same permission runs need.
 enum MusicAccess {
     enum State { case granted, denied, notAsked }
     static let bundleID = "com.apple.Music"
@@ -161,8 +161,8 @@ enum SetupStep: Int, CaseIterable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .welcome: "Welcome to ReTag"
-        case .access: "Allow ReTag to use Music"
+        case .welcome: "Welcome to Sleeve"
+        case .access: "Allow Sleeve to use Music"
         case .sources: "Choose what to check"
         case .names: "Song names"
         case .automation: "Writing and automation"
@@ -172,11 +172,11 @@ enum SetupStep: Int, CaseIterable {
 
     var subtitle: LocalizedStringKey {
         switch self {
-        case .welcome: "ReTag gives songs from any region in Apple Music their titles, artists and albums back in their own language. A few choices first."
-        case .access: "ReTag reads your playlists and writes names through the Music app. macOS asks you once."
+        case .welcome: "Sleeve gives songs from any region in Apple Music their titles, artists and albums back in their own language. A few choices first."
+        case .access: "Sleeve reads your playlists and writes names through the Music app. macOS asks you once."
         case .sources: "Pick the playlists and folders with the songs to fix, or check the whole library."
         case .names: "Choose which songs to fix and which Apple Music store their original names come from."
-        case .automation: "Choose how changes are written and whether ReTag checks new songs by itself."
+        case .automation: "Choose how changes are written and whether Sleeve checks new songs by itself."
         case .done: "You can change any of this later on the Deck and in Settings."
         }
     }
@@ -310,7 +310,7 @@ private struct WelcomeStep: View {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Setup takes about a minute.").font(.app(.headline))
-                        Text("ReTag asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.")
+                        Text("Sleeve asks for access to Music, the songs to check, and how to write changes. Nothing is written until you say so.")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -321,7 +321,7 @@ private struct WelcomeStep: View {
                     ForEach(AppLanguage.allCases) { Text($0.label).tag($0) }
                 }
             } footer: {
-                Text(language.needsRelaunch ? "ReTag reopens in the new language and continues setup." : "The language of ReTag's own windows and menus. Song names are covered next.")
+                Text(language.needsRelaunch ? "Sleeve reopens in the new language and continues setup." : "The language of Sleeve's own windows and menus. Song names are covered next.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -347,7 +347,7 @@ private struct AccessStep: View {
                 }
                 .padding(.vertical, 4)
             } footer: {
-                Text("Music opens in the background if it isn't running. ReTag only changes song, artist and album names, and saves a backup before every write.")
+                Text("Music opens in the background if it isn't running. Sleeve only changes song, artist and album names, and saves a backup before every write.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -365,7 +365,7 @@ private struct AccessStep: View {
 
     var statusTitle: LocalizedStringKey {
         switch access {
-        case .granted: "ReTag can use Music"
+        case .granted: "Sleeve can use Music"
         case .denied: "Access to Music is turned off"
         default: "Not allowed yet"
         }
@@ -374,8 +374,8 @@ private struct AccessStep: View {
     var statusDetail: LocalizedStringKey {
         switch access {
         case .granted: "You're ready to choose what to check."
-        case .denied: "Turn on Music under ReTag in System Settings → Privacy & Security → Automation, then come back."
-        default: "Click Allow, then OK when macOS asks whether ReTag may control Music."
+        case .denied: "Turn on Music under Sleeve in System Settings → Privacy & Security → Automation, then come back."
+        default: "Click Allow, then OK when macOS asks whether Sleeve may control Music."
         }
     }
 
@@ -410,11 +410,11 @@ private struct NamesStep: View {
                 Toggle("Taiwanese songs", isOn: $tw)
                 Toggle("English songs", isOn: $en)
                 Toggle("My own upload songs", isOn: $fixOwn)
-                    .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
+                    .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Sleeve are checked anyway.")
             } header: {
                 Text("Songs to fix")
             } footer: {
-                if !jp && !tw && !en { Text("Turn on at least one, or ReTag has nothing to do.").foregroundStyle(.orange) }
+                if !jp && !tw && !en { Text("Turn on at least one, or Sleeve has nothing to do.").foregroundStyle(.orange) }
             }
             Section {
                 NamesPicker(radio: true)
@@ -457,7 +457,7 @@ private struct AutomationStep: View {
     var body: some View {
         Form {
             Section {
-                Picker("When you run ReTag", selection: $autoWrite) {
+                Picker("When you run Sleeve", selection: $autoWrite) {
                     Text("Show changes for review first").tag(false)
                     Text("Write confident changes automatically").tag(true)
                 }
@@ -481,7 +481,7 @@ private struct AutomationStep: View {
             } header: {
                 Text("Auto run")
             } footer: {
-                Text("Background checks only look at songs ReTag hasn't seen before.").foregroundStyle(.secondary)
+                Text("Background checks only look at songs Sleeve hasn't seen before.").foregroundStyle(.secondary)
             }
             Section("App") {
                 Toggle("Start at login", isOn: Binding(get: { engine.startAtLogin }, set: { engine.startAtLogin = $0 }))

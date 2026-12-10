@@ -42,7 +42,7 @@ public struct AlbumKey: Codable, Hashable, Sendable {
     public init(album: String, albumArtist: String) { self.album = album; self.albumArtist = albumArtist }
 }
 
-/// The four fields retag rewrites.
+/// The four fields sleeve rewrites.
 public enum Field: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
     case name, artist, album, albumArtist
 }
@@ -107,7 +107,7 @@ public struct TrackChange: Codable, Hashable, Sendable {
 }
 
 public enum AlbumStatus: String, Codable, Sendable {
-    case change, partial, noChange, notJPTW, notFound, disabledRegion  // notJPTW: no language ReTag knows
+    case change, partial, noChange, notJPTW, notFound, disabledRegion  // notJPTW: no language Sleeve knows
     case notInStore  // a known language, but the store its names come from doesn't sell it
 }
 
@@ -149,7 +149,7 @@ public struct AlbumRecord: Codable, Identifiable, Hashable, Sendable {
         self.evidence = evidence; self.collectionId = collectionId; self.artwork = artwork; self.changes = changes
     }
 
-    /// Without the changes Music already shows: written on another Mac (Music syncs names, not ReTag's lists)
+    /// Without the changes Music already shows: written on another Mac (Music syncs names, not Sleeve's lists)
     /// or by hand. A song missing from `now` keeps its change.
     public func droppingApplied(_ now: [String: LocalTrack]) -> AlbumRecord {
         var r = self

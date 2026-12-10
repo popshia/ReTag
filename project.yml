@@ -1,5 +1,5 @@
-# Generates Retag.xcodeproj: `xcodegen` (brew install xcodegen). Edit this file, not the project.
-name: Retag
+# Generates Sleeve.xcodeproj: `xcodegen` (brew install xcodegen). Edit this file, not the project.
+name: Sleeve
 options:
   bundleIdPrefix: local.retag
   deploymentTarget:
@@ -7,8 +7,8 @@ options:
   createIntermediateGroups: true
   developmentLanguage: en
 packages:
-  RetagCore:
-    path: RetagCore
+  SleeveCore:
+    path: SleeveCore
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -17,24 +17,24 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES            # fills Localizable.xcstrings from the code at build time
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 targets:
-  Retag:
+  Sleeve:
     type: application
     platform: macOS
     sources:
-      - Retag
+      - Sleeve
     dependencies:
-      - package: RetagCore
-        product: RetagCore
+      - package: SleeveCore
+        product: SleeveCore
     info:
-      path: Retag/Info.plist
+      path: Sleeve/Info.plist
       properties:
-        CFBundleDisplayName: ReTag
+        CFBundleDisplayName: Sleeve
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.music
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
-        NSAppleMusicUsageDescription: ReTag reads how Music groups your songs into albums, to find albums Music shows twice.
-        NSAppleEventsUsageDescription: ReTag reads your Music playlists and writes original-language song, artist and album names.
+        NSAppleMusicUsageDescription: Sleeve reads how Music groups your songs into albums, to find albums Music shows twice.
+        NSAppleEventsUsageDescription: Sleeve reads your Music playlists and writes original-language song, artist and album names.
         NSHighResolutionCapable: true
         UTImportedTypeDeclarations:          # songs and albums dragged from Music
           - UTTypeIdentifier: com.apple.Music.Oidl
@@ -45,7 +45,7 @@ targets:
             UTTypeDescription: Music playlist items
     settings:
       base:
-        PRODUCT_NAME: ReTag
+        PRODUCT_NAME: Sleeve
         PRODUCT_BUNDLE_IDENTIFIER: local.retag.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Signed to run locally; no sandbox so it can script Music.
@@ -56,10 +56,10 @@ targets:
         ENABLE_APP_SANDBOX: NO
         COMBINE_HIDPI_IMAGES: YES
 schemes:
-  Retag:
+  Sleeve:
     build:
       targets:
-        Retag: all
+        Sleeve: all
     run:
       config: Debug
     archive:

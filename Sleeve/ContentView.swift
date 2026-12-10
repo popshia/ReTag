@@ -1,4 +1,4 @@
-import RetagCore
+import SleeveCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -156,7 +156,7 @@ struct ContentView: View {
             .animation(.easeOut(duration: 0.2), value: engine.progress == nil)
             .animation(.easeOut(duration: 0.2), value: engine.undoable?.file)
         }
-        // songs and albums dragged from Music: Retag checks just their albums
+        // songs and albums dragged from Music: Sleeve checks just their albums
         .onDrop(of: [.musicItems, .musicPlaylistItems], isTargeted: $dropping) { _ in
             guard !engine.busy else { return false }
             lastPane = .overview  // the Deck shows the check
@@ -189,8 +189,8 @@ struct DropOverlay: View {
             VStack(spacing: 10) {
                 Image(systemName: busy ? "hourglass" : "arrow.down.circle.fill")
                     .font(.app(size: 44)).foregroundStyle(busy ? Color.secondary : Theme.accent)
-                Text(!busy ? "Drop to fix these songs" : writing ? "ReTag is writing to Music" : "ReTag is checking songs").font(.app(.title2).bold())
-                Text(busy ? "Drop them again when it's done." : "ReTag checks the album each song is on, using your Mode and Sources language settings.")
+                Text(!busy ? "Drop to fix these songs" : writing ? "Sleeve is writing to Music" : "Sleeve is checking songs").font(.app(.title2).bold())
+                Text(busy ? "Drop them again when it's done." : "Sleeve checks the album each song is on, using your Mode and Sources language settings.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .padding(28)
@@ -386,7 +386,7 @@ struct OverviewView: View {
     @State private var onDeck: OnDeck?
 
     var label: PaperLabel.Lines {
-        guard let r = shown else { return .init(title: "ReTag", subtitle: String(localized: "Every song, in its own words"), top: "RETAG RECORDS", bottom: "33⅓ RPM") }
+        guard let r = shown else { return .init(title: "Sleeve", subtitle: String(localized: "Every song, in its own words"), top: "SLEEVE RECORDS", bottom: "33⅓ RPM") }
         return .init(title: r.key.album, subtitle: r.displayArtist,
                      top: engine.running ? String(localized: "NOW CHECKING") : engine.progress != nil ? String(localized: "NOW WRITING") : String(localized: "LAST CHECKED"),
                      bottom: [r.region?.rawValue.uppercased(), "33⅓"].compactMap { $0 }.joined(separator: " · "))
@@ -466,9 +466,9 @@ struct OverviewView: View {
                 }
                 .glassButton(prominent: true).controlSize(.extraLarge).disabled(engine.writing)
                 .keyboardShortcut("r", modifiers: .command)
-                .help(ignoreCache || engine.recheck ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that ReTag hasn't seen yet (⌘R)")
+                .help(ignoreCache || engine.recheck ? "Check every song in your sources again (⌘R)" : "Check songs in your sources that Sleeve hasn't seen yet (⌘R)")
                 if engine.recheck && !ignoreCache {
-                    Label("Settings or ReTag changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
+                    Label("Settings or Sleeve changed: the next run checks every song again", systemImage: "arrow.triangle.2.circlepath")
                         .font(.app(.caption)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
                 Text("Or drag songs or albums from Music onto this window")
@@ -521,7 +521,7 @@ struct OverviewView: View {
             OptionRow(icon: "arrow.clockwise", title: "Check every song again") {
                 Toggle("Check every song again", isOn: $ignoreCache).toggleStyle(.switch).labelsHidden().controlSize(.small)
             }
-            .help("Run checks every song in your sources again, not only songs ReTag hasn't seen")
+            .help("Run checks every song in your sources again, not only songs Sleeve hasn't seen")
         }
         .glassPanel(cornerRadius: 14)
     }
@@ -950,7 +950,7 @@ struct AlbumListView: View {
     }
 }
 
-/// Albums the catalog didn't find: why, when ReTag looks again, and a button to look now.
+/// Albums the catalog didn't find: why, when Sleeve looks again, and a button to look now.
 struct MissedBar: View {
     @EnvironmentObject var engine: Engine
     @State private var open = false
@@ -963,7 +963,7 @@ struct MissedBar: View {
                     Text(plain(AttributedString(localized: "^[\(engine.missed.count) album](inflect: true) not found in Apple Music")))
                         .font(.app(.callout).weight(.semibold))
                     // no fixedSize here: it makes Review's minimum height the text's height at zero width, and the page spills off the window
-                    Text("New releases can take a few days to reach Apple's search. ReTag looks again every week.")
+                    Text("New releases can take a few days to reach Apple's search. Sleeve looks again every week.")
                         .font(.app(.caption)).foregroundStyle(.secondary).lineLimit(3)
                 }
                 Spacer(minLength: 8)
@@ -993,7 +993,7 @@ struct MissedBar: View {
                             }
                             Button { withAnimation(.snappy) { engine.dismissMissed(m.record.key) } } label: { Image(systemName: "xmark") }
                                 .buttonStyle(.borderless).foregroundStyle(.secondary).disabled(engine.running)
-                                .help("Remove from list: ReTag stops looking for this album")
+                                .help("Remove from list: Sleeve stops looking for this album")
                                 .accessibilityLabel("Remove from List")
                         }
                         .font(.app(.caption))
@@ -1663,7 +1663,7 @@ struct SplitGroupCard: View {
         }
         .padding(16)
         .card()
-        .confirmationDialog("Which copies should ReTag delete?", isPresented: $confirmDelete) {
+        .confirmationDialog("Which copies should Sleeve delete?", isPresented: $confirmDelete) {
             if let dup {
                 Button(plain(AttributedString(localized: "Delete ^[\(dup.own.count) song](inflect: true) from your own files")), role: .destructive) {
                     Task { await engine.deleteCopies(dup.own) }
@@ -1750,7 +1750,7 @@ struct TrackColumns: View {
     @State private var expanded = false
     static let collapsed = 6
 
-    /// Only albums whose track numbers ReTag knows get the lists.
+    /// Only albums whose track numbers Sleeve knows get the lists.
     static func knows(_ group: [AlbumRecord]) -> Bool { group.allSatisfy { ($0.members ?? []).contains { $0.track > 0 } } }
 
     func title(_ r: AlbumRecord, _ m: Member) -> String {
@@ -1972,7 +1972,7 @@ struct BackupRow: View {
 }
 
 /// Green when every song of a write kept its new names, red when some didn't; nothing for backups from before
-/// ReTag saved that.
+/// Sleeve saved that.
 struct WriteStatusIcon: View {
     var failed: Int?
     var body: some View {

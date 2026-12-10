@@ -1,5 +1,5 @@
 import XCTest
-@testable import RetagCore
+@testable import SleeveCore
 
 /// Planner.resolve against a seeded catalog cache, so no network is needed.
 final class PlannerTests: XCTestCase {
@@ -14,7 +14,7 @@ final class PlannerTests: XCTestCase {
 
     /// A cache where the US store finds the song, the Japan store has its Japanese names and Taiwan has `tw`.
     func planner(tw: [CatalogTrack], names: NameSource, genre: String = "J-Pop") throws -> Planner {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-test-\(UUID())")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-test-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let enc = JSONEncoder()
         struct Response: Encodable { var results: [CatalogTrack] }
@@ -67,7 +67,7 @@ final class PlannerTests: XCTestCase {
             CatalogTrack(trackId: 1, collectionId: id, trackName: "Halo", artistName: artist, collectionName: album,
                          trackNumber: 5, trackTimeMillis: 270_000, primaryGenreName: "Pop")
         }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-test-\(UUID())")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-test-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         struct Response: Encodable { var results: [CatalogTrack] }
         let search = Catalog.cacheName("search", ["term": "Halo 碧昂絲", "entity": "song", "country": "tw", "limit": "25"])
@@ -91,7 +91,7 @@ final class PlannerTests: XCTestCase {
             CatalogTrack(trackId: 1, collectionId: id, trackName: name, artistName: "Soft Lipa", collectionName: "\(name) - Single",
                          trackNumber: 1, trackTimeMillis: 372_352, primaryGenreName: "Chinese Hip-Hop")
         }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("retag-test-\(UUID())")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-test-\(UUID())")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         struct Response: Encodable { var results: [CatalogTrack] }
         for store in ["tw", "us"] {

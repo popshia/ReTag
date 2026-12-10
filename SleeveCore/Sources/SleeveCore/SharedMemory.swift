@@ -1,6 +1,6 @@
 import Foundation
 
-/// What you decided about names, shared with ReTag on your other Macs through iCloud Drive.
+/// What you decided about names, shared with Sleeve on your other Macs through iCloud Drive.
 /// Only names: Music gives the same song a different ID on every Mac.
 public struct SharedMemory: Codable, Equatable, Sendable {
     public var dismissed: Set<AlbumKey> = []   // removed from the not-found list

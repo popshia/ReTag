@@ -16,10 +16,10 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "272C377235B9736772C10A5F"
-               BuildableName = "Retag.app"
-               BlueprintName = "Retag"
-               ReferencedContainer = "container:Retag.xcodeproj">
+               BlueprintIdentifier = "BFD38BAE4A3D32311F0371FC"
+               BuildableName = "Sleeve.app"
+               BlueprintName = "Sleeve"
+               ReferencedContainer = "container:Sleeve.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,10 +33,10 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "272C377235B9736772C10A5F"
-            BuildableName = "Retag.app"
-            BlueprintName = "Retag"
-            ReferencedContainer = "container:Retag.xcodeproj">
+            BlueprintIdentifier = "BFD38BAE4A3D32311F0371FC"
+            BuildableName = "Sleeve.app"
+            BlueprintName = "Sleeve"
+            ReferencedContainer = "container:Sleeve.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -56,10 +56,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "272C377235B9736772C10A5F"
-            BuildableName = "Retag.app"
-            BlueprintName = "Retag"
-            ReferencedContainer = "container:Retag.xcodeproj">
+            BlueprintIdentifier = "BFD38BAE4A3D32311F0371FC"
+            BuildableName = "Sleeve.app"
+            BlueprintName = "Sleeve"
+            ReferencedContainer = "container:Sleeve.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <CommandLineArguments>
@@ -75,10 +75,10 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "272C377235B9736772C10A5F"
-            BuildableName = "Retag.app"
-            BlueprintName = "Retag"
-            ReferencedContainer = "container:Retag.xcodeproj">
+            BlueprintIdentifier = "BFD38BAE4A3D32311F0371FC"
+            BuildableName = "Sleeve.app"
+            BlueprintName = "Sleeve"
+            ReferencedContainer = "container:Sleeve.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

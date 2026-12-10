@@ -1,9 +1,9 @@
 import Foundation
 import iTunesLibrary
-import RetagCore
+import SleeveCore
 
 /// Talks to Music.app through JavaScript for Automation, run by /usr/bin/osascript off the main thread.
-/// macOS asks the user once to allow Retag to control Music.
+/// macOS asks the user once to allow Sleeve to control Music.
 enum MusicBridge {
     struct PlaylistInfo: Codable, Hashable, Identifiable {
         var name: String
@@ -15,11 +15,11 @@ enum MusicBridge {
 
     enum BridgeError: LocalizedError {
         case script(String)
-        case notAuthorized  // macOS Privacy & Security → Automation has Music turned off for Retag
+        case notAuthorized  // macOS Privacy & Security → Automation has Music turned off for Sleeve
         var errorDescription: String? {
             switch self {
             case .script(let s): "Music.app: \(s)"
-            case .notAuthorized: String(localized: "ReTag isn't allowed to control Music. Turn on Music under ReTag in System Settings → Privacy & Security → Automation.")
+            case .notAuthorized: String(localized: "Sleeve isn't allowed to control Music. Turn on Music under Sleeve in System Settings → Privacy & Security → Automation.")
             }
         }
     }
@@ -90,14 +90,14 @@ enum MusicBridge {
       // a song that's in neither (dragged from another playlist, outside the library) is looked for in the other
       // playlists, only when needed: one query per playlist
       let others = null;
-      const foundIn = {};  // playlist names for songs found outside the scopes, so Retag can read them back there
+      const foundIn = {};  // playlist names for songs found outside the scopes, so Sleeve can read them back there
       const elsewhere = pid => {
         if (!others) others = M.playlists().filter(p => { try { return p.class() !== "subscriptionPlaylist" && !scopes.some(s => s.id() === p.id()) } catch (e) { return false } });
         for (const p of others) { try { const f = p.tracks.whose({persistentID: pid})(); if (f.length) { foundIn[pid] = p.name(); return f; } } catch (e) {} }
         return [];
       };
       const res = {};
-      const progress = argv[1];  // "<songs done> <current ID>", read by Retag to show where the write is
+      const progress = argv[1];  // "<songs done> <current ID>", read by Sleeve to show where the write is
       let n = 0;
       for (const pid in plan.writes) {
         if (progress) $(n + " " + pid).writeToFileAtomicallyEncodingError(progress, true, $.NSUTF8StringEncoding, null);
@@ -136,7 +136,7 @@ enum MusicBridge {
     }
     """
 
-    /// Which of these songs ReTag can still change: those in the library or in a playlist of your own.
+    /// Which of these songs Sleeve can still change: those in the library or in a playlist of your own.
     /// Songs only in playlists you follow can't be renamed, so they're left out.
     static let writableJS = """
     function run(argv){
@@ -206,7 +206,7 @@ enum MusicBridge {
     }
 
     /// Renames the album of these songs for a moment and back, so Music files them again by their names. Returns how
-    /// many have their own album name again: the others still end in " (ReTag)".
+    /// many have their own album name again: the others still end in " (Sleeve)".
     static func rejoin(_ ids: [String]) async throws -> Int {
         let arg = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
         return try JSONDecoder().decode(Int.self, from: try await osa(rejoinJS, [arg]))
@@ -219,7 +219,7 @@ enum MusicBridge {
       const db = lib.tracks.id(), ts = [];
       lib.tracks.persistentID().forEach((p, i) => { if (want.has(p)) ts.push(lib.tracks.byId(db[i])); });
       const names = ts.map(t => t.album());
-      try { ts.forEach((t, i) => t.album = names[i] + " (ReTag)"); delay(1); }
+      try { ts.forEach((t, i) => t.album = names[i] + " (Sleeve)"); delay(1); }
       finally { ts.forEach((t, i) => { try { t.album = names[i]; } catch (e) {} }); }  // always put the names back
       return JSON.stringify(ts.filter((t, i) => t.album() === names[i]).length);
     }
@@ -325,7 +325,7 @@ enum MusicBridge {
         let plan = Plan(playlists: playlists, writes: writes.mapValues { w in
             Dictionary(uniqueKeysWithValues: w.map { ($0.key.rawValue, $0.value) })
         })
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("retag-\(UUID().uuidString).json")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("sleeve-\(UUID().uuidString).json")
         try JSONEncoder().encode(plan).write(to: file)
         let progressFile = file.deletingPathExtension().appendingPathExtension("progress")
         // the script writes its place to a file; reading it a few times a second costs nothing next to the write

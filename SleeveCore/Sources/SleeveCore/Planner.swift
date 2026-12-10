@@ -150,7 +150,7 @@ public struct Planner: Sendable {
     /// albums of one split group. Music shows the two copies as two albums when their album artists differ.
     /// Only songs with a twin of the same name on the same disc and track: a song in one copy only stays out, and
     /// so does a different song at that number (an edition with a bonus track in the middle), or a song whose name
-    /// ReTag doesn't know.
+    /// Sleeve doesn't know.
     public static func duplicates(_ group: [AlbumRecord]) -> (own: [String], appleMusic: [String])? {
         let members = group.flatMap { $0.members ?? [] }.filter { $0.cloud != nil && $0.track > 0 }
         let twins = { (a: Member, b: Member) in a.title.map(loose).map { !$0.isEmpty && $0 == b.title.map(loose) } ?? false }

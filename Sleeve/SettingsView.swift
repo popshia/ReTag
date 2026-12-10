@@ -1,4 +1,4 @@
-import RetagCore
+import SleeveCore
 import SwiftUI
 
 struct SettingsView: View {
@@ -142,7 +142,7 @@ struct SourcesPanel: View {
                     Toggle("Taiwanese songs", isOn: $tw)
                     Toggle("English songs", isOn: $en)
                     Toggle("My own upload songs", isOn: $fixOwn)
-                        .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto ReTag are checked anyway.")
+                        .help("Uploaded, matched and imported files. Off checks only Apple Music and iTunes Store songs. Needs iCloud Music Library (Sync Library) to tell them apart. Songs you drag onto Sleeve are checked anyway.")
                 }
             }
             Section {
@@ -236,7 +236,7 @@ struct GeneralSettings: View {
                 }
                 .pickerStyle(.segmented)
             } footer: {
-                Text("The size of text in ReTag's windows.").foregroundStyle(.secondary)
+                Text("The size of text in Sleeve's windows.").foregroundStyle(.secondary)
             }
             Section {
                 Picker("Interface language", selection: $language) {
@@ -244,14 +244,14 @@ struct GeneralSettings: View {
                 }
                 .onChange(of: language) { AppLanguage.chosen = language }
                 if language.needsRelaunch {
-                    ActionRow(title: "Relaunch to switch", detail: "Takes effect when ReTag reopens.") {
+                    ActionRow(title: "Relaunch to switch", detail: "Takes effect when Sleeve reopens.") {
                         Button("Relaunch Now") { AppLanguage.relaunch() }.disabled(engine.busy)
                     }
                 }
             } header: {
                 Text("Language")
             } footer: {
-                Text("The language of ReTag's own windows and menus. Song names come from the store chosen under Albums.")
+                Text("The language of Sleeve's own windows and menus. Song names come from the store chosen under Albums.")
                     .foregroundStyle(.secondary)
             }
             Section("App") {
@@ -285,7 +285,7 @@ struct AutomationSettings: View {
             } header: {
                 Text("When to check")
             } footer: {
-                Text("Background checks only look at songs ReTag has not seen before.").foregroundStyle(.secondary)
+                Text("Background checks only look at songs Sleeve has not seen before.").foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Write confident changes in background checks", isOn: $backgroundAutoWrite)
@@ -307,7 +307,7 @@ struct AlbumSettings: View {
     var body: some View { SourcesPanel(showNames: true) }
 }
 
-/// What ReTag remembers you chose: albums whose names you kept (Keep current names, or restored from History)
+/// What Sleeve remembers you chose: albums whose names you kept (Keep current names, or restored from History)
 /// and artist names you picked on Duplicate artists. Forgetting one lets runs suggest new names for it again.
 struct MemorySettings: View {
     @EnvironmentObject var engine: Engine
@@ -378,7 +378,7 @@ struct MemorySettings: View {
             }
             if engine.sharedFile != nil {
                 Section {
-                    Text("Albums and artist names you keep, and albums you remove from Not found, are shared with ReTag on your other Macs through iCloud Drive, in its ReTag folder.")
+                    Text("Albums and artist names you keep, and albums you remove from Not found, are shared with Sleeve on your other Macs through iCloud Drive, in its Sleeve folder.")
                         .foregroundStyle(.secondary)
                 } header: {
                     Text("Your other Macs")
@@ -404,7 +404,7 @@ struct AboutSettings: View {
             HStack(alignment: .center, spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("ReTag").font(.app(.title2).bold())
+                    Text("Sleeve").font(.app(.title2).bold())
                     Text("Version \(Updater.current) (\(Updater.build))").foregroundStyle(.secondary).textSelection(.enabled)
                     if let installing = updater.installing {
                         Text(installing).font(.app(.callout)).foregroundStyle(.secondary)
@@ -431,7 +431,7 @@ struct AboutSettings: View {
                     .disabled(updater.checking)
                 }
             }
-            Toggle("Check for updates when ReTag opens", isOn: $checkUpdates)
+            Toggle("Check for updates when Sleeve opens", isOn: $checkUpdates)
                 .toggleStyle(.checkbox)
                 .padding(.leading, 64 + 14)  // under the name, not the icon
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -471,7 +471,7 @@ struct AdvancedSettings: View {
     func exportReport() async {
         let text = await engine.debugReport()
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "ReTag debug report \(Date().formatted(.iso8601.year().month().day())).txt"
+        panel.nameFieldStringValue = "Sleeve debug report \(Date().formatted(.iso8601.year().month().day())).txt"
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.allowedContentTypes = [.plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -482,7 +482,7 @@ struct AdvancedSettings: View {
     var body: some View {
         Form {
             Section("Troubleshooting") {
-                ActionRow(title: "Debug report", detail: "A text file with ReTag's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.") {
+                ActionRow(title: "Debug report", detail: "A text file with Sleeve's version, settings, split albums and recent activity, to send to whoever is helping you. It includes album and song names.") {
                     Button("Export…") { Task { await exportReport() } }
                 }
             }
