@@ -8,7 +8,7 @@ Sleeve is a macOS SwiftUI app (macOS 14+, Liquid Glass on 26 with fallbacks) tha
 - Bundle ids `local.retag.app` and `local.retag.demo`: UserDefaults, Music automation permission and notifications are keyed to them.
 - iCloud Drive `ReTag/memory.json`: Macs still on ReTag share it.
 - Data folders: `Engine` moves `~/Library/Application Support/Retag` and `~/Library/Caches/Retag` to `Sleeve` once at launch (nothing inside stores its own path).
-- `scripts/release.sh` also uploads `ReTag-<v>.dmg` (the same app as `ReTag.app`): ReTag's updater and the Homebrew cask `popshia/tap/retag` download that name. The new updater installs over the old path as `Sleeve.app`.
+- `scripts/release.sh` also uploads `ReTag-<v>.dmg` (the same app as `ReTag.app`): ReTag's updater (3.3.5 and older) downloads that name. The new updater installs over the old path as `Sleeve.app`.
 
 ## Commands
 
@@ -69,4 +69,4 @@ macOS ignores `.dynamicTypeSize`; use `Font.app(...)`. In sidebar `List` rows, s
 ## Commits and releases
 
 - Conventional Commits (`feat:`, `fix:`, `build:` …), subject under 50 chars, body lines under 72. No Claude co-author trailer. Author email must be `popshia@icloud.com`.
-- Releasing: set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, run `xcodegen`, write `release-notes/<version>.md` (one `- ` line per change under `## What's new`, written for users, not about the code; shown in the update prompt and Settings → About), commit, then run `scripts/release.sh`. It needs a clean tree and a new tag, builds the Release dmg, pushes, creates the GitHub release, and updates `Casks/retag.rb` in `popshia/homebrew-tap` through `gh api`. Every release ships a dmg and a cask update.
+- Releasing: set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, run `xcodegen`, write `release-notes/<version>.md` (one `- ` line per change under `## What's new`, written for users, not about the code; shown in the update prompt and Settings → About), commit, then run `scripts/release.sh`. It needs a clean tree and a new tag, builds the Release dmg, pushes, creates the GitHub release, and updates `Casks/sleeve.rb` in `popshia/homebrew-tap` (`cask_renames.json` there maps the old `retag` cask) through `gh api`. Every release ships a dmg and a cask update.

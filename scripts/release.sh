@@ -24,8 +24,8 @@ ditto build/Build/Products/Release/Sleeve.app "$STAGE/Sleeve.app"
 ln -s /Applications "$STAGE/Applications"  # drag-to-install target
 hdiutil create -volname "Sleeve $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
 hdiutil verify "$DMG" >/dev/null
-# shortcut: ReTag (3.3.5 and older) updates from ReTag-<v>.dmg holding ReTag.app, and the Homebrew cask still
-# installs that. Ship the same app under the old names too; drop this once no ReTag is left and the cask is renamed.
+# shortcut: ReTag (3.3.5 and older) updates itself from ReTag-<v>.dmg holding ReTag.app. Ship the same app under
+# the old names too; drop this once no Mac runs ReTag 3.3.5 or older.
 LEGACY="build/ReTag-$VERSION.dmg"
 rm -rf "$STAGE/Sleeve.app" "$LEGACY"
 ditto build/Build/Products/Release/Sleeve.app "$STAGE/ReTag.app"
@@ -38,9 +38,9 @@ gh release create "$TAG" "$DMG" "$LEGACY" --target "$(git rev-parse HEAD)" --tit
 git fetch -q origin tag "$TAG"
 echo "Released $TAG with $DMG"
 
-# Point the Homebrew cask (brew install --cask popshia/tap/retag, still under the old name) at the new ReTag dmg.
-CASK=repos/popshia/homebrew-tap/contents/Casks/retag.rb
-SHA=$(shasum -a 256 "$LEGACY" | cut -d' ' -f1)
+# Point the Homebrew cask (brew install --cask popshia/tap/sleeve; the tap's cask_renames.json maps retag) at the new dmg.
+CASK=repos/popshia/homebrew-tap/contents/Casks/sleeve.rb
+SHA=$(shasum -a 256 "$DMG" | cut -d' ' -f1)
 gh api "$CASK" --jq .content | base64 -d \
   | sed -E "s/^(  version ).*/\1\"$VERSION\"/; s/^(  sha256 ).*/\1\"$SHA\"/" > build/sleeve.rb
 gh api -X PUT "$CASK" -f message="chore: update Sleeve to $VERSION" -f content="$(base64 -i build/sleeve.rb)" \

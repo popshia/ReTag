@@ -16,7 +16,7 @@ A macOS app that gives songs from any region in Apple Music their song, artist a
 Download the `.dmg` from the [latest release](https://github.com/popshia/Sleeve/releases/latest), open it and drag Sleeve to Applications. Or install it with [Homebrew](https://brew.sh):
 
 ```sh
-brew install --cask popshia/tap/retag
+brew install --cask popshia/tap/sleeve
 ```
 
 Sleeve is ad-hoc signed, not notarized: if macOS blocks the first launch, open System Settings → Privacy & Security and click Open Anyway.
