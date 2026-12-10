@@ -7,6 +7,10 @@ struct SleeveApp: App {
     @StateObject private var updater = Updater()
     @Environment(\.openWindow) private var openWindow
 
+    init() {
+        if Updater.renameLegacyBundle() { exit(0) }  // before Engine starts: the copy at Sleeve.app takes over
+    }
+
     var body: some Scene {
         Window("Sleeve", id: "main") {
             ContentView()

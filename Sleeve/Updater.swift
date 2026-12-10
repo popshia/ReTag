@@ -124,6 +124,25 @@ final class Updater: ObservableObject {
         }
     }
 
+    /// ReTag 3.3.5 and older install updates as ReTag.app. Renames that bundle to Sleeve.app and starts a helper
+    /// that reopens it from there, with the same arguments, once this process quits. Returns false when there is
+    /// nothing to rename (or it can't be renamed, e.g. a read-only or translocated copy), and the launch goes on.
+    nonisolated static func renameLegacyBundle() -> Bool {
+        let fm = FileManager.default, app = Bundle.main.bundleURL
+        let target = app.deletingLastPathComponent().appendingPathComponent("Sleeve.app")
+        guard app.lastPathComponent.lowercased() == "retag.app", !fm.fileExists(atPath: target.path),
+              (try? fm.moveItem(at: app, to: target)) != nil else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", #"pid=$1 app=$2; shift 2; while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open "$app" --args "$@""#,
+                       "sh", "\(ProcessInfo.processInfo.processIdentifier)", target.path] + CommandLine.arguments.dropFirst()
+        do { try p.run() } catch {
+            try? fm.moveItem(at: target, to: app)  // keep running from where we are
+            return false
+        }
+        return true
+    }
+
     /// A helper that outlives Sleeve: it waits for this process to quit, swaps the new bundle in and opens it.
     /// If the swap fails it still opens whichever copy is there, so the app always comes back. It logs to
     /// update.log in Sleeve's support folder.
